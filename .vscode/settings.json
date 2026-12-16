@@ -16,6 +16,7 @@
         "npm run local-test": true,
         "npm run lint": true,
         "npm run build": true,
+        "npm run check": true,
         "npm run generate": true,
         "git rev-parse": true,
         "git status": true,

@@ -5,22 +5,22 @@
 
 import { Interval, IntervalSet } from "antlr4ng";
 
-import unassignedCodepoints from "@unicode/unicode-15.1.0/General_Category/Unassigned/ranges.mjs";
-import controlCodepoints from "@unicode/unicode-15.1.0/General_Category/Control/ranges.mjs";
-import formatCodepoints from "@unicode/unicode-15.1.0/General_Category/Format/ranges.mjs";
-import surrogateCodepoints from "@unicode/unicode-15.1.0/General_Category/Surrogate/ranges.mjs";
-import privateUseCodepoints from "@unicode/unicode-15.1.0/General_Category/Private_Use/ranges.mjs";
-import unifiedIdeographsCodepoints from "@unicode/unicode-15.1.0/Block/CJK_Unified_Ideographs/ranges.mjs";
-import hangulSyllablesCodepoints from "@unicode/unicode-15.1.0/Block/Hangul_Syllables/ranges.mjs";
-import yiSyllablesCodepoints from "@unicode/unicode-15.1.0/Block/Yi_Syllables/ranges.mjs";
-import rtlCodepoints from "@unicode/unicode-15.1.0/Bidi_Class/Right_To_Left/ranges.mjs";
-import rtlEmbeddingCodepoints from "@unicode/unicode-15.1.0/Bidi_Class/Right_To_Left_Embedding/ranges.mjs";
-import rtlIsolateCodepoints from "@unicode/unicode-15.1.0/Bidi_Class/Right_To_Left_Isolate/ranges.mjs";
-import rtlOverrideCodepoints from "@unicode/unicode-15.1.0/Bidi_Class/Right_To_Left_Override/ranges.mjs";
-import compatibilityIdeographsCodepoints from "@unicode/unicode-15.1.0/Block/CJK_Compatibility_Ideographs/ranges.mjs";
+import unassignedCodepoints from "@unicode/unicode-18.0.0/General_Category/Unassigned/ranges.mjs";
+import controlCodepoints from "@unicode/unicode-18.0.0/General_Category/Control/ranges.mjs";
+import formatCodepoints from "@unicode/unicode-18.0.0/General_Category/Format/ranges.mjs";
+import surrogateCodepoints from "@unicode/unicode-18.0.0/General_Category/Surrogate/ranges.mjs";
+import privateUseCodepoints from "@unicode/unicode-18.0.0/General_Category/Private_Use/ranges.mjs";
+import unifiedIdeographsCodepoints from "@unicode/unicode-18.0.0/Block/CJK_Unified_Ideographs/ranges.mjs";
+import hangulSyllablesCodepoints from "@unicode/unicode-18.0.0/Block/Hangul_Syllables/ranges.mjs";
+import yiSyllablesCodepoints from "@unicode/unicode-18.0.0/Block/Yi_Syllables/ranges.mjs";
+import rtlCodepoints from "@unicode/unicode-18.0.0/Bidi_Class/Right_To_Left/ranges.mjs";
+import rtlEmbeddingCodepoints from "@unicode/unicode-18.0.0/Bidi_Class/Right_To_Left_Embedding/ranges.mjs";
+import rtlIsolateCodepoints from "@unicode/unicode-18.0.0/Bidi_Class/Right_To_Left_Isolate/ranges.mjs";
+import rtlOverrideCodepoints from "@unicode/unicode-18.0.0/Bidi_Class/Right_To_Left_Override/ranges.mjs";
+import compatibilityIdeographsCodepoints from "@unicode/unicode-18.0.0/Block/CJK_Compatibility_Ideographs/ranges.mjs";
 
 // eslint-disable-next-line max-len
-import unifiedIdeographsExtensionCodepoints from "@unicode/unicode-15.1.0/Block/CJK_Unified_Ideographs_Extension_A/ranges.mjs";
+import unifiedIdeographsExtensionCodepoints from "@unicode/unicode-18.0.0/Block/CJK_Unified_Ideographs_Extension_A/ranges.mjs";
 
 /**
  * This structure contains all currently defined Unicode blocks (according to https://unicode-table.com/en/blocks/)

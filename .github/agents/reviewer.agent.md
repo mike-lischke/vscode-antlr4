@@ -24,9 +24,10 @@ For every change, check:
    `context.subscriptions` or a panel dispose handler; command ids, view ids, configuration keys and debugger type
    match `package.json` `contributes`; webview CSP/nonces stay intact; webview messages match `types.ts`;
    file paths and URIs are handled with `Uri`/`path` in a cross-platform way.
-4. **Grammar handling** — never edit generated files under `src/parser/` by hand (regenerate from `grammars/` with
-   `npm run generate`); keep grammar options and the hand-written `src/parser/LexerAdaptor.ts` consistent; check import
-   and token-vocabulary dependency handling in `AntlrFacade`/`SourceContext`. `src/generated/` is an unused leftover.
+4. **Grammar handling** — never edit generated files under `src/parser/` by hand (they are ignored build output;
+   regenerate from `grammars/` with `npm run generate` or the build); keep grammar options and the hand-written
+   `src/parser/LexerAdaptor.ts` consistent; check import and token-vocabulary dependency handling in
+   `AntlrFacade`/`SourceContext`. `src/generated/` is an unused leftover.
 5. **Backend behavior** — symbol resolution, diagnostics, code actions, completion, formatting (`antlr-format`),
    parser generation (in-process antlr-ng with default target generators), interpreter data (`.interp`), ATN/RRD
    data, sentence generation and
@@ -44,7 +45,7 @@ For every change, check:
    `.antlr` folders; no new `eslint-disable`, `@ts-ignore`, `@ts-expect-error` or `cspell: disable` without a documented
    reason.
 
-The quality gates are `npm run lint`, `npm run build` and `npm run test`. Existing failures unrelated to a change are
+The quality gates are `npm run check` and `npm run test`. Existing failures unrelated to a change are
 reported, not hidden.
 
 ## Report format

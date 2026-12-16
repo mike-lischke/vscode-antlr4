@@ -1,6 +1,6 @@
 # 0005 — The ANTLRv4 parser is generated and checked in
 
-- **Status:** Accepted
+- **Status:** Superseded by [0011](0011-generated-parser-files-are-build-output.md)
 - **Date:** 2026-12-16
 
 ## Context
@@ -16,10 +16,10 @@ parser into a gitignored `src/generated/`; that migration was dropped.
 
 - The generated backend parser lives in `src/parser/` and is checked in: `ANTLRv4Lexer.ts`, `ANTLRv4Parser.ts`,
   `ANTLRv4ParserListener.ts`, `ANTLRv4ParserVisitor.ts` and the matching `.interp`/`.tokens` files.
-- It is regenerated with `npm run generate`, which runs the antlr-ng configuration in `antlr-ng.config.mjs` through
-  `scripts/generate.ts`. The antlr-ng CLI would resolve the grammar paths to absolute paths before generation and put
-  local paths into the generated headers, so the script calls the antlr-ng API directly to keep the checked-in output
-  reproducible. No Java installation is required.
+- It is regenerated with `npm run generate`, which runs `scripts/generate.ts` with an inline antlr-ng configuration.
+  The antlr-ng CLI would resolve the grammar paths to absolute paths before generation and put local paths into the
+  generated headers, so the script calls the antlr-ng API directly to keep the checked-in output reproducible. No Java
+  installation is required.
 - `src/parser/LexerAdaptor.ts` is hand-written. `ANTLRv4Lexer.g4` declares `superClass = LexerAdaptor` and imports the
   class from `./LexerAdaptor.js`; lexer behavior belongs in the grammar or in `LexerAdaptor`, never in generated files.
 - Generated files are never edited by hand. They are excluded from ESLint by name (`src/parser/ANTLRv4*.ts`). A

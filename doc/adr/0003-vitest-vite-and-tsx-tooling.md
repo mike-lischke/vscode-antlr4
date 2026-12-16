@@ -23,10 +23,11 @@ the updated dependencies (ESM-only Unicode range files, strict TypeScript) fit t
   `tsc` ([0007](0007-webview-scripts-are-a-separate-browser-project.md)).
 - **TypeScript scripts:** `tsx` replaces `ts-node` as the runner for TypeScript tooling. It is ESM-native and needs no
   loader or tsconfig configuration.
-- **Build:** `npm run build` runs `npm run tsc:native -- -b` (TypeScript 7, see
-  [0002](0002-typescript-7-side-by-side.md)) and then `vite build`; `build-watch` runs both in watch mode.
+- **Build:** `npm run build` runs `npm run generate` and then `vite build` (transpile and bundle); `npm run check`
+  runs ESLint, the TypeScript 7 check (`npm run tsc:native -- -b`, see [0002](0002-typescript-7-side-by-side.md)) and
+  `npm run build`; `build-watch` runs `npm run generate` and Vite in watch mode.
 - **Node baseline:** Vitest 5 requires Node `^22.12 || ^24 || >=26`; Vite 8 requires `^20.19 || >=22.12`. CI runs on
-  Node 24.x and 26.x with `npm ci`, `npm run lint`, `npm run build` and `npm test`.
+  Node 24.x and 26.x with `npm ci`, `npm run check` and `npm test`.
 - `jest`, `ts-jest`, `@types/jest`, `ts-node`, the direct `esbuild` dependency and `jest.config.ts` are removed.
   `esbuild` remains only as a transitive dependency of Vite and tsx.
 
@@ -39,8 +40,8 @@ the updated dependencies (ESM-only Unicode range files, strict TypeScript) fit t
 - Vite resolves every non-external import into the bundle. Missing Node builtins show up as browser shims
   (`__vite-browser-external`) instead of `require("...")`, so any new Node import is covered by the `isBuiltin`
   predicate and `vscode` stays explicitly excluded.
-- `npm run build` uses the native TypeScript compiler for type checking and declaration output of the webview
-  project, and Vite only for bundling; a Vite-only build would skip the type check.
+- `npm run check` uses the native TypeScript compiler for type checking and Vite for bundling; `npm run build` itself
+  only transpiles and skips the type check.
 - The watch mode output (`built in ...ms`, `build started...`) is what the VS Code problem matcher in
   `.vscode/tasks.json` expects.
 

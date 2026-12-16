@@ -12,8 +12,6 @@ coverage/
 **/*.map
 
 cspell.json
-antlr-ng.config.mjs
-antlr-ng.config.d.mts
 scripts/
 vite.config.ts
 vitest.config.ts

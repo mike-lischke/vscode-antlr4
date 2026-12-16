@@ -13,7 +13,7 @@ declare interface IDataFileContent {
     default: IUnicodeRange[];
 }
 
-declare module "@unicode/unicode-15.1.0/*" {
+declare module "@unicode/unicode-18.0.0/*" {
     const rangeData: IUnicodeRange[];
     export default rangeData;
 }

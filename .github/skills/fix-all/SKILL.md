@@ -14,20 +14,21 @@ suppressions, disabled rules, skipped tests or relaxed compiler options.
 
 ## Stage 0: Generated backend parser
 
-- The backend imports the checked-in ANTLRv4 parser from `src/parser/` (`ANTLRv4Lexer.ts`, `ANTLRv4Parser.ts`, …).
-  Those files are generated from `grammars/ANTLRv4Lexer.g4` and `grammars/ANTLRv4Parser.g4` (with
-  `grammars/predefined.tokens`) by `npm run generate` and are committed.
-- Regenerate only when a grammar file changed or a generated file is missing. `npm run generate` runs antlr-ng
-  without Java and changes tracked files; tell the user which files changed. Never edit generated files under
-  `src/parser/` by hand.
+- The backend imports the ANTLRv4 parser from `src/parser/` (`ANTLRv4Lexer.ts`, `ANTLRv4Parser.ts`, …). Those files
+  are generated from `grammars/ANTLRv4Lexer.g4` and `grammars/ANTLRv4Parser.g4` (with `grammars/predefined.tokens`)
+  by `npm run generate` and are ignored by Git.
+- `npm run check` and `npm run build` regenerate them automatically; on a clean checkout `npm run test` alone needs a
+  prior `npm run build` or `npm run check`. `npm run generate` runs antlr-ng without Java and changes only ignored
+  files. Never edit generated files under `src/parser/` by hand.
 - `src/generated/` is an unused gitignored leftover; do not build on it or regenerate into it.
 
-## Stage 1: Build and type check (`npm run build`)
+## Stage 1: Lint, type check and build (`npm run check`)
 
-- Runs `npm run tsc:native -- -b` (native TypeScript 7 CLI from `typescript-native`; type-checks the root project,
-  including `src/webview-scripts`, without emitting files) and then bundles `src/extension.ts` and the webview scripts
-  with Vite (`vite.config.ts`) into `out/main.mjs` and `out/webview-scripts/*.mjs` as ES module builds with `vscode`
-  and Node builtins external. Collect all errors and fix them.
+- `npm run check` runs `npm run generate`, ESLint, `npm run tsc:native -- -b` (native TypeScript 7 CLI from
+  `typescript-native`; type-checks the root project, including `src/webview-scripts`, without emitting files) and the
+  Vite bundle (`npm run bundle`, transpiling `src/extension.ts` and the webview scripts into `out/main.mjs` and
+  `out/webview-scripts/*.mjs` as ES module builds with `vscode` and Node builtins external). Collect all errors and
+  fix them.
 - Common causes: missing `.js` extension in relative imports, missing `import type` for type-only imports, nullable
   values used without a check, unused imports/variables, wrong types in generic helpers, duplicated types in
   `src/types.ts` versus `src/webview-scripts/types.ts` drifting apart, and Node.js APIs or runtime `vscode`/`d3`

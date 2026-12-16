@@ -577,20 +577,23 @@
     "scripts": {
         "publish": "vsce publish",
         "package": "vsce package",
-        "vscode:prepublish": "npm run build:package",
+        "vscode:prepublish": "npm run check && npm run bundle:package",
         "test": "vitest run --no-watch --no-coverage",
         "test-coverage": "vitest run --no-watch --coverage",
         "generate": "tsx scripts/generate.ts",
         "lint": "eslint \"./src/**/*.ts\"",
+        "check": "npm run generate && npm run lint && npm run tsc:native -- -b && npm run bundle",
         "tsc:native": "node ./node_modules/typescript-native/bin/tsc",
-        "build": "npm run tsc:native -- -b && vite build --mode debug",
-        "build:package": "npm run tsc:native -- -b && vite build --mode production",
-        "build-watch": "npm run tsc:native -- -b && vite build --watch --mode debug"
+        "bundle": "vite build --mode debug",
+        "bundle:package": "vite build --mode production",
+        "build": "npm run generate && npm run bundle",
+        "build:package": "npm run generate && npm run bundle:package",
+        "build-watch": "npm run generate && vite build --watch --mode debug"
     },
     "dependencies": {
         "@antlr-ng/antlr-ng": "2.0.0",
         "@antlr-ng/antlr-ng-default-generators": "1.0.0",
-        "@unicode/unicode-15.1.0": "2.1.1",
+        "@unicode/unicode-18.0.0": "2.1.1",
         "@vscode/debugadapter": "1.68.0",
         "@vscode/debugprotocol": "1.68.0",
         "antlr-format": "2.1.5",

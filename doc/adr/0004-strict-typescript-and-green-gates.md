@@ -19,8 +19,9 @@ new regressions indistinguishable from old findings, so nobody fixes either.
   rules (120 columns, 4-space indentation, double quotes, braces, padding around returns, naming convention,
   member ordering) and `prefer-arrow`. Only the ignore list (generated parser files, `misc/railroad-diagrams.js`,
   `out/**`) and the default project entries for `vite.config.ts`/`vitest.config.ts` are adapted.
-- Quality gates are `npm run lint` (`src/**/*.ts`), `npm run build` (TypeScript 7 `tsc -b` plus `vite build`) and
-  `npm run test` (Vitest). CI runs all three on push and pull request.
+- Quality gates are `npm run check` (ESLint over `src/**/*.ts`, TypeScript 7 `tsc -b` and `vite build`) and
+  `npm run test` (Vitest). CI runs both on push and pull request; `npm run build` alone only produces the Vite
+  transpile output.
 - Findings are fixed in the code. Rules are not disabled, types are not widened to `any` and unsound casts are not
   replaced by `!`. New `eslint-disable`, `@ts-ignore` or `@ts-expect-error` directives need explicit approval.
 - Class type assertions are replaced by runtime narrowing (`instanceof`) - for parse tree contexts, tokens, ATN
@@ -37,9 +38,9 @@ new regressions indistinguishable from old findings, so nobody fixes either.
   `SourceContext.ruleFromPosition`, empty-string handling for `outputDir`/`baseDir`, and the parent walk in
   `GrammarDebugger.getVariables`.
 - Dependency upgrades now surface API changes at compile time (`RuleStartState.isLeftRecursiveRule`, `Uri` icon paths
-  in `TreeItem.iconPath`, `.mjs` entries of `@unicode/unicode-15.1.0`).
-- Test files are part of the root `tsconfig.json` and therefore type checked by `npm run build`, but `npm run lint`
-  covers `src/**/*.ts` only; linting test files is a separate, not yet enforced step.
+  in `TreeItem.iconPath`, `.mjs` entries of `@unicode/unicode-18.0.0`).
+- Test files are part of the root `tsconfig.json` and therefore type checked by `npm run check` (via `tsc -b`), but
+  `npm run lint` covers `src/**/*.ts` only; linting test files is a separate, not yet enforced step.
 - Pre-existing suppressions that are still needed (for example `unbound-method` for the D3 zoom callback) are kept
   narrowly and documented at the line.
 

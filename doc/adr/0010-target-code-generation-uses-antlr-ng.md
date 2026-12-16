@@ -26,9 +26,9 @@ repository, and antlr-ng 2.0 provides a TypeScript API with target generators fo
   generation run as before.
 - The `javaHomeOverride`, `alternativeJar` and `additionalParameters` settings are removed because they only described
   the external Java invocation.
-- `npm run generate` runs the repository's `antlr-ng.config.mjs` through `scripts/generate.ts` and the antlr-ng API.
-  Calling the antlr-ng CLI would resolve the grammar paths to absolute paths and write local paths into the checked-in
-  generated headers.
+- `npm run generate` runs `scripts/generate.ts`, which defines the repository's antlr-ng configuration inline and calls
+  the antlr-ng API. Calling the antlr-ng CLI would resolve the grammar paths to absolute paths and write local paths
+  into the generated headers.
 - The TypeScript target generator is wrapped to emit nullable lexer action handler parameters. The default generator
   only does this for lexers without modes; grammars with modes and actions (including the ANTLRv4 lexer) would
   otherwise generate TypeScript that does not type-check.
@@ -48,4 +48,4 @@ repository, and antlr-ng 2.0 provides a TypeScript API with target generators fo
 - **Keep spawning Java with `antlr4ng-cli`.** Requires a JDK for users and tests and keeps a secondary CLI error
   format parser alive.
 - **Use the antlr-ng CLI for generation.** It always resolves paths against the working directory and writes absolute
-  local paths into generated headers, which is not acceptable for checked-in files.
+  local paths into generated headers, which would make the generated output machine dependent.

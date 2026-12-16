@@ -9,9 +9,9 @@ description: >-
 # Grammar Change Checklist
 
 The backend parses ANTLR4 grammars with a parser that is generated from this repository's own grammar definition. The
-generated files live in `src/parser/` and are checked in; after a grammar change they must be regenerated with
-`npm run generate` (antlr-ng via `antlr-ng.config.mjs` and `scripts/generate.ts`, no Java needed), and the extension
-must be rebuilt and verified.
+generated files live in `src/parser/` as ignored build output; after a grammar change they must be regenerated with
+`npm run generate` or `npm run check` (antlr-ng via `scripts/generate.ts`, no Java needed), and the extension must be
+rebuilt and verified.
 
 ## 1. Locate the affected grammar
 
@@ -28,11 +28,13 @@ must be rebuilt and verified.
 
 ## 2. Regenerate
 
-- Run `npm run generate`. It executes `scripts/generate.ts`, which runs the antlr-ng configuration in
-  `antlr-ng.config.mjs` through the antlr-ng API, producing `ANTLRv4Lexer.ts`, `ANTLRv4Parser.ts`,
-  `ANTLRv4ParserListener.ts`, `ANTLRv4ParserVisitor.ts` and the matching `.interp`/`.tokens` files. The API is used
-  instead of the antlr-ng CLI so the generated headers contain relative grammar paths.
-- The generated parser files are checked in, so the changed files show up in `git status`; report them to the user.
+- Run `npm run generate`. It executes `scripts/generate.ts`, which defines the antlr-ng configuration inline and calls
+  the antlr-ng API, producing `ANTLRv4Lexer.ts`, `ANTLRv4Parser.ts`, `ANTLRv4ParserListener.ts`,
+  `ANTLRv4ParserVisitor.ts` and the matching `.interp`/`.tokens` files. The API is used instead of the antlr-ng CLI so
+  the generated headers contain relative grammar paths.
+- The generated parser files are ignored by Git (`src/parser/ANTLRv4*`); only the grammar and hand-written files show
+  up in `git status`. `npm run build` and `npm run check` run `generate` first, so a clean checkout has the files
+  before type checking and tests.
 - Never edit generated files under `src/parser/` to adapt them. If the grammar needs different code, change the grammar
   or the hand-written `src/parser/LexerAdaptor.ts` (the lexer superclass declared via `superClass = LexerAdaptor` and
   imported in the lexer grammar's `@header`).
@@ -42,12 +44,13 @@ must be rebuilt and verified.
 
 ## 3. Build and verify
 
-- `npm run build` — native TypeScript 7 type check/build (`tsc -b`, including `src/webview-scripts`) and Vite bundle;
-  generated code imports `antlr4ng` and `LexerAdaptor` via relative `.js` imports.
+- `npm run check` — runs `npm run generate`, ESLint, the native TypeScript 7 type check (`tsc -b`, including
+  `src/webview-scripts`) and the Vite bundle; generated code imports `antlr4ng` and `LexerAdaptor` via relative `.js`
+  imports.
+- `npm run build` — runs `npm run generate` and the Vite bundle only; it does not type-check.
 - `npm run test` — Vitest suite in `tests/backend`, especially `atn.spec.ts`, `bugs.spec.ts`, `symbol-info.spec.ts`,
   `advanced-symbol-info.spec.ts`, `code-generation.spec.ts` and `debugger.spec.ts`, which parse or generate from the
   active grammar.
-- `npm run lint` — ESLint over `src/**/*.ts`; generated parser/lexer files are ignored.
 
 ## 4. Judge changed expectations carefully
 
@@ -66,7 +69,7 @@ must be rebuilt and verified.
 ## 6. Report
 
 Tell the user:
-- Which grammars changed and which generated files under `src/parser/` were regenerated.
+- Which grammars changed and that the generated files under `src/parser/` were regenerated locally (they are ignored
+  and not part of the diff).
 - The build, lint and test results.
 - Any expectations that changed and why.
-- That the generated parser files are checked in, so the regenerated files belong in the change.

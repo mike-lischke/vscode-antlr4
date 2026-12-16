@@ -44,8 +44,9 @@ providers and commands under `src/frontend/` and `src/ExtensionHost.ts`, and bro
 - `src/parser/` contains the ANTLRv4 parser used by the backend: `ANTLRv4Lexer.ts`, `ANTLRv4Parser.ts`,
   `ANTLRv4ParserListener.ts`, `ANTLRv4ParserVisitor.ts` and their `.interp`/`.tokens` files are generated from
   `grammars/ANTLRv4Lexer.g4` and `grammars/ANTLRv4Parser.g4` (using `grammars/predefined.tokens`) with
-  `npm run generate` (antlr-ng configuration in `antlr-ng.config.mjs`, run through `scripts/generate.ts`). They are
-  checked in; never edit generated output by hand. Change the grammar and regenerate. No Java is needed.
+  `npm run generate` (antlr-ng configuration in `scripts/generate.ts`). They are ignored build output; never edit
+  generated output by hand. `npm run build` and `npm run check` run `generate` first; on a clean checkout run `build`
+  or `check` before type checking or `npm run test`. Change the grammar and regenerate. No Java is needed.
 - `src/parser/LexerAdaptor.ts` is the hand-written base class of the generated lexer. Put lexer behavior there or in the
   grammar, not in generated output.
 - `src/generated/` is a gitignored folder left over from an earlier setup; the current build and tests do not import
@@ -55,10 +56,11 @@ providers and commands under `src/frontend/` and `src/ExtensionHost.ts`, and bro
 
 ## Quality gates
 
-- `npm run lint` (ESLint with `eslint.config.mjs` over `src/**/*.ts`), `npm run build` (`tsc -b` via the
-  `typescript-native` TypeScript 7 CLI type-checks without emitting, then `vite build` bundles the extension to
-  `out/main.mjs` and the webview scripts to `out/webview-scripts/*.mjs`) and `npm run test` (Vitest over
-  `tests/backend`) are the checks for a change. Run them after changes and keep them clean for the code you touch.
+- `npm run check` runs `npm run generate`, ESLint (`src/**/*.ts`), the TypeScript 7 type check (`tsc -b`, without
+  emitting) and the Vite bundle (transpiling the extension to `out/main.mjs` and the webview scripts to
+  `out/webview-scripts/*.mjs`). `npm run build` regenerates the ignored ANTLRv4 parser files and produces the Vite
+  bundles without type checking; `npm run test` runs Vitest over `tests/backend` (after `build` or `check` on a clean
+  checkout). Run the checks after changes and keep them clean for the code you touch.
 - Keep the linter clean. Fix findings in the code instead of disabling rules; do not add new `eslint-disable`,
   `@ts-ignore`, `@ts-expect-error` or `any` without asking.
 - `src/webview-scripts/` is part of the root TypeScript project and is bundled as separate browser entries by Vite.

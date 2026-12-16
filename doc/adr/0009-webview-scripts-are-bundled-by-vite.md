@@ -17,8 +17,8 @@ or the `vscode` module at runtime.
 ## Decision
 
 - The root `tsconfig.json` includes `src/webview-scripts/**/*.ts` and keeps `noEmit: true`. `tsc -b` is a pure
-  type-check; it produces no JavaScript and no declaration files. There is no separate composite webview project
-  anymore.
+  type-check run by `npm run check`; it produces no JavaScript and no declaration files. There is no separate
+  composite webview project anymore.
 - `vite.config.ts` declares all build entries in one Vite library build (`formats: ["es"]`): `out/main.mjs` for
   `src/extension.ts` and `out/webview-scripts/*.mjs` for `ATNGraphRenderer.ts`, `CallGraphRenderer.ts`, `GraphExport.ts`
   and `ParseTreeRenderer.ts`. Shared chunks are emitted as `out/chunks/*.mjs`.
@@ -32,14 +32,16 @@ or the `vscode` module at runtime.
 - Local debug builds (`npm run build`, `npm run build-watch`, mode `debug`) use inline source maps so the extension
   and webview scripts can be debugged against their TypeScript sources in the VS Code debugger and Webview Developer
   Tools. DevTools cannot fetch `.map` files through the webview resource scheme, hence inline maps. Packaged builds
-  (`npm run build:package`, triggered by `vscode:prepublish`) use mode `production` without source maps;
-  `.vscodeignore` additionally excludes `**/*.map`.
+  (`npm run build:package`, triggered by `vscode:prepublish` after `npm run check`) use mode `production` without
+  source maps; `.vscodeignore` additionally excludes `**/*.map`.
 
 ## Consequences
 
-- One TypeScript configuration and one build tool produce all runtime artifacts. `npm run build` still runs
-  `tsc -b` (type-check) followed by `vite build` (extension and webview bundles).
-- Vite does not type-check; `tsc -b` remains the type-check gate and covers webview scripts in the root project.
+- One TypeScript configuration and one build tool produce all runtime artifacts. `npm run generate` creates the
+  ignored parser files, `npm run bundle` creates the extension and webview bundles, `npm run build` runs both, and
+  `npm run check` runs `generate`, ESLint, `tsc -b` (type-check) and `bundle`.
+- Vite does not type-check; `tsc -b` in `npm run check` remains the type-check gate and covers webview scripts in
+  the root project.
 - A shared type change must still be made in `src/types.ts` and `src/webview-scripts/types.ts`; both are type-checked
   together, so a mismatch surfaces as a type error.
 - Webview module imports are bundled; D3 remains a global script and the vendored `railroad-diagrams.js` stays a
@@ -51,4 +53,5 @@ or the `vscode` module at runtime.
 
 - **Keep the separate `tsc` emit project.** Worked, but duplicated TypeScript configuration, emitted unused `.d.ts`
   files and forced `emptyOutDir: false`.
-- **Use Vite only without `tsc`.** Faster, but loses type-checking; `tsc -b` stays as a pure check.
+- **Use Vite only without `tsc`.** Faster, but loses type-checking; `tsc -b` stays as a pure type-check in
+  `npm run check`.

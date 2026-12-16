@@ -61,7 +61,8 @@ Never edit generated files under `src/parser/` or temporary test output folders 
 - Commands:
   - `npm run test -- tests/backend/base.spec.ts` for one file.
   - `npm run test` for the full suite, `npm run local-test` with coverage.
-  - `npm run build` for the TypeScript check and extension bundle; `npm run lint` for ESLint over `src/`.
-  - `npm run generate` regenerates the checked-in ANTLRv4 parser under `src/parser/` from `grammars/` using antlr-ng
-    (no Java). It changes tracked files — ask before running it and report which files changed.
+  - `npm run check` for ESLint, the TypeScript check and the Vite bundle; `npm run build` for the ignored ANTLRv4
+    parser files plus the Vite bundle only.
+  - `npm run generate` regenerates the ignored ANTLRv4 parser under `src/parser/` from `grammars/` using antlr-ng
+    (no Java). On a clean checkout run `build` or `check` before the tests.
 - Do not run `npm run package`, `npm run publish` or the extension host unless the user asks.
