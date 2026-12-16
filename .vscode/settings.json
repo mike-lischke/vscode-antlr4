@@ -8,4 +8,18 @@
     },
     "typescript.tsdk": "./node_modules/typescript/lib",
     "jest.autoRun": "off",
+    "chat.tools.terminal.autoApprove": {
+        "npx tsc": true,
+        "npx eslint": true,
+        "npx jest": true,
+        "npm run test": true,
+        "npm run local-test": true,
+        "npm run lint": true,
+        "npm run build": true,
+        "npm run generate": true,
+        "git rev-parse": true,
+        "git status": true,
+        "git diff": true,
+        "gh": true
+    },
 }

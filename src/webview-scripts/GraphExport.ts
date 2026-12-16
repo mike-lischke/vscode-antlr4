@@ -42,7 +42,7 @@ export class GraphExport {
         const container = document.querySelectorAll("#container")[0];
         const h3List = container.querySelectorAll("h3");
 
-        const data: { [key: string]: string; } = {};
+        const data: Record<string, string> = {};
         h3List.forEach((element) => {
             const name = element.textContent;
             if (name && element.style.display !== "none") {

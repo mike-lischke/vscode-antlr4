@@ -19,9 +19,10 @@ export class AntlrFormattingProvider implements DocumentRangeFormattingEditProvi
         let end = document.offsetAt(range.end);
 
         const formatOptions = workspace.getConfiguration("antlr4.format");
-        let text = "";
-        [text, start, end] = this.backend.formatGrammar(document.fileName, Object.assign({}, formatOptions), start,
-            end);
+        const [text, newStart, newEnd] = this.backend.formatGrammar(document.fileName,
+            Object.assign({}, formatOptions), start, end);
+        start = newStart;
+        end = newEnd;
         const resultRange = range.with(document.positionAt(start), document.positionAt(end + 1));
 
         return [TextEdit.replace(resultRange, text)];

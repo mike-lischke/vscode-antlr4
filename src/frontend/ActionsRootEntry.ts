@@ -1,6 +1,5 @@
 import { TreeItem, TreeItemCollapsibleState } from "vscode";
 
-
 export class ActionsRootEntry extends TreeItem {
 
     public override contextValue = "actions";

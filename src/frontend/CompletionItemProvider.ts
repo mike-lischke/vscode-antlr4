@@ -61,13 +61,13 @@ export class AntlrCompletionItemProvider {
                     candidates.forEach((info) => {
                         const item = new CompletionItem(info.name, translateCompletionKind(info.kind));
                         item.sortText = sortKeys[info.kind] + info.name;
-                        item.detail = (info.description !== undefined) ? info.description : details[info.kind];
+                        item.detail = info.description ?? details[info.kind];
 
                         completionList.push(item);
                     });
 
                     resolve(new CompletionList(completionList, false));
-                }).catch((e) => {
+                }).catch((e: unknown) => {
                     const message = e instanceof Error ? e.message : String(e);
                     reject(new Error(message));
                 });

@@ -192,14 +192,14 @@ export class SourceContext implements ISourceContext {
             result.range.end.row = ctx.stop!.line;
 
             // For mode definitions we only need the init line, not all the lexer rules following it.
-            if (ctx.ruleIndex === ANTLRv4Parser.RULE_modeSpec) {
-                const modeSpec = ctx as ModeSpecContext;
+            if (ctx instanceof ModeSpecContext) {
+                const modeSpec = ctx;
                 stop = modeSpec.SEMI().symbol.stop;
                 result.range.end.column = modeSpec.SEMI().symbol.column;
                 result.range.end.row = modeSpec.SEMI().symbol.line;
-            } else if (ctx.ruleIndex === ANTLRv4Parser.RULE_grammarSpec) {
+            } else if (ctx instanceof GrammarSpecContext) {
                 // Similar for entire grammars. We only need the introducer line here.
-                const grammarDecl = (ctx as GrammarSpecContext).grammarDecl();
+                const grammarDecl = ctx.grammarDecl();
                 stop = grammarDecl.SEMI().symbol.stop;
                 result.range.end.column = grammarDecl.SEMI().symbol.column;
                 result.range.end.row = grammarDecl.SEMI().symbol.line;
@@ -260,7 +260,7 @@ export class SourceContext implements ISourceContext {
 
         let parent = (terminal.parent as ParserRuleContext);
         if (parent.ruleIndex === ANTLRv4Parser.RULE_identifier) {
-            parent = (parent.parent as ParserRuleContext);
+            parent = (parent.parent!);
         }
 
         switch (parent.ruleIndex) {
@@ -407,10 +407,6 @@ export class SourceContext implements ISourceContext {
     }
 
     public async getCodeCompletionCandidates(column: number, row: number): Promise<ISymbolInfo[]> {
-        if (!this.parser) {
-            return [];
-        }
-
         const core = new CodeCompletionCore(this.parser);
         core.showResult = false;
         core.ignoredTokens = new Set([
@@ -568,10 +564,10 @@ export class SourceContext implements ISourceContext {
                 }
 
                 default: {
-                    const value = this.parser?.vocabulary.getDisplayName(type) ?? "";
+                    const value = this.parser.vocabulary.getDisplayName(type) ?? "";
                     result.push({
                         kind: SymbolKind.Keyword,
-                        name: value[0] === "'" ? value.substring(1, value.length - 1) : value, // Remove quotes.
+                        name: value.startsWith("'") ? value.substring(1, value.length - 1) : value, // Remove quotes.
                         source: this.fileName,
                     });
 
@@ -679,7 +675,6 @@ export class SourceContext implements ISourceContext {
                             break;
                         }
 
-                        // eslint-disable-next-line no-underscore-dangle
                         case ANTLRv4Parser.RULE_action_: {
                             ["header", "members", "preinclude", "postinclude", "context", "declarations", "definitions",
                                 "listenerpreinclude", "listenerpostinclude", "listenerdeclarations", "listenermembers",
@@ -786,7 +781,7 @@ export class SourceContext implements ISourceContext {
             }
         }
 
-        if (this.tree && this.tree.getChildCount() > 0) {
+        if (this.tree.getChildCount() > 0) {
             try {
                 const typeContext = this.tree.grammarDecl().grammarType();
                 if (typeContext.LEXER()) {
@@ -911,7 +906,7 @@ export class SourceContext implements ISourceContext {
                 continue;
             }
 
-            if (current.references.indexOf(this) > -1) {
+            if (current.references.includes(this)) {
                 return; // Already in the list.
             }
 
@@ -980,24 +975,33 @@ export class SourceContext implements ISourceContext {
             return [undefined, undefined];
         }
 
-        let context: ParserRuleContext | null = (tree as ParserRuleContext);
+        let current: ParseTree | null = tree;
+        while (current && !(current instanceof ParserRuleContext)) {
+            current = current.parent;
+        }
+
+        if (!current) {
+            return [undefined, undefined];
+        }
+
+        let context: ParserRuleContext | null = current;
         while (context && context.ruleIndex !== ANTLRv4Parser.RULE_parserRuleSpec
             && context.ruleIndex !== ANTLRv4Parser.RULE_lexerRuleSpec) {
             context = context.parent;
         }
 
-        if (context) {
-            if (context.ruleIndex === ANTLRv4Parser.RULE_parserRuleSpec) {
-                const ruleName = (context as ParserRuleSpecContext).RULE_REF().getText();
-                let ruleIndex;
-                if (this.grammarParserData) {
-                    ruleIndex = this.grammarParserRuleMap.get(ruleName);
-                }
-
-                return [ruleName, ruleIndex];
+        if (context instanceof ParserRuleSpecContext) {
+            const ruleName = context.RULE_REF().getText();
+            let ruleIndex;
+            if (this.grammarParserData) {
+                ruleIndex = this.grammarParserRuleMap.get(ruleName);
             }
 
-            const name = (context as LexerRuleSpecContext).TOKEN_REF().getText();
+            return [ruleName, ruleIndex];
+        }
+
+        if (context instanceof LexerRuleSpecContext) {
+            const name = context.TOKEN_REF().getText();
             let index;
             if (this.grammarLexerData) {
                 index = this.grammarLexerRuleMap.get(name);
@@ -1059,7 +1063,7 @@ export class SourceContext implements ISourceContext {
             parameters.push(options.package);
         }
 
-        const genListener = options.listeners === undefined || options.listeners === true;
+        const genListener = options.listeners === undefined || options.listeners;
         parameters.push(genListener ? "-listener" : "-no-listener");
         parameters.push(options.visitors === true ? "-visitor" : "-no-visitor");
         parameters.push("-Xexact-output-dir"); // Available starting with 4.7.2.
@@ -1076,7 +1080,7 @@ export class SourceContext implements ISourceContext {
 
         let message = "";
         const fileList: string[] = [];
-        const spawnOptions = { cwd: options.baseDir ? options.baseDir : undefined };
+        const spawnOptions = { cwd: options.baseDir?.length ? options.baseDir : undefined };
 
         const errorParser = new ErrorParser(dependencies);
         for (const dependency of dependencies) {
@@ -1098,7 +1102,8 @@ export class SourceContext implements ISourceContext {
     }
 
     public getATNGraph(rule: string): IATNGraphData | undefined {
-        const isLexerRule = rule[0] === rule[0].toUpperCase();
+        const firstChar = rule.charAt(0);
+        const isLexerRule = firstChar === firstChar.toUpperCase();
         if ((isLexerRule && !this.grammarLexerData) || (!isLexerRule && !this.grammarParserData)) {
             // Requires a generation run.
             return;
@@ -1213,27 +1218,28 @@ export class SourceContext implements ISourceContext {
                     }
 
                     case Transition.PREDICATE: {
-                        const predicateTransition = transition as PredicateTransition;
-                        const index = predicateTransition.predIndex;
-                        labels.push({
-                            content: `Predicate Transition (${index})`,
-                            class: "heading",
-                        });
-
-                        let predicateText;
-                        if (isLexerRule) {
-                            const symbol = lexerPredicates[index];
-                            predicateText = symbol.description;
-                        } else {
-                            const symbol = parserPredicates[index];
-                            predicateText = symbol.description;
-                        }
-
-                        if (predicateText) {
+                        if (transition instanceof PredicateTransition) {
+                            const index = transition.predIndex;
                             labels.push({
-                                content: predicateText,
-                                class: "predicate",
+                                content: `Predicate Transition (${index})`,
+                                class: "heading",
                             });
+
+                            let predicateText;
+                            if (isLexerRule) {
+                                const symbol = lexerPredicates[index];
+                                predicateText = symbol.description;
+                            } else {
+                                const symbol = parserPredicates[index];
+                                predicateText = symbol.description;
+                            }
+
+                            if (predicateText) {
+                                labels.push({
+                                    content: predicateText,
+                                    class: "predicate",
+                                });
+                            }
                         }
 
                         break;
@@ -1242,19 +1248,19 @@ export class SourceContext implements ISourceContext {
                     case Transition.ATOM: {
                         labels.push({ content: "Atom Transition", class: "heading" });
 
-
                         break;
                     }
 
                     case Transition.ACTION: {
-                        const actionTransition = transition as ActionTransition;
-                        const index = actionTransition.actionIndex === 0xFFFF ? -1 : actionTransition.actionIndex;
-                        if (isLexerRule) {
-                            labels.push({ content: `Lexer Action (${index})`, class: "action" });
-                        } else {
-                            // Parser actions are directly embedded. No idea why there are still action transitions
-                            // in the parser ATN (always with -1 index).
-                            labels.push({ content: "Parser Action", class: "action" });
+                        if (transition instanceof ActionTransition) {
+                            const index = transition.actionIndex === 0xFFFF ? -1 : transition.actionIndex;
+                            if (isLexerRule) {
+                                labels.push({ content: `Lexer Action (${index})`, class: "action" });
+                            } else {
+                                // Parser actions are directly embedded. No idea why there are still action
+                                // transitions in the parser ATN (always with -1 index).
+                                labels.push({ content: "Parser Action", class: "action" });
+                            }
                         }
 
                         break;
@@ -1276,11 +1282,12 @@ export class SourceContext implements ISourceContext {
                     }
 
                     case Transition.PRECEDENCE: {
-                        const precedenceTransition = transition as PrecedencePredicateTransition;
-                        labels.push({
-                            content: `Precedence Predicate (${precedenceTransition.precedence})`,
-                            class: "heading",
-                        });
+                        if (transition instanceof PrecedencePredicateTransition) {
+                            labels.push({
+                                content: `Precedence Predicate (${transition.precedence})`,
+                                class: "heading",
+                            });
+                        }
                         break;
                     }
 
@@ -1311,10 +1318,10 @@ export class SourceContext implements ISourceContext {
                 links.push(link);
 
                 let nextState: ATNState;
-                if (transitsToRule) {
+                if (transitsToRule && transition instanceof RuleTransition) {
                     // Target is a state in a different rule (or this rule if left recursive).
                     // Add a back link from that sub rule into ours.
-                    nextState = (transition as RuleTransition).followState;
+                    nextState = transition.followState;
                     const returnIndex = ensureATNNode(nextState.stateNumber, nextState);
 
                     const nodeLink: IATNLink = {
@@ -1367,7 +1374,8 @@ export class SourceContext implements ISourceContext {
             return;
         }
 
-        const isLexerRule = rule[0] === rule[0].toUpperCase();
+        const firstChar = rule.charAt(0);
+        const isLexerRule = firstChar === firstChar.toUpperCase();
         let lexerData: IInterpreterData | undefined;
         let parserData: IInterpreterData | undefined;
 
@@ -1582,7 +1590,7 @@ export class SourceContext implements ISourceContext {
         const baseName = (this.fileName.endsWith(".g4")
             ? path.basename(this.fileName, ".g4")
             : path.basename(this.fileName, ".g"));
-        const grammarPath = (outputDir) ? outputDir : path.dirname(this.fileName);
+        const grammarPath = outputDir?.length ? outputDir : path.dirname(this.fileName);
 
         switch (this.info.type) {
             case GrammarType.Combined: {
@@ -1679,7 +1687,7 @@ export class SourceContext implements ISourceContext {
     private doGeneration(parameters: string[], spawnOptions: object, errorParser: ErrorParser,
         javaHomeOverride?: string, outputDir?: string): Promise<string> {
         return new Promise((resolve, reject) => {
-            const javaHome = javaHomeOverride || process.env.JAVA_HOME;
+            const javaHome = javaHomeOverride ?? process.env.JAVA_HOME;
             const javaBinPath = javaHome ? path.join(javaHome, "bin", "java") : "java";
 
             Log.debug(`Using Java binary at: ${javaBinPath}`);

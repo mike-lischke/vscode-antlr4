@@ -3,26 +3,24 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
-/// <reference path="./unicode.d.ts" />
-
 import { Interval, IntervalSet } from "antlr4ng";
 
-import unassignedCodepoints from "@unicode/unicode-15.1.0/General_Category/Unassigned/ranges.js";
-import controlCodepoints from "@unicode/unicode-15.1.0/General_Category/Control/ranges.js";
-import formatCodepoints from "@unicode/unicode-15.1.0/General_Category/Format/ranges.js";
-import surrogateCodepoints from "@unicode/unicode-15.1.0/General_Category/Surrogate/ranges.js";
-import privateUseCodepoints from "@unicode/unicode-15.1.0/General_Category/Private_Use/ranges.js";
-import unifiedIdeographsCodepoints from "@unicode/unicode-15.1.0/Block/CJK_Unified_Ideographs/ranges.js";
-import hangulSyllablesCodepoints from "@unicode/unicode-15.1.0/Block/Hangul_Syllables/ranges.js";
-import yiSyllablesCodepoints from "@unicode/unicode-15.1.0/Block/Yi_Syllables/ranges.js";
-import rtlCodepoints from "@unicode/unicode-15.1.0/Bidi_Class/Right_To_Left/ranges.js";
-import rtlEmbeddingCodepoints from "@unicode/unicode-15.1.0/Bidi_Class/Right_To_Left_Embedding/ranges.js";
-import rtlIsolateCodepoints from "@unicode/unicode-15.1.0/Bidi_Class/Right_To_Left_Isolate/ranges.js";
-import rtlOverrideCodepoints from "@unicode/unicode-15.1.0/Bidi_Class/Right_To_Left_Override/ranges.js";
-import compatibilityIdeographsCodepoints from "@unicode/unicode-15.1.0/Block/CJK_Compatibility_Ideographs/ranges.js";
+import unassignedCodepoints from "@unicode/unicode-15.1.0/General_Category/Unassigned/ranges.mjs";
+import controlCodepoints from "@unicode/unicode-15.1.0/General_Category/Control/ranges.mjs";
+import formatCodepoints from "@unicode/unicode-15.1.0/General_Category/Format/ranges.mjs";
+import surrogateCodepoints from "@unicode/unicode-15.1.0/General_Category/Surrogate/ranges.mjs";
+import privateUseCodepoints from "@unicode/unicode-15.1.0/General_Category/Private_Use/ranges.mjs";
+import unifiedIdeographsCodepoints from "@unicode/unicode-15.1.0/Block/CJK_Unified_Ideographs/ranges.mjs";
+import hangulSyllablesCodepoints from "@unicode/unicode-15.1.0/Block/Hangul_Syllables/ranges.mjs";
+import yiSyllablesCodepoints from "@unicode/unicode-15.1.0/Block/Yi_Syllables/ranges.mjs";
+import rtlCodepoints from "@unicode/unicode-15.1.0/Bidi_Class/Right_To_Left/ranges.mjs";
+import rtlEmbeddingCodepoints from "@unicode/unicode-15.1.0/Bidi_Class/Right_To_Left_Embedding/ranges.mjs";
+import rtlIsolateCodepoints from "@unicode/unicode-15.1.0/Bidi_Class/Right_To_Left_Isolate/ranges.mjs";
+import rtlOverrideCodepoints from "@unicode/unicode-15.1.0/Bidi_Class/Right_To_Left_Override/ranges.mjs";
+import compatibilityIdeographsCodepoints from "@unicode/unicode-15.1.0/Block/CJK_Compatibility_Ideographs/ranges.mjs";
 
 // eslint-disable-next-line max-len
-import unifiedIdeographsExtensionCodepoints from "@unicode/unicode-15.1.0/Block/CJK_Unified_Ideographs_Extension_A/ranges.js";
+import unifiedIdeographsExtensionCodepoints from "@unicode/unicode-15.1.0/Block/CJK_Unified_Ideographs_Extension_A/ranges.mjs";
 
 /**
  * This structure contains all currently defined Unicode blocks (according to https://unicode-table.com/en/blocks/)
@@ -439,7 +437,7 @@ export const randomCodeBlocks = (blockOverrides?: Map<string, number>): Interval
         let randomValue = Math.random() * weightSum;
         for (const entry of unicodeBlocks) {
             let weight = entry[2];
-            if (blockOverrides && blockOverrides.has(entry[1])) {
+            if (blockOverrides?.has(entry[1])) {
                 weight = blockOverrides.get(entry[1])!;
             }
 

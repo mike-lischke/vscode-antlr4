@@ -23,7 +23,7 @@ import { TokenSymbol } from "./parser-symbols/TokenSymbol.js";
 import { VirtualTokenSymbol } from "./parser-symbols/VirtualTokenSymbol.js";
 
 export class ContextSymbolTable extends SymbolTable {
-    public tree: ParserRuleContext; // Set by the owning source context after each parse run.
+    public tree: ParserRuleContext | undefined; // Set by the owning source context after each parse run.
 
     private symbolReferences = new Map<string, number>();
 
@@ -142,8 +142,8 @@ export class ContextSymbolTable extends SymbolTable {
             case SymbolKind.TokenVocab:
             case SymbolKind.Import: {
                 // Get the source id from a dependent module.
-                this.dependencies.forEach((table: ContextSymbolTable) => {
-                    if (table.owner && table.owner.sourceId.includes(name)) {
+                this.dependencies.forEach((table) => {
+                    if (table instanceof ContextSymbolTable && table.owner?.sourceId.includes(name)) {
                         return { // TODO: implement a best match search.
                             kind,
                             name,
@@ -158,11 +158,13 @@ export class ContextSymbolTable extends SymbolTable {
 
             case SymbolKind.Terminal: {
                 // These are references to a depending grammar.
-                this.dependencies.forEach((table: ContextSymbolTable) => {
-                    const actualSymbol = table.resolveSync(name);
-                    if (actualSymbol) {
-                        symbol = actualSymbol;
-                        kind = getKindFromSymbol(actualSymbol);
+                this.dependencies.forEach((table) => {
+                    if (table instanceof ContextSymbolTable) {
+                        const actualSymbol = table.resolveSync(name);
+                        if (actualSymbol) {
+                            symbol = actualSymbol;
+                            kind = getKindFromSymbol(actualSymbol);
+                        }
                     }
                 });
 
@@ -174,12 +176,13 @@ export class ContextSymbolTable extends SymbolTable {
             }
         }
 
-        const symbolTable = symbol.symbolTable as ContextSymbolTable;
+        const symbolTable = symbol.symbolTable;
+        const owner = symbolTable instanceof ContextSymbolTable ? symbolTable.owner : undefined;
 
         return {
             kind,
             name,
-            source: (symbol.context && symbolTable && symbolTable.owner) ? symbolTable.owner.fileName : "ANTLR runtime",
+            source: (symbol.context && owner) ? owner.fileName : "ANTLR runtime",
             definition: definitionForContext(symbol.context, true),
             description: undefined,
         };
@@ -267,15 +270,15 @@ export class ContextSymbolTable extends SymbolTable {
     public getActionCounts(): Map<CodeActionType, number> {
         const result = new Map<CodeActionType, number>();
 
-        let list = this.namedActions.filter((symbol) => {
+        const localNamed = this.namedActions.filter((symbol) => {
             return symbol instanceof LocalNamedActionSymbol;
         });
-        result.set(CodeActionType.LocalNamed, list.length);
+        result.set(CodeActionType.LocalNamed, localNamed.length);
 
-        list = this.namedActions.filter((symbol) => {
+        const globalNamed = this.namedActions.filter((symbol) => {
             return symbol instanceof GlobalNamedActionSymbol;
         });
-        result.set(CodeActionType.GlobalNamed, list.length);
+        result.set(CodeActionType.GlobalNamed, globalNamed.length);
 
         result.set(CodeActionType.ParserAction, this.parserActions.length);
         result.set(CodeActionType.LexerAction, this.lexerActions.length);
@@ -324,10 +327,12 @@ export class ContextSymbolTable extends SymbolTable {
             if (owner) {
                 if (symbol.context && symbol.name === symbolName) {
                     let context = symbol.context;
-                    if (symbol instanceof FragmentTokenSymbol) {
-                        context = (symbol.context as ParserRuleContext).children[1];
-                    } else if (symbol instanceof TokenSymbol || symbol instanceof RuleSymbol) {
-                        context = (symbol.context as ParserRuleContext).children[0];
+                    if (symbol.context instanceof ParserRuleContext) {
+                        if (symbol instanceof FragmentTokenSymbol) {
+                            context = symbol.context.children[1];
+                        } else if (symbol instanceof TokenSymbol || symbol instanceof RuleSymbol) {
+                            context = symbol.context.children[0];
+                        }
                     }
 
                     result.push({
@@ -506,43 +511,43 @@ export class ContextSymbolTable extends SymbolTable {
             }
 
             case SymbolKind.Import: {
-                return this.resolveSync(name, localOnly) as ImportSymbol;
+                return this.resolveSync(name, localOnly);
             }
 
             case SymbolKind.BuiltInLexerToken: {
-                return this.resolveSync(name, localOnly) as BuiltInTokenSymbol;
+                return this.resolveSync(name, localOnly);
             }
 
             case SymbolKind.VirtualLexerToken: {
-                return this.resolveSync(name, localOnly) as VirtualTokenSymbol;
+                return this.resolveSync(name, localOnly);
             }
 
             case SymbolKind.FragmentLexerToken: {
-                return this.resolveSync(name, localOnly) as FragmentTokenSymbol;
+                return this.resolveSync(name, localOnly);
             }
 
             case SymbolKind.LexerRule: {
-                return this.resolveSync(name, localOnly) as TokenSymbol;
+                return this.resolveSync(name, localOnly);
             }
 
             case SymbolKind.BuiltInMode: {
-                return this.resolveSync(name, localOnly) as BuiltInModeSymbol;
+                return this.resolveSync(name, localOnly);
             }
 
             case SymbolKind.LexerMode: {
-                return this.resolveSync(name, localOnly) as LexerModeSymbol;
+                return this.resolveSync(name, localOnly);
             }
 
             case SymbolKind.BuiltInChannel: {
-                return this.resolveSync(name, localOnly) as BuiltInChannelSymbol;
+                return this.resolveSync(name, localOnly);
             }
 
             case SymbolKind.TokenChannel: {
-                return this.resolveSync(name, localOnly) as TokenChannelSymbol;
+                return this.resolveSync(name, localOnly);
             }
 
             case SymbolKind.ParserRule: {
-                return this.resolveSync(name, localOnly) as RuleSymbol;
+                return this.resolveSync(name, localOnly);
             }
 
             default:

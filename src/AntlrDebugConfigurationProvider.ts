@@ -32,24 +32,18 @@ export class AntlrDebugConfigurationProvider implements DebugConfigurationProvid
             return null;
         }
 
-        if (!this.server) {
-            this.server = net.createServer((socket) => {
-                socket.on("end", () => {
-                    //console.error('>> ANTLR debugging client connection closed\n');
-                });
+        this.server ??= net.createServer((socket) => {
+            socket.on("end", () => {
+                //console.error('>> ANTLR debugging client connection closed\n');
+            });
 
-                const session = new AntlrDebugSession(folder, this.backend, [this.parseTreeProvider]);
-                session.setRunAsServer(true);
-                session.start(socket, socket);
-            }).listen(0);
-        }
+            const session = new AntlrDebugSession(folder, this.backend, [this.parseTreeProvider]);
+            session.setRunAsServer(true);
+            session.start(socket, socket);
+        }).listen(0);
 
-        const info = this.server.address() as net.AddressInfo;
-        if (info) {
-            config.debugServer = info.port;
-        } else {
-            config.debugServer = 0;
-        }
+        const address = this.server.address();
+        config.debugServer = address !== null && typeof address === "object" ? address.port : 0;
 
         return config;
     }

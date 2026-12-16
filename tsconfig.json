@@ -5,16 +5,18 @@
         "target": "ES2022",
         "noEmit": true,
         "removeComments": true,
-        "noImplicitAny": true,
+        "strict": true,
         "noImplicitOverride": true,
         "sourceMap": true,
         "inlineSources": true,
         "isolatedModules": false,
         "allowSyntheticDefaultImports": true,
         "allowUmdGlobalAccess": true, // For D3.js
-        "strictNullChecks": true,
-        "alwaysStrict": true,
         "skipLibCheck": true,
+        "types": [
+            "node",
+            "jest",
+        ],
     },
     "references": [
         { // Webview scripts need a different module type (esm), so they are handled as a separate (sub) project.

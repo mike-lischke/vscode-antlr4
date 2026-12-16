@@ -13,7 +13,6 @@ import {
     ParserRuleSpecContext, OptionContext,
 } from "../parser/ANTLRv4Parser.js";
 
-
 export class SemanticListener extends ANTLRv4ParserListener {
 
     private seenSymbols = new Map<string, Token>();
@@ -24,6 +23,7 @@ export class SemanticListener extends ANTLRv4ParserListener {
 
     /**
      * Check references to other lexer tokens.
+     *
      * @param ctx The terminal definition context.
      */
     public override exitTerminalDef = (ctx: TerminalDefContext): void => {
@@ -38,19 +38,19 @@ export class SemanticListener extends ANTLRv4ParserListener {
 
     /**
      * Check references to other parser rules.
+     *
      * @param ctx The rule reference context.
      */
     public override exitRuleref = (ctx: RulerefContext): void => {
         const ruleRef = ctx.RULE_REF();
-        if (ruleRef) {
-            const symbol = ruleRef.getText();
-            this.checkSymbolExistence(true, SymbolGroupKind.RuleRef, symbol, "Unknown parser rule", ruleRef.symbol);
-            this.symbolTable.incrementSymbolRefCount(symbol);
-        }
+        const symbol = ruleRef.getText();
+        this.checkSymbolExistence(true, SymbolGroupKind.RuleRef, symbol, "Unknown parser rule", ruleRef.symbol);
+        this.symbolTable.incrementSymbolRefCount(symbol);
     };
 
     /**
      * Check references to other lexer tokens.
+     *
      * @param ctx The set element context.
      */
     public override exitSetElement = (ctx: SetElementContext): void => {
@@ -65,6 +65,7 @@ export class SemanticListener extends ANTLRv4ParserListener {
 
     /**
      * Check references to modes + channels in lexer actions.
+     *
      * @param ctx The lexer command context.
      */
     public override exitLexerCommand = (ctx: LexerCommandContext): void => {
@@ -89,6 +90,7 @@ export class SemanticListener extends ANTLRv4ParserListener {
 
     /**
      * Check definition of a lexer token.
+     *
      * @param ctx The lexer rule context.
      */
     public override exitLexerRuleSpec = (ctx: LexerRuleSpecContext): void => {
@@ -109,6 +111,7 @@ export class SemanticListener extends ANTLRv4ParserListener {
 
     /**
      * Check definition of a parser rule.
+     *
      * @param ctx The parser rule context.
      */
     public override exitParserRuleSpec = (ctx: ParserRuleSpecContext): void => {

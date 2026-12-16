@@ -14,7 +14,7 @@ import { GrammarDebugger } from "../../backend/GrammarDebugger.js";
 
 export class ParseTreeProvider extends WebviewProvider implements IDebuggerConsumer {
 
-    public debugger: GrammarDebugger;
+    public debugger!: GrammarDebugger;
 
     public debuggerStopped(uri: Uri): void {
         this.updateContent(uri);

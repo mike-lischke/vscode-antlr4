@@ -47,8 +47,8 @@ export class ParseTreeRenderer {
     private cluster: d3.ClusterLayout<IParseTreeRenderNode>;
     private tree: d3.TreeLayout<IParseTreeRenderNode>;
 
-    private nodeSelection: ParseTreeSelection;
-    private linkSelection: ParseTreeSelection;
+    private nodeSelection!: ParseTreeSelection;
+    private linkSelection!: ParseTreeSelection;
 
     private data?: IRendererData;
 
@@ -185,13 +185,13 @@ export class ParseTreeRenderer {
     }
 
     public initSwitches(): void {
-        const switch1 = document.getElementById("switch1") as HTMLInputElement;
-        if (switch1) {
+        const switch1 = document.getElementById("switch1");
+        if (switch1 instanceof HTMLInputElement) {
             switch1.checked = this.data?.useCluster ?? false;
         }
 
-        const switch2 = document.getElementById("switch2") as HTMLInputElement;
-        if (switch2) {
+        const switch2 = document.getElementById("switch2");
+        if (switch2 instanceof HTMLInputElement) {
             switch2.checked = !(this.data?.horizontal ?? false);
         }
     }
@@ -272,10 +272,10 @@ export class ParseTreeRenderer {
 
         nodeEnter.attr("transform", (node) => {
             if (this.data?.horizontal) {
-                return `translate(${node.y ?? 0}, ${node.x ?? 0})`;
+                return `translate(${node.y}, ${node.x})`;
             }
 
-            return `translate(${node.x ?? 0}, ${node.y ?? 0})`;
+            return `translate(${node.x}, ${node.y})`;
         });
 
         // By using a slower transition to fade in the new elements we give the tree more time to make room for them.
@@ -368,10 +368,10 @@ export class ParseTreeRenderer {
             .duration(this.duration * durationFactor)
             .attr("transform", (node) => {
                 if (this.data?.horizontal ?? true) {
-                    return `translate(${node.y ?? 0}, ${node.x ?? 0})`;
+                    return `translate(${node.y}, ${node.x})`;
                 }
 
-                return `translate(${node.x ?? 0}, ${node.y ?? 0})`;
+                return `translate(${node.x}, ${node.y})`;
             });
 
         this.linkSelection

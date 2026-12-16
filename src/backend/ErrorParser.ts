@@ -19,7 +19,7 @@ import { SourceContext } from "./SourceContext.js";
 
 export class ErrorParser {
     private static errorPattern = /(\w+)\s*\((\d+)\):\s*((?:\w:)?[^:]*):(\d*):(\d*):\s*(.+)/;
-    private static errorCodeToPattern: Map<number, RegExp> = new Map([
+    private static errorCodeToPattern = new Map<number, RegExp>([
         [8, /grammar name (\w+)/],
         [56, /:\s+(\w+)/],
         [57, /rule (\w+) in non-local ref (\w+)/],
@@ -293,7 +293,7 @@ export class ErrorParser {
                             case 202: { // "tokens {A; B;} syntax is now tokens {A, B} in ANTLR 4", ErrorSeverity.WARNING
                                 const enclosingRange = context.enclosingSymbolAtPosition(range.start.column,
                                     range.start.row, true);
-                                if (enclosingRange && enclosingRange.definition) {
+                                if (enclosingRange?.definition) {
                                     range = enclosingRange.definition.range;
                                 }
                                 break;

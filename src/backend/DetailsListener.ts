@@ -60,8 +60,8 @@ import { ANTLRv4Lexer } from "../parser/ANTLRv4Lexer.js";
  * @returns The cleaned string.
  */
 const unquote = (input: string, quoteChar?: string): string => {
-    quoteChar = quoteChar || '"';
-    if (input[0] === quoteChar && input[input.length - 1] === quoteChar) {
+    quoteChar = quoteChar ?? '"';
+    if (input.startsWith(quoteChar) && input.endsWith(quoteChar)) {
         return input.slice(1, input.length - 1);
     }
 
@@ -181,9 +181,7 @@ export class DetailsListener extends ANTLRv4ParserListener {
 
     public override exitRuleref = (ctx: RulerefContext): void => {
         const token = ctx.RULE_REF();
-        if (token) {
-            this.addNewSymbol(RuleReferenceSymbol, ctx, token.getText());
-        }
+        this.addNewSymbol(RuleReferenceSymbol, ctx, token.getText());
     };
 
     public override exitModeSpec = (ctx: ModeSpecContext): void => {
@@ -191,8 +189,9 @@ export class DetailsListener extends ANTLRv4ParserListener {
     };
 
     public override exitDelegateGrammar = (ctx: DelegateGrammarContext): void => {
-        const context = ctx.identifier()[ctx.identifier().length - 1];
-        if (context) {
+        const identifiers = ctx.identifier();
+        if (identifiers.length > 0) {
+            const context = identifiers[identifiers.length - 1];
             const name = SourceContext.definitionForContext(context, false)!.text;
             this.addNewSymbol(ImportSymbol, context, name);
             this.imports.push(name);
@@ -238,10 +237,13 @@ export class DetailsListener extends ANTLRv4ParserListener {
                     return;
                 }
 
-                // eslint-disable-next-line no-underscore-dangle
                 case ANTLRv4Parser.RULE_action_: {
                     // Global level named action, like @parser.
-                    const localContext = run as Action_Context;
+                    if (!(run instanceof Action_Context)) {
+                        return;
+                    }
+
+                    const localContext = run;
                     let prefix = "";
 
                     const actionScopeName = localContext.actionScopeName();
@@ -278,7 +280,11 @@ export class DetailsListener extends ANTLRv4ParserListener {
 
                 case ANTLRv4Parser.RULE_lexerElement: {
                     // Lexer inline action or predicate.
-                    const localContext = run as LexerElementContext;
+                    if (!(run instanceof LexerElementContext)) {
+                        return;
+                    }
+
+                    const localContext = run;
                     if (localContext.QUESTION()) {
                         const symbol = this.addNewSymbol(LexerPredicateSymbol, ctx);
                         this.symbolTable.definePredicate(symbol);
@@ -292,7 +298,11 @@ export class DetailsListener extends ANTLRv4ParserListener {
 
                 case ANTLRv4Parser.RULE_element: {
                     // Parser inline action or predicate.
-                    const localContext = run as ElementContext;
+                    if (!(run instanceof ElementContext)) {
+                        return;
+                    }
+
+                    const localContext = run;
                     if (localContext.QUESTION()) {
                         const symbol = this.addNewSymbol(ParserPredicateSymbol, ctx);
                         this.symbolTable.definePredicate(symbol);

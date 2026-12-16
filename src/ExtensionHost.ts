@@ -68,7 +68,7 @@ export class ExtensionHost {
     private actionsProvider: ActionsProvider;
 
     private parseTreeProvider: ParseTreeProvider;
-    private codeLensProvider: AntlrCodeLensProvider;
+    private codeLensProvider!: AntlrCodeLensProvider;
     private diagramProvider: RailroadDiagramProvider;
     private atnGraphProvider: ATNGraphProvider;
     private callGraphProvider: CallGraphProvider;
@@ -448,12 +448,12 @@ export class ExtensionHost {
                 this.updateTreeProviders(document);
 
                 this.progress.stopAnimation();
-            }).catch((reason) => {
+            }).catch((reason: unknown) => {
                 this.progress.stopAnimation();
                 Log.error([reason]);
             });
 
-        }).catch((reason) => {
+        }).catch((reason: unknown) => {
             this.progress.stopAnimation();
             Log.error([reason]);
         });

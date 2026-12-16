@@ -24,8 +24,8 @@ export class RailroadDiagramProvider extends WebviewProvider {
             `Comment, Terminal, NonTerminal, Optional, ZeroOrMore, OneOrMore, Options } from "${diagramScriptPath}";\n`;
         const exportScriptPath = FrontendUtils.getOutPath("src/webview-scripts/GraphExport.js", this.context,
             webview);
-        const stripPattern = new RegExp(workspace.getConfiguration("antlr4.rrd").stripNamePart as string ?? "");
-        const wrapAfter = workspace.getConfiguration("antlr4.rrd").wrapAfter as number ?? 0;
+        const stripPattern = new RegExp(workspace.getConfiguration("antlr4.rrd").get<string>("stripNamePart") ?? "");
+        const wrapAfter = workspace.getConfiguration("antlr4.rrd").get<number>("wrapAfter") ?? 0;
 
         if (!this.currentRule || this.currentRuleIndex === undefined) {
             return `<!DOCTYPE html>

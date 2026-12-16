@@ -63,7 +63,7 @@ export class LexerSymbolsProvider extends AntlrTreeDataProvider<LexerSymbolItem>
             symbolic ?? alternative.substring(1, alternative.length - 2));
 
         const parameters: Command = { title: "", command: "" };
-        if (info && info.definition) {
+        if (info?.definition) {
             parameters.title = "";
             parameters.command = "antlr.selectGrammarRange";
             parameters.arguments = [info.definition.range];

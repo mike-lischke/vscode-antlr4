@@ -25,18 +25,12 @@ interface IATNStatePosition {
 interface IATNStateEntry {
     scale: number;
     translation: { x: number | undefined; y: number | undefined; };
-    statePositions: {
-        [key: number]: IATNStatePosition;
-    };
+    statePositions: Record<number, IATNStatePosition>;
 }
 
-interface IATNStateMap {
-    [key: string]: IATNStateEntry;
-}
+type IATNStateMap = Record<string, IATNStateEntry | undefined>;
 
-interface IATNFileStateMap {
-    [key: string]: IATNStateMap;
-}
+type IATNFileStateMap = Record<string, IATNStateMap | undefined>;
 
 export class ATNGraphProvider extends WebviewProvider {
 
@@ -171,52 +165,50 @@ export class ATNGraphProvider extends WebviewProvider {
     }
 
     protected override handleMessage(message: IWebviewMessage): boolean {
-        const saveMessage = message as IATNStateSaveMessage;
-
-        if (saveMessage.command === "saveATNState") {
-            // This is the bounce back from the script code for our call to `cacheATNLayout` triggered from
-            // the `update()` function.
-            const hash = FrontendUtils.hashForPath(saveMessage.uri.fsPath);
-            const basePath = path.dirname(saveMessage.uri.fsPath);
-            const atnCachePath = path.join(basePath, ".antlr/cache");
-
-            let fileEntry = ATNGraphProvider.cachedATNTransformations[hash];
-            if (!fileEntry) {
-                fileEntry = {};
-            }
-
-            const { x: translateX, y: translateY, k: scale } = saveMessage.transform;
-
-            // Convert the given translation back to what it was before applying the scaling, as that is what we need
-            // to specify when we restore the translation.
-            const ruleEntry: IATNStateEntry = {
-                scale,
-                translation: { x: translateX / scale, y: translateY / scale },
-                statePositions: {},
-            };
-
-            for (const node of saveMessage.nodes) {
-                ruleEntry.statePositions[node.id] = {
-                    fx: node.fx ?? undefined,
-                    fy: node.fy ?? undefined,
-                };
-            }
-
-            fileEntry[saveMessage.rule] = ruleEntry;
-            ATNGraphProvider.cachedATNTransformations[hash] = fileEntry;
-
-            fs.ensureDirSync(atnCachePath);
-            try {
-                fs.writeFileSync(path.join(atnCachePath, hash + ".atn"), JSON.stringify(fileEntry),
-                    { encoding: "utf-8" });
-            } catch {
-                void window.showErrorMessage(`Couldn't write ATN state data for: ${saveMessage.uri.fsPath} (${hash})`);
-            }
-
-            return true;
+        if (message.command !== "saveATNState") {
+            return false;
         }
 
-        return false;
+        const saveMessage = message as IATNStateSaveMessage;
+
+        // This is the bounce back from the script code for our call to `cacheATNLayout` triggered from
+        // the `update()` function.
+        const hash = FrontendUtils.hashForPath(saveMessage.uri.fsPath);
+        const basePath = path.dirname(saveMessage.uri.fsPath);
+        const atnCachePath = path.join(basePath, ".antlr/cache");
+
+        let fileEntry = ATNGraphProvider.cachedATNTransformations[hash];
+        fileEntry ??= {};
+
+        const { x: translateX, y: translateY, k: scale } = saveMessage.transform;
+
+        // Convert the given translation back to what it was before applying the scaling, as that is what we need
+        // to specify when we restore the translation.
+        const ruleEntry: IATNStateEntry = {
+            scale,
+            translation: { x: translateX / scale, y: translateY / scale },
+            statePositions: {},
+        };
+
+        for (const node of saveMessage.nodes) {
+            ruleEntry.statePositions[node.id] = {
+                fx: node.fx ?? undefined,
+                fy: node.fy ?? undefined,
+            };
+        }
+
+        fileEntry[saveMessage.rule] = ruleEntry;
+        ATNGraphProvider.cachedATNTransformations[hash] = fileEntry;
+
+        fs.ensureDirSync(atnCachePath);
+        try {
+            fs.writeFileSync(path.join(atnCachePath, hash + ".atn"), JSON.stringify(fileEntry),
+                { encoding: "utf-8" });
+        } catch {
+            void window.showErrorMessage(`Couldn't write ATN state data for: ${saveMessage.uri.fsPath} (${hash})`);
+        }
+
+        return true;
     }
 
     protected override updateContent(uri: Uri): boolean {

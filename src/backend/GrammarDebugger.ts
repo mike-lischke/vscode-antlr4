@@ -10,7 +10,7 @@ import { EventEmitter } from "events";
 import {
     CharStream, CommonTokenStream, CommonToken, ParserRuleContext, Token, Lexer, ErrorNode, ParseTree, TerminalNode,
 } from "antlr4ng";
-import { ScopedSymbol, VariableSymbol } from "antlr4-c3";
+import { type BaseSymbol, VariableSymbol } from "antlr4-c3";
 
 import { IInterpreterData } from "./InterpreterDataReader.js";
 import { ILexerToken, ILexicalRange, IParseTreeNode, PredicateFunction } from "../types.js";
@@ -45,8 +45,8 @@ export class GrammarDebugger extends EventEmitter {
     private lexerData: IInterpreterData | undefined;
     private parserData: IInterpreterData | undefined;
 
-    private lexer: GrammarLexerInterpreter;
-    private tokenStream: CommonTokenStream;
+    private lexer!: GrammarLexerInterpreter;
+    private tokenStream!: CommonTokenStream;
     private parser: GrammarParserInterpreter | undefined;
     private parseTree: ParserRuleContext | undefined;
 
@@ -115,7 +115,9 @@ export class GrammarDebugger extends EventEmitter {
     }
 
     public get isValid(): boolean {
-        return this.contexts.find((context) => { return !context.isInterpreterDataLoaded; }) === undefined;
+        return this.contexts.find((context) => {
+            return !context.isInterpreterDataLoaded;
+        }) === undefined;
     }
 
     public start(startRuleIndex: number, input: string, noDebug: boolean): void {
@@ -200,7 +202,7 @@ export class GrammarDebugger extends EventEmitter {
         };
         this.breakPoints.set(breakPoint.id, breakPoint);
 
-        void this.validateBreakPoint(breakPoint);
+        this.validateBreakPoint(breakPoint);
 
         return breakPoint;
     }
@@ -211,7 +213,9 @@ export class GrammarDebugger extends EventEmitter {
     public get tokenList(): CommonToken[] {
         this.tokenStream.fill();
 
-        return this.tokenStream.getTokens() as CommonToken[];
+        return this.tokenStream.getTokens().filter((token): token is CommonToken => {
+            return token instanceof CommonToken;
+        });
     }
 
     public get errorCount(): number {
@@ -265,11 +269,11 @@ export class GrammarDebugger extends EventEmitter {
         const result: IGrammarStackFrame[] = [];
         if (this.parser) {
             for (const frame of this.parser.callStack) {
-                const externalFrame = <IGrammarStackFrame>{
+                const externalFrame = {
                     name: frame.name,
                     source: frame.source,
                     next: [],
-                };
+                } as IGrammarStackFrame;
 
                 for (const next of frame.next) {
                     if (next.context instanceof ParserRuleContext) {
@@ -325,40 +329,41 @@ export class GrammarDebugger extends EventEmitter {
 
         // There's always at least one current symbol in the given frame.
         // Go up the parent chain to find the rule symbol which contains this current symbol.
-        let run = frame.current[0];
+        let run: BaseSymbol | undefined = frame.current[0];
         while (run && !(run instanceof RuleSymbol)) {
-            run = run.parent as ScopedSymbol;
+            run = run.parent;
         }
 
-        if (run) {
-            // Walk up the parent chain of the current parser rule context to find the
-            // corresponding context for our stack frame.
-            let context = this.parser.context!;
-            while (index-- > 0) {
-                context = context.parent!;
-            }
-
-            const parent = run as ScopedSymbol;
-            const symbols = await parent.getNestedSymbolsOfType(VariableSymbol);
-
-            // Coalesce variable names and look up the value.
-            const variables: Set<string> = new Set<string>();
-            for (const symbol of symbols) {
-                variables.add(symbol.name);
-            }
-            /*
-            for (const variable of variables) {
-                // TODO: there are no variables stored in the interpreter.
-                // Possible solution: handle that manually with the help of the symbol table.
-            }*/
+        if (!run) {
+            return result;
         }
+
+        // Walk up the parent chain of the current parser rule context to find the
+        // corresponding context for our stack frame.
+        let context = this.parser.context!;
+        while (index-- > 0) {
+            context = context.parent!;
+        }
+
+        const symbols = await run.getNestedSymbolsOfType(VariableSymbol);
+
+        // Coalesce variable names and look up the value.
+        const variables: Set<string> = new Set<string>();
+        for (const symbol of symbols) {
+            variables.add(symbol.name);
+        }
+        /*
+        for (const variable of variables) {
+            // TODO: there are no variables stored in the interpreter.
+            // Possible solution: handle that manually with the help of the symbol table.
+        }*/
 
         return result;
     }
 
-    public tokenTypeName(token: CommonToken): string {
+    public tokenTypeName(token: Token): string {
         // For implicit tokens we use the same approach like ANTLR4 does for the naming.
-        return this.lexer.vocabulary.getSymbolicName(token.type) || `T__${token.type}`;
+        return this.lexer.vocabulary.getSymbolicName(token.type) ?? `T__${token.type}`;
     }
 
     public get recognizer(): Lexer {
@@ -374,13 +379,11 @@ export class GrammarDebugger extends EventEmitter {
     private parseContextToNode(tree: ParseTree): IParseTreeNode {
         if (tree instanceof ParserRuleContext) {
             const children: IParseTreeNode[] = [];
-            if (tree.children) {
-                for (const child of tree.children) {
-                    if ((child instanceof TerminalNode) && (child.symbol.type === Token.EOF)) {
-                        continue;
-                    }
-                    children.push(this.parseContextToNode(child));
+            for (const child of tree.children) {
+                if ((child instanceof TerminalNode) && (child.symbol.type === Token.EOF)) {
+                    continue;
                 }
+                children.push(this.parseContextToNode(child));
             }
 
             const sourceInterval = tree.getSourceInterval();
@@ -389,8 +392,8 @@ export class GrammarDebugger extends EventEmitter {
                 type: "rule",
                 ruleIndex: tree.ruleIndex,
                 name: this.parser?.ruleNames[tree.ruleIndex] ?? "<no name>",
-                start: this.convertToken(tree.start as CommonToken),
-                stop: this.convertToken(tree.stop as CommonToken),
+                start: this.convertToken(tree.start),
+                stop: this.convertToken(tree.stop),
                 id: this.computeHash(tree),
                 range: {
                     startIndex: sourceInterval.start,
@@ -400,19 +403,18 @@ export class GrammarDebugger extends EventEmitter {
                 children,
             };
         } else if (tree instanceof ErrorNode) {
-            const symbol = this.convertToken(tree.symbol as CommonToken);
+            const symbol = this.convertToken(tree.symbol);
 
             return {
                 type: "error",
                 symbol,
-                id: this.computeHash(tree.symbol as CommonToken),
+                id: this.computeHash(tree.symbol),
                 name: symbol ? symbol.name : "<no name>",
                 children: [],
             };
-        } else {
-            // Must be a terminal node then.
-            const token = (tree as TerminalNode).symbol as CommonToken;
-            const symbol = this.convertToken((tree as TerminalNode).symbol as CommonToken);
+        } else if (tree instanceof TerminalNode) {
+            const token = tree.symbol;
+            const symbol = this.convertToken(token);
 
             return {
                 type: "terminal",
@@ -422,6 +424,8 @@ export class GrammarDebugger extends EventEmitter {
                 children: [],
             };
         }
+
+        throw new Error("Unsupported parse tree node type");
     }
 
     /**
@@ -431,7 +435,7 @@ export class GrammarDebugger extends EventEmitter {
      *
      * @returns The computed hash.
      */
-    private computeHash(input: ParserRuleContext | CommonToken): number {
+    private computeHash(input: ParserRuleContext | Token): number {
         let hash = 0;
         if (input instanceof ParserRuleContext) {
             // Seed with a value that for sure goes beyond any possible token index.
@@ -448,7 +452,7 @@ export class GrammarDebugger extends EventEmitter {
             hash = (31 * hash) + input.start!.type >>> 0;
             hash = (31 * hash) + input.start!.tokenIndex >>> 0;
             hash = (31 * hash) + input.start!.channel >>> 0;
-        } else if (input instanceof CommonToken) {
+        } else {
             hash = (31 * hash) + input.tokenIndex >>> 0;
             hash = (31 * hash) + input.type >>> 0;
             hash = (31 * hash) + input.channel >>> 0;
@@ -457,13 +461,13 @@ export class GrammarDebugger extends EventEmitter {
         return hash;
     }
 
-    private convertToken(token: CommonToken): ILexerToken | undefined {
+    private convertToken(token: Token | null | undefined): ILexerToken | undefined {
         if (!token) {
             return;
         }
 
         return {
-            text: token.text ? token.text : "",
+            text: token.text ?? "",
             type: token.type,
             name: this.tokenTypeName(token),
             line: token.line,

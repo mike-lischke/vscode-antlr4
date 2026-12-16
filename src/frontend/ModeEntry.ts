@@ -4,13 +4,13 @@
  */
 
 import * as path from "path";
-import { TreeItem, TreeItemCollapsibleState, Command } from "vscode";
+import { TreeItem, TreeItemCollapsibleState, Command, Uri } from "vscode";
 
 export class ModeEntry extends TreeItem {
 
     public override iconPath = {
-        light: path.join(__dirname, "..", "misc", "mode-light.svg"),
-        dark: path.join(__dirname, "..", "misc", "mode-dark.svg"),
+        light: Uri.file(path.join(__dirname, "..", "misc", "mode-light.svg")),
+        dark: Uri.file(path.join(__dirname, "..", "misc", "mode-dark.svg")),
     };
 
     public override contextValue = "lexerSymbols";

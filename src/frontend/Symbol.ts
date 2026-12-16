@@ -45,7 +45,7 @@ const symbolDescriptionMap = new Map<SymbolKind, string>([
  * @returns The description.
  */
 export const symbolDescriptionFromEnum = (kind: SymbolKind): string => {
-    return symbolDescriptionMap.get(kind) || "Unknown";
+    return symbolDescriptionMap.get(kind) ?? "Unknown";
 };
 
 const symbolCodeTypeMap = new Map<SymbolKind, vscode.SymbolKind>([
@@ -86,7 +86,7 @@ const symbolCodeTypeMap = new Map<SymbolKind, vscode.SymbolKind>([
  * @returns The vscode symbol kind for the given ANTLR4 kind.
  */
 export const translateSymbolKind = (kind: SymbolKind): vscode.SymbolKind => {
-    return symbolCodeTypeMap.get(kind) || vscode.SymbolKind.Null;
+    return symbolCodeTypeMap.get(kind) ?? vscode.SymbolKind.Null;
 };
 
 const symbolCompletionTypeMap = new Map<SymbolKind, vscode.CompletionItemKind>([
@@ -119,7 +119,6 @@ const symbolCompletionTypeMap = new Map<SymbolKind, vscode.CompletionItemKind>([
     [SymbolKind.Arguments, vscode.CompletionItemKind.TypeParameter],
 ]);
 
-
 /**
  * Converts the native symbol kind to a vscode completion item kind.
  *
@@ -128,5 +127,5 @@ const symbolCompletionTypeMap = new Map<SymbolKind, vscode.CompletionItemKind>([
  * @returns The vscode completion item kind.
  */
 export const translateCompletionKind = (kind: SymbolKind): vscode.CompletionItemKind => {
-    return symbolCompletionTypeMap.get(kind) || vscode.CompletionItemKind.Text;
+    return symbolCompletionTypeMap.get(kind) ?? vscode.CompletionItemKind.Text;
 };

@@ -6,7 +6,7 @@
 import type { BaseSymbol } from "antlr4-c3";
 import { ParserRuleContext, TerminalNode, type ParseTree } from "antlr4ng";
 
-import { ANTLRv4Parser, type GrammarSpecContext, type ModeSpecContext } from "../parser/ANTLRv4Parser.js";
+import { GrammarSpecContext, ModeSpecContext } from "../parser/ANTLRv4Parser.js";
 import { SymbolKind, type IDefinition } from "../types.js";
 import { ArgumentsSymbol } from "./parser-symbols/ArgumentsSymbol.js";
 import { BuiltInChannelSymbol } from "./parser-symbols/BuiltInChannelSymbol.js";
@@ -40,7 +40,7 @@ export interface ISourceContext {
     removeDependency(context: ISourceContext): void;
 }
 
-const symbolToKindMap: Map<new () => BaseSymbol, SymbolKind> = new Map([
+const symbolToKindMap = new Map<new () => BaseSymbol, SymbolKind>([
     [GlobalNamedActionSymbol, SymbolKind.GlobalNamedAction],
     [LocalNamedActionSymbol, SymbolKind.LocalNamedAction],
     [ImportSymbol, SymbolKind.Import],
@@ -80,7 +80,7 @@ export const getKindFromSymbol = (symbol: BaseSymbol): SymbolKind => {
         return SymbolKind.TokenVocab;
     }
 
-    return symbolToKindMap.get(symbol.constructor as typeof BaseSymbol) || SymbolKind.Unknown;
+    return symbolToKindMap.get(symbol.constructor as typeof BaseSymbol) ?? SymbolKind.Unknown;
 };
 
 /**
@@ -112,14 +112,14 @@ export const definitionForContext = (ctx: ParseTree | undefined, keepQuotes: boo
         result.range.end.row = ctx.stop!.line;
 
         // For mode definitions we only need the init line, not all the lexer rules following it.
-        if (ctx.ruleIndex === ANTLRv4Parser.RULE_modeSpec) {
-            const modeSpec = ctx as ModeSpecContext;
+        if (ctx instanceof ModeSpecContext) {
+            const modeSpec = ctx;
             stop = modeSpec.SEMI().symbol.stop;
             result.range.end.column = modeSpec.SEMI().symbol.column;
             result.range.end.row = modeSpec.SEMI().symbol.line;
-        } else if (ctx.ruleIndex === ANTLRv4Parser.RULE_grammarSpec) {
+        } else if (ctx instanceof GrammarSpecContext) {
             // Similar for entire grammars. We only need the introducer line here.
-            const grammarDecl = (ctx as GrammarSpecContext).grammarDecl();
+            const grammarDecl = ctx.grammarDecl();
             stop = grammarDecl.SEMI().symbol.stop;
             result.range.end.column = grammarDecl.SEMI().symbol.column;
             result.range.end.row = grammarDecl.SEMI().symbol.line;

@@ -75,9 +75,8 @@ export class FrontendUtils {
     public static deleteFolderRecursive(target: string): void {
         Log.debug(`Deleting folder ${target}`);
 
-        let files = [];
         if (fs.existsSync(target)) {
-            files = fs.readdirSync(target);
+            const files = fs.readdirSync(target);
             files.forEach((file) => {
                 const curPath = path.join(target, file);
                 if (fs.lstatSync(curPath).isDirectory()) {
@@ -160,7 +159,7 @@ export class FrontendUtils {
      * @param data The data to write.
      * @param extraFiles Files to copy to the target folder (e.g. css).
      */
-    public static exportDataWithConfirmation(fileName: string, filters: { [name: string]: string[]; }, data: string,
+    public static exportDataWithConfirmation(fileName: string, filters: Record<string, string[]>, data: string,
         extraFiles: string[]): void {
         void window.showSaveDialog({
             defaultUri: Uri.file(fileName),

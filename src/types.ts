@@ -268,9 +268,7 @@ export interface ISentenceGenerationOptions {
 /**
  * Mappings from rule names to strings, which define output to use for specific rules when generating sentences.
  */
-export interface IRuleMappings {
-    [key: string]: string | string[];
-}
+export type IRuleMappings = Record<string, string | string[]>;
 
 /**
  * Options for grammar text formatting. Some names, values and meanings have been taken from clang-format

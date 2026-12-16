@@ -6,5 +6,5 @@
 import { BaseSymbol } from "antlr4-c3";
 
 export class OptionSymbol extends BaseSymbol {
-    public value: string;
+    public value = "";
 }

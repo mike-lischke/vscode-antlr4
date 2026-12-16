@@ -13,14 +13,14 @@ import { FrontendUtils } from "./FrontendUtils.js";
 
 export class ActionsProvider extends AntlrTreeDataProvider<TreeItem> {
 
-    public actionTree: TreeView<TreeItem>;
+    public actionTree!: TreeView<TreeItem>;
 
-    private globalNamedActionsRoot: ActionsRootEntry;
-    private localNamedActionsRoot: ActionsRootEntry;
-    private parserActionsRoot: ActionsRootEntry;
-    private lexerActionsRoot: ActionsRootEntry;
-    private parserPredicatesRoot: ActionsRootEntry;
-    private lexerPredicatesRoot: ActionsRootEntry;
+    private globalNamedActionsRoot!: ActionsRootEntry;
+    private localNamedActionsRoot!: ActionsRootEntry;
+    private parserActionsRoot!: ActionsRootEntry;
+    private lexerActionsRoot!: ActionsRootEntry;
+    private parserPredicatesRoot!: ActionsRootEntry;
+    private lexerPredicatesRoot!: ActionsRootEntry;
 
     private globalNamedActions: ActionChildEntry[] = [];
     private localNamedActions: ActionChildEntry[] = [];
@@ -35,26 +35,12 @@ export class ActionsProvider extends AntlrTreeDataProvider<TreeItem> {
         let action = FrontendUtils.findInListFromPosition(this.globalNamedActions, position.character,
             position.line + 1);
 
-        if (!action) {
-            action = FrontendUtils.findInListFromPosition(this.localNamedActions, position.character,
-                position.line + 1);
-        }
-
-        if (!action) {
-            action = FrontendUtils.findInListFromPosition(this.parserActions, position.character, position.line + 1);
-        }
-
-        if (!action) {
-            action = FrontendUtils.findInListFromPosition(this.lexerActions, position.character, position.line + 1);
-        }
-
-        if (!action) {
-            action = FrontendUtils.findInListFromPosition(this.parserPredicates, position.character, position.line + 1);
-        }
-
-        if (!action) {
-            action = FrontendUtils.findInListFromPosition(this.lexerPredicates, position.character, position.line + 1);
-        }
+        action ??= FrontendUtils.findInListFromPosition(this.localNamedActions, position.character,
+            position.line + 1);
+        action ??= FrontendUtils.findInListFromPosition(this.parserActions, position.character, position.line + 1);
+        action ??= FrontendUtils.findInListFromPosition(this.lexerActions, position.character, position.line + 1);
+        action ??= FrontendUtils.findInListFromPosition(this.parserPredicates, position.character, position.line + 1);
+        action ??= FrontendUtils.findInListFromPosition(this.lexerPredicates, position.character, position.line + 1);
 
         if (action) {
             void this.actionTree.reveal(action, { select: true });
@@ -66,7 +52,7 @@ export class ActionsProvider extends AntlrTreeDataProvider<TreeItem> {
             return undefined;
         }
 
-        return (element as ActionChildEntry).parent;
+        return element instanceof ActionChildEntry ? element.parent : undefined;
     }
 
     public override getChildren(element?: TreeItem): ProviderResult<TreeItem[]> {
@@ -158,12 +144,12 @@ export class ActionsProvider extends AntlrTreeDataProvider<TreeItem> {
                         }
                     }
 
-                    const range = action && action.definition ? action.definition.range : undefined;
-                    const command = action ? {
+                    const range = action.definition ? action.definition.range : undefined;
+                    const command = {
                         title: "Select Grammar Range",
                         command: "antlr.selectGrammarRange",
                         arguments: [range],
-                    } : undefined;
+                    };
 
                     const item = new ActionChildEntry(parent, caption.trim(), listType, range, command);
                     list.push(item);

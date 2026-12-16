@@ -24,7 +24,7 @@ export class ParserSymbolsProvider extends AntlrTreeDataProvider<ParserSymbolIte
                         const info = this.backend.infoForSymbol(this.currentFile!, rule);
                         const parameters: Command = { title: "", command: "" };
                         const caption = `${index}: ${rules[index]}`;
-                        if (info && info.definition) {
+                        if (info?.definition) {
                             parameters.title = "";
                             parameters.command = "antlr.selectGrammarRange";
                             parameters.arguments = [info.definition.range];

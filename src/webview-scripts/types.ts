@@ -10,9 +10,7 @@ import { Uri } from "vscode";
 import { SimulationLinkDatum, SimulationNodeDatum } from "d3";
 import { SymbolKind } from "../types.js";
 
-export interface IWebviewMessage {
-    [key: string]: unknown;
-}
+export type IWebviewMessage = Record<string, unknown>;
 
 /** Describes the structure of the object returned by `acquireVsCodeApi()`. */
 export interface IVSCode {
@@ -151,18 +149,18 @@ export interface ICallGraphEntry {
 
 // Temporary definitions for the ATN state types, because the current definition in antlr4ng requires an import of that
 // package which is not possible in the webview module.
-export const enum ATNStateType {
-    INVALID_TYPE = 0,
-    BASIC = 1,
-    RULE_START = 2,
-    BLOCK_START = 3,
-    PLUS_BLOCK_START = 4,
-    STAR_BLOCK_START = 5,
-    TOKEN_START = 6,
-    RULE_STOP = 7,
-    BLOCK_END = 8,
-    STAR_LOOP_BACK = 9,
-    STAR_LOOP_ENTRY = 10,
-    PLUS_LOOP_BACK = 11,
-    LOOP_END = 12,
-}
+export const ATNStateType = {
+    INVALID_TYPE: 0,
+    BASIC: 1,
+    RULE_START: 2,
+    BLOCK_START: 3,
+    PLUS_BLOCK_START: 4,
+    STAR_BLOCK_START: 5,
+    TOKEN_START: 6,
+    RULE_STOP: 7,
+    BLOCK_END: 8,
+    STAR_LOOP_BACK: 9,
+    STAR_LOOP_ENTRY: 10,
+    PLUS_LOOP_BACK: 11,
+    LOOP_END: 12,
+} as const;

@@ -4,3 +4,5 @@ generated
 coverage
 vscode-antlr4-*.vsix
 .antlr
+*.tsbuildinfo
+*.tgz

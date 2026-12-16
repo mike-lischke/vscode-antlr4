@@ -6,15 +6,13 @@
         "moduleResolution": "node16",
         "outDir": "../../out",
         "removeComments": true,
-        "noImplicitAny": true,
+        "strict": true,
         "noImplicitOverride": true,
         "inlineSources": true,
         "inlineSourceMap": true,
         "isolatedModules": false,
         "allowSyntheticDefaultImports": true,
         "allowUmdGlobalAccess": true, // For D3.js
-        "strictNullChecks": true,
-        "alwaysStrict": true,
         "composite": true,
         "rootDir": "../.."
     },

@@ -3,7 +3,6 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
-
 import {
     DebugSession, InitializedEvent, Thread, Scope, Source, OutputEvent,
     TerminatedEvent, StoppedEvent, Breakpoint, BreakpointEvent, StackFrame,
@@ -43,13 +42,11 @@ export interface IDebuggerConsumer {
     debuggerStopped(uri: Uri): void; // Called after each stop of the debugger (step, pause, breakpoint).
 }
 
-const enum VarRef {
-    Globals = 1000,
-    ParseTree = 1002,
-    Context = 2000,
-    Tokens = 3000,
-    SingleToken = 10000,
-}
+const varRef = {
+    globals: 1000,
+    context: 2000,
+    tokens: 3000,
+} as const;
 
 export class AntlrDebugSession extends DebugSession {
     private static threadId = 1;
@@ -64,7 +61,7 @@ export class AntlrDebugSession extends DebugSession {
 
     // Some variables, which are updated between each scope/var request.
     private tokens: CommonToken[] | undefined;
-    private variables: Array<[string, string]>;
+    private variables: Array<[string, string]> = [];
 
     /**
      * Creates a new debug adapter that is used for one debug session.
@@ -149,7 +146,7 @@ export class AntlrDebugSession extends DebugSession {
         if (!args.grammar) {
             this.sendErrorResponse(response, {
                 id: 1,
-                // eslint-disable-next-line no-template-curly-in-string
+
                 format: "Could not launch debug session: no grammar file specified (use the ${file} macro for the " +
                     "current editor).",
             });
@@ -247,8 +244,8 @@ export class AntlrDebugSession extends DebugSession {
                 const actualBreakpoints = args.breakpoints.map((sourceBreakPoint) => {
                     const { validated, line, id } = this.debugger!.addBreakPoint(args.source.path!,
                         this.convertDebuggerLineToClient(sourceBreakPoint.line));
-                    const targetBreakPoint = <DebugProtocol.Breakpoint> new Breakpoint(validated,
-                        this.convertClientLineToDebugger(line));
+                    const targetBreakPoint = new Breakpoint(validated,
+                        this.convertClientLineToDebugger(line)) as DebugProtocol.Breakpoint;
                     targetBreakPoint.id = id;
 
                     return targetBreakPoint;
@@ -342,7 +339,7 @@ export class AntlrDebugSession extends DebugSession {
             this.debugger.getVariables(args.frameId).then((values) => {
                 this.variables = values;
                 const scopes: Scope[] = [];
-                scopes.push(new Scope("Globals", VarRef.Globals, true));
+                scopes.push(new Scope("Globals", varRef.globals, true));
                 //scopes.push(new Scope(this.debugger.getStackInfo(args.frameId), VarRef.Context, false));
                 response.body = {
                     scopes,
@@ -357,9 +354,10 @@ export class AntlrDebugSession extends DebugSession {
     protected override variablesRequest(response: DebugProtocol.VariablesResponse,
         args: DebugProtocol.VariablesArguments): void {
         const variables: DebugProtocol.Variable[] = [];
+        const variablesReference = args.variablesReference;
 
-        switch (args.variablesReference) {
-            case VarRef.Globals: {
+        switch (variablesReference) {
+            case varRef.globals: {
                 if (this.tokens && this.debugger) {
                     variables.push({
                         name: "Test Input",
@@ -382,7 +380,7 @@ export class AntlrDebugSession extends DebugSession {
                     variables.push({
                         name: "Input Tokens",
                         value: (this.tokens.length - this.debugger.currentTokenIndex).toString(),
-                        variablesReference: VarRef.Tokens,
+                        variablesReference: varRef.tokens,
                         indexedVariables: this.tokens.length - this.debugger.currentTokenIndex,
                     });
                 }
@@ -390,21 +388,21 @@ export class AntlrDebugSession extends DebugSession {
                 break;
             }
 
-            case VarRef.Context: { // Context related
+            case varRef.context: { // Context related
                 break;
             }
 
-            case VarRef.Tokens: {
+            case varRef.tokens: {
                 if (this.tokens && this.debugger) {
-                    const start = this.debugger.currentTokenIndex + (args.start ? args.start : 0);
-                    const length = args.count ? args.count : this.tokens.length;
+                    const start = this.debugger.currentTokenIndex + (args.start ?? 0);
+                    const length = args.count === undefined || args.count === 0 ? this.tokens.length : args.count;
                     for (let i = 0; i < length; ++i) {
                         const index = start + i;
                         variables.push({
                             name: `${index}: ${this.debugger.tokenTypeName(this.tokens[index])}`,
                             type: "Token",
                             value: "",
-                            variablesReference: VarRef.Tokens + index + 1,
+                            variablesReference: varRef.tokens + index + 1,
                             presentationHint: { kind: "class", attributes: ["readonly"] },
                         });
                     }
@@ -414,8 +412,8 @@ export class AntlrDebugSession extends DebugSession {
             }
 
             default: {
-                if (args.variablesReference >= VarRef.Tokens && this.tokens) {
-                    const tokenIndex = args.variablesReference % VarRef.Tokens - 1;
+                if (variablesReference >= varRef.tokens && this.tokens) {
+                    const tokenIndex = variablesReference % varRef.tokens - 1;
                     if (tokenIndex >= 0 && tokenIndex < this.tokens.length) {
                         const token = this.tokens[tokenIndex];
                         variables.push({
@@ -581,9 +579,7 @@ export class AntlrDebugSession extends DebugSession {
             this.notifyConsumers(Uri.file(grammar));
             if (this.showTextualParseTree) {
                 let text = "";
-                if (!this.tokens) {
-                    this.tokens = this.debugger?.tokenList;
-                }
+                this.tokens ??= this.debugger?.tokenList;
 
                 const recognizer = this.debugger?.recognizer;
                 this.tokens?.forEach((token) => {
@@ -628,7 +624,7 @@ export class AntlrDebugSession extends DebugSession {
         switch (node.type) {
             case "rule": {
                 const name = this.debugger?.ruleNameFromIndex(node.ruleIndex!);
-                result += name ? name : "<unknown rule>";
+                result += name ?? "<unknown rule>";
 
                 if (node.children.length > 0) {
                     result += " (\n";

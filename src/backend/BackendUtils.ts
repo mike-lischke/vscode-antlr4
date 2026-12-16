@@ -20,7 +20,7 @@ export class BackendUtils {
         if (root instanceof TerminalNode) {
             const terminal = (root);
             const token = terminal.symbol;
-            if (token?.line !== row) {
+            if (token.line !== row) {
                 return null;
             }
 
@@ -31,7 +31,11 @@ export class BackendUtils {
 
             return null;
         } else {
-            const context = (root as ParserRuleContext);
+            if (!(root instanceof ParserRuleContext)) {
+                return null;
+            }
+
+            const context = root;
             if (!context.start || !context.stop) { // Invalid tree?
                 return null;
             }
@@ -45,12 +49,10 @@ export class BackendUtils {
                 return null;
             }
 
-            if (context.children) {
-                for (const child of context.children) {
-                    const result = BackendUtils.parseTreeFromPosition(child, column, row);
-                    if (result) {
-                        return result;
-                    }
+            for (const child of context.children) {
+                const result = BackendUtils.parseTreeFromPosition(child, column, row);
+                if (result) {
+                    return result;
                 }
             }
 

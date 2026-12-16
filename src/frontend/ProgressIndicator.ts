@@ -9,7 +9,7 @@ export class ProgressIndicator {
     private static progressChars = "⠁⠃⠅⡁⢁⠡⠑⠉⠁⠃⠇⡃⢃⠣⠓⠋⠃⠃⠇⡇⢇⠧⠗⠏⠇⠇⠇⡇⣇⡧⡗⡏⡇⡇⡇⡇⣇⣧⣗⣏⣇⣇⣇⣇⣇⣧⣷⣯⣧⣧⣧⣧⣧⣧⣷⣿⣿⣿⣿⣿⣿⣿⣿";
 
     private statusBarItem: StatusBarItem;
-    private timer: ReturnType<typeof setInterval> | null;
+    private timer: ReturnType<typeof setInterval> | null = null;
     private progress = 0;
 
     public constructor() {

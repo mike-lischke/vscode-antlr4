@@ -45,27 +45,27 @@ type ATNLinkSelection = d3.Selection<SVGLineElement, IATNLink, SVGElement, IATNG
 type ATNTextSelection = d3.Selection<SVGTextElement, IATNNode, SVGGElement, IATNGraphData>;
 type ATNLinkTextSelection = d3.Selection<SVGTextElement, IATNGraphLayoutLink, SVGGElement, IATNGraphData>;
 
-type ATNGraphDragEvent = d3.D3DragEvent<SVGElement, IATNGraphData, IATNGraphLayoutNode>;
+type ATNGraphDragEvent = d3.D3DragEvent<SVGElement, IATNGraphLayoutNode, IATNGraphLayoutNode>;
 
 export class ATNGraphRenderer {
 
     private static readonly gridSize = 20;
 
     private svg: d3.Selection<SVGElement, IATNGraphData, HTMLElement, unknown>;
-    private topGroup: d3.Selection<SVGElement, IATNGraphData, HTMLElement, unknown>;
+    private topGroup?: d3.Selection<SVGGElement, IATNGraphData, HTMLElement, unknown>;
 
     private zoom: d3.ZoomBehavior<SVGElement, IATNGraphData>;
-    private figures: ATNNodeSelection;
-    private lines: ATNLinkSelection;
-    private textSelection: ATNTextSelection;
-    private descriptions: ATNTextSelection;
-    private linkLabels: ATNLinkTextSelection;
-    private simulation: d3.Simulation<IATNGraphLayoutNode, undefined>;
+    private figures!: ATNNodeSelection;
+    private lines!: ATNLinkSelection;
+    private textSelection!: ATNTextSelection;
+    private descriptions!: ATNTextSelection;
+    private linkLabels!: ATNLinkTextSelection;
+    private simulation!: d3.Simulation<IATNGraphLayoutNode, undefined>;
 
-    private uri: Uri;
-    private ruleName: string;
+    private uri!: Uri;
+    private ruleName!: string;
     private currentNodes?: IATNGraphLayoutNode[];
-    private maxLabelCount: number;
+    private maxLabelCount!: number;
 
     public constructor(private vscode: IVSCode) {
         this.svg = d3.select<SVGElement, IATNGraphData>("svg")
@@ -77,17 +77,18 @@ export class ATNGraphRenderer {
         this.zoom = d3.zoom<SVGElement, IATNGraphData>()
             .scaleExtent([0.15, 3])
             .on("zoom", (e: d3.D3ZoomEvent<SVGElement, IATNGraphData>) => {
-                this.topGroup.attr("transform", e.transform.toString());
+                this.topGroup?.attr("transform", e.transform.toString());
             });
 
         // Register a listener for data changes.
-        window.addEventListener("message", (event: MessageEvent<IATNGraphUpdateMessageData>) => {
-            if (event.data.command === "updateATNTreeData") {
-                const ruleName = event.data.graphData.ruleName;
+        window.addEventListener("message", (event: MessageEvent<unknown>) => {
+            const data = event.data as IATNGraphUpdateMessageData | undefined;
+            if (data?.command === "updateATNTreeData") {
+                const ruleName = data.graphData.ruleName;
                 document.querySelector(".ruleLabel")!.textContent = ruleName ?? "<no rule selected>";
 
-                const ruleIndex = event.data.ruleIndex;
-                const badge = document.querySelector(".badge") as HTMLDivElement;
+                const ruleIndex = data.ruleIndex;
+                const badge = document.querySelector<HTMLDivElement>(".badge")!;
                 if (ruleIndex !== undefined) {
                     badge.textContent = ruleIndex.toString();
                     badge.style.opacity = "1";
@@ -95,7 +96,7 @@ export class ATNGraphRenderer {
                     badge.style.opacity = "0";
                 }
 
-                this.render(event.data.graphData);
+                this.render(data.graphData);
             }
         });
     }
@@ -106,7 +107,7 @@ export class ATNGraphRenderer {
      * @returns The current ZoomTransform, with the values x, y, and k (for translation and scaling).
      */
     public get currentTransformation(): object {
-        return d3.zoomTransform(this.topGroup.node()!);
+        return d3.zoomTransform(this.topGroup!.node()!);
     }
 
     public render(data: IATNGraphRendererData): void {
@@ -117,7 +118,7 @@ export class ATNGraphRenderer {
                 nodes: this.currentNodes,
                 uri: this.uri,
                 rule: this.ruleName,
-                transform: d3.zoomTransform(this.topGroup.node()!),
+                transform: d3.zoomTransform(this.topGroup!.node()!),
             };
 
             this.vscode.postMessage(args);
@@ -126,9 +127,7 @@ export class ATNGraphRenderer {
         this.currentNodes = undefined;
 
         if (!data.ruleName) {
-            if (this.topGroup) {
-                this.topGroup.remove();
-            }
+            this.topGroup?.remove();
 
             this.svg.style("display", "none");
 
@@ -140,9 +139,7 @@ export class ATNGraphRenderer {
             label.classList.add("noData");
             label.innerText = "No ATN data found (code generation must run at least once in internal or external mode)";
 
-            if (this.topGroup) {
-                this.topGroup.remove();
-            }
+            this.topGroup?.remove();
 
             document.body.appendChild(label);
             this.svg.style("display", "none");
@@ -167,24 +164,24 @@ export class ATNGraphRenderer {
         this.ruleName = data.ruleName;
 
         this.maxLabelCount = data.maxLabelCount;
-        this.currentNodes = data.graphData.nodes as IATNGraphLayoutNode[];
+        this.currentNodes = data.graphData.nodes;
         const links = data.graphData.links;
 
-        this.topGroup = this.svg.select(".topGroup");
-        this.topGroup.remove();
-        this.topGroup = this.svg.append("g").classed("topGroup", true);
+        this.svg.select(".topGroup").remove();
+        const topGroup = this.svg.append("g").classed("topGroup", true);
+        this.topGroup = topGroup;
 
         const xTranslate = data.initialTranslation.x ?? (this.svg.node()?.clientWidth ?? 0) / 2;
         const yTranslate = data.initialTranslation.y ?? (this.svg.node()?.clientHeight ?? 0) / 2;
         this.svg.call(this.zoom)
             // eslint-disable-next-line @typescript-eslint/unbound-method
             .call(this.zoom.transform, d3.zoomIdentity
-                .scale(data.initialScale ?? 0.5)
+                .scale(data.initialScale)
                 .translate(xTranslate, yTranslate))
             .on("dblclick.zoom", null);
 
         // Drawing primitives.
-        const linesHost = this.topGroup.append("g").classed("linesHost", true);
+        const linesHost = topGroup.append("g").classed("linesHost", true);
 
         this.lines = linesHost.selectAll<SVGElement, d3.SimulationLinkDatum<IATNGraphLayoutNode>>("line")
             .data(links)
@@ -198,7 +195,7 @@ export class ATNGraphRenderer {
                 return "url(#transitionEndCircle)";
             });
 
-        const statesHost = this.topGroup.append("g").classed("statesHost", true);
+        const statesHost = topGroup.append("g").classed("statesHost", true);
 
         const stateElements = statesHost.selectAll().data(this.currentNodes);
         stateElements.enter().append<SVGElement>((node) => {
@@ -221,7 +218,7 @@ export class ATNGraphRenderer {
                     .attr("ry", recursive ? 20 : 5)
                     .attr("class", cssClass)
                     .on("dblclick", this.doubleClicked)
-                    .call(d3.drag()
+                    .call(d3.drag<SVGElement, IATNGraphLayoutNode>()
                         .on("start", this.dragStarted)
                         .on("drag", this.dragged),
                     );
@@ -231,7 +228,7 @@ export class ATNGraphRenderer {
                     .attr("r", 30)
                     .attr("class", cssClass)
                     .on("dblclick", this.doubleClicked)
-                    .call(d3.drag()
+                    .call(d3.drag<SVGElement, IATNGraphLayoutNode>()
                         .on("start", this.dragStarted)
                         .on("drag", this.dragged),
                     );
@@ -244,7 +241,7 @@ export class ATNGraphRenderer {
 
         this.figures = statesHost.selectAll<SVGElement, IATNGraphLayoutNode>(".state").data(this.currentNodes);
 
-        const textHost = this.topGroup.append("g").classed("textHost", true);
+        const textHost = topGroup.append("g").classed("textHost", true);
         this.textSelection = textHost.selectAll("text")
             .data(this.currentNodes)
             .enter().append("text")
@@ -276,7 +273,7 @@ export class ATNGraphRenderer {
             }
         }
 
-        const descriptionHost = this.topGroup.append("g").classed("descriptionHost", true);
+        const descriptionHost = topGroup.append("g").classed("descriptionHost", true);
 
         this.descriptions = descriptionHost.selectAll<SVGTextElement, IATNGraphLayoutNode>("description")
             .data(this.currentNodes)
@@ -288,10 +285,10 @@ export class ATNGraphRenderer {
                 return stateType[node.type].short;
             });
 
-        const labelsHost = this.topGroup.append("g").classed("labelsHost", true);
+        const labelsHost = topGroup.append("g").classed("labelsHost", true);
 
-        this.linkLabels = labelsHost.selectAll("labels")
-            .data(links)
+        this.linkLabels = labelsHost.selectAll<SVGTextElement, IATNGraphLayoutLink>("labels")
+            .data<IATNGraphLayoutLink>(links)
             .enter().append("text")
             .attr("x", 0)
             .attr("y", 0)
@@ -338,20 +335,13 @@ export class ATNGraphRenderer {
             node.fx = null;
             node.fy = null;
             if (node.type === ATNStateType.RULE_START) {
-                if (node.x === undefined) {
-                    // Note: this is not the fixed x position, but the initial x position.
-                    node.x = -1000;
-                }
-
-                if (!node.fy) {
-                    node.fy = 0;
-                }
+                // Note: this is not the fixed x position, but the initial x position.
+                node.x ??= -1000;
+                node.fy = 0;
             } else if (node.type === ATNStateType.RULE_STOP) {
                 // Don't set an initial x position for the end node.
                 // For unknown reasons this makes it appear left to the start node.
-                if (!node.fy) {
-                    node.fy = 0;
-                }
+                node.fy = 0;
             }
         }
     }

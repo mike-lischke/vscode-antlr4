@@ -11,7 +11,7 @@ import { SourceContext } from "./SourceContext.js";
 import { PredicateFunction } from "../types.js";
 
 export class GrammarLexerInterpreter extends LexerInterpreter {
-    private predicates: LexerPredicateSymbol[];
+    private predicates: LexerPredicateSymbol[] = [];
 
     public constructor(
         private runPredicate: PredicateFunction | undefined,
@@ -39,8 +39,8 @@ export class GrammarLexerInterpreter extends LexerInterpreter {
                     try {
                         return this.runPredicate(predicate);
                     } catch (e) {
-                        throw Error(`There was an error while evaluating predicate "${predicate}". ` +
-                            "Evaluation returned: " + String(e));
+                        throw new Error(`There was an error while evaluating predicate "${predicate}". ` +
+                            "Evaluation returned: " + String(e), { cause: e });
                     }
                 }
             }

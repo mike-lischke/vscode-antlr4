@@ -25,7 +25,6 @@ import { IInterpreterData } from "./InterpreterDataReader.js";
 import { SourceContext } from "./SourceContext.js";
 import { PredicateFunction } from "../types.js";
 
-
 export enum RunMode {
     Normal,
     StepIn,
@@ -42,11 +41,11 @@ export interface IInternalStackFrame {
 
 export class GrammarParserInterpreter extends ParserInterpreter {
     public breakPoints = new Set<ATNState>();
-    public callStack: IInternalStackFrame[];
+    public callStack: IInternalStackFrame[] = [];
     public pauseRequested = false;
 
-    private startIsPrecedenceRule: boolean;
-    private predicates: ParserPredicateSymbol[];
+    private startIsLeftRecursiveRule = false;
+    private predicates: ParserPredicateSymbol[] = [];
 
     public constructor(
         private eventSink: (event: string | symbol, ...args: unknown[]) => void,
@@ -71,12 +70,12 @@ export class GrammarParserInterpreter extends ParserInterpreter {
         const startRuleStartState = this.atn.ruleToStartState[startRuleIndex];
         if (startRuleStartState) {
             this.rootContext = this.createInterpreterRuleContext(null, ATNState.INVALID_STATE_NUMBER, startRuleIndex);
-            if (startRuleStartState.isPrecedenceRule) {
+            if (startRuleStartState.isLeftRecursiveRule) {
                 this.enterRecursionRule(this.rootContext, startRuleStartState.stateNumber, startRuleIndex, 0);
             } else {
                 this.enterRule(this.rootContext, startRuleStartState.stateNumber, startRuleIndex);
             }
-            this.startIsPrecedenceRule = startRuleStartState.isPrecedenceRule;
+            this.startIsLeftRecursiveRule = startRuleStartState.isLeftRecursiveRule;
         }
 
         return this.rootContext;
@@ -118,7 +117,7 @@ export class GrammarParserInterpreter extends ParserInterpreter {
                 case ATNState.RULE_STOP: {
                     if (this.context!.isEmpty()) {
                         // End of start rule.
-                        if (this.startIsPrecedenceRule) {
+                        if (this.startIsLeftRecursiveRule) {
                             const result = this.context!;
                             const parentContext = this.parentContextStack.pop()!;
                             this.unrollRecursionContexts(parentContext[0]);
@@ -242,8 +241,8 @@ export class GrammarParserInterpreter extends ParserInterpreter {
                     try {
                         return this.runPredicate(predicate);
                     } catch (e) {
-                        throw Error(`There was an error while evaluating predicate "${predicate}". ` +
-                            "Evaluation returned: " + String(e));
+                        throw new Error(`There was an error while evaluating predicate "${predicate}". ` +
+                            "Evaluation returned: " + String(e), { cause: e });
                     }
                 }
             }
@@ -278,9 +277,10 @@ export class GrammarParserInterpreter extends ParserInterpreter {
         const terminalMatches = (node: TerminalNode): boolean => {
             const type = this.tokenIndexFromName(node.symbol.text!);
             const currentType = this.inputStream.LA(1);
-            if (type === currentType
-                && transition.matches(currentType, (this.inputStream.tokenSource as Lexer).options.minCodePoint,
-                    (this.inputStream.tokenSource as Lexer).options.maxCodePoint)) {
+            const tokenSource = this.inputStream.tokenSource;
+            if (type === currentType && tokenSource instanceof Lexer
+                && transition.matches(currentType, tokenSource.options.minCodePoint,
+                    tokenSource.options.maxCodePoint)) {
                 return true;
             }
 
@@ -386,7 +386,9 @@ export class GrammarParserInterpreter extends ParserInterpreter {
                                 case "+":
                                 case "*": {
                                     // Include the candidates from the previous block again.
-                                    result.push(...this.candidatesFromBlock(block as ScopedSymbol));
+                                    if (block instanceof ScopedSymbol) {
+                                        result.push(...this.candidatesFromBlock(block));
+                                    }
                                     next = next.nextSibling;
                                     break;
                                 }
@@ -414,7 +416,7 @@ export class GrammarParserInterpreter extends ParserInterpreter {
         // Check cardinality which allows optional elements.
         next = next.nextSibling;
         if (next instanceof EbnfSuffixSymbol) {
-            if (next.name[0] === "?" || next.name[0] === "*") {
+            if (next.name.startsWith("?") || next.name.startsWith("*")) {
                 const subResult = this.nextCandidates(next);
                 result.push(...subResult);
             }
@@ -453,7 +455,7 @@ export class GrammarParserInterpreter extends ParserInterpreter {
                 // Check cardinality which allows optional elements.
                 next = next.nextSibling;
                 if (next instanceof EbnfSuffixSymbol) {
-                    if (next.name[0] === "?" || next.name[0] === "*") {
+                    if (next.name.startsWith("?") || next.name.startsWith("*")) {
                         const subResult = this.nextCandidates(next);
                         result.push(...subResult);
                     }

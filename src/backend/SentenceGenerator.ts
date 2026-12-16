@@ -34,16 +34,16 @@ export class SentenceGenerator {
 
     // Convergence data for recursive rule invocations. We count here the invocation of each alt
     // of a decision state.
-    private convergenceFactor: number;
-    private lexerDecisionCounts: Map<number, number[]>;
-    private parserDecisionCounts: Map<number, number[]>;
+    private convergenceFactor = 0.25;
+    private lexerDecisionCounts = new Map<number, number[]>();
+    private parserDecisionCounts = new Map<number, number[]>();
 
-    private minParserIterations: number;
-    private maxParserIterations: number;
-    private minLexerIterations: number;
-    private maxLexerIterations: number;
-    private maxRecursions: number;
-    private maxRecursionLabel: string;
+    private minParserIterations = 0;
+    private maxParserIterations = 1;
+    private minLexerIterations = 0;
+    private maxLexerIterations = 10;
+    private maxRecursions = 3;
+    private maxRecursionLabel = "⨱";
     private ruleInvocations = new Map<string, number>();
 
     private ruleMappings?: IRuleMappings;
@@ -51,7 +51,7 @@ export class SentenceGenerator {
     // To limit recursions we need to track through which rules we are walking currently.
     private parserStack: number[] = [];
 
-    private inLexer: boolean;
+    private inLexer = false;
 
     /**
      * @param context The context for the grammar file.
@@ -166,8 +166,8 @@ export class SentenceGenerator {
                 try {
                     return this.runPredicate(predicate);
                 } catch (e) {
-                    throw Error(`There was an error while evaluating predicate "${predicate}". ` +
-                        `Evaluation returned: ` + String(e));
+                    throw new Error(`There was an error while evaluating predicate "${predicate}". ` +
+                        `Evaluation returned: ` + String(e), { cause: e });
                 }
             }
         }
@@ -282,7 +282,6 @@ export class SentenceGenerator {
             }
         }
 
-
         let result = "";
         let blockedByPredicate = false;
 
@@ -290,17 +289,23 @@ export class SentenceGenerator {
         while (run !== stop) {
             switch ((run.constructor as typeof ATNState).stateType) {
                 case ATNState.BLOCK_START: {
-                    result += this.generateFromDecisionState(run as BlockStartState, !this.inLexer);
-                    run = (run as BlockStartState).endState!;
+                    if (!(run instanceof BlockStartState)) {
+                        throw new Error("Expected a block start state");
+                    }
+                    result += this.generateFromDecisionState(run, !this.inLexer);
+                    run = run.endState!;
 
                     break;
                 }
 
                 case ATNState.PLUS_BLOCK_START: {
-                    const loopBack = (run as PlusBlockStartState).loopBackState;
+                    if (!(run instanceof PlusBlockStartState)) {
+                        throw new Error("Expected a plus block start state");
+                    }
+                    const loopBack = run.loopBackState;
                     const count = this.getRandomLoopCount(true);
                     for (let i = 0; i < count; ++i) {
-                        result += this.generateFromDecisionState(run as PlusBlockStartState, !this.inLexer);
+                        result += this.generateFromDecisionState(run, !this.inLexer);
                     }
 
                     run = loopBack.transitions[1].target;
@@ -309,7 +314,10 @@ export class SentenceGenerator {
                 }
 
                 case ATNState.STAR_LOOP_ENTRY: {
-                    const slEntry = run as StarLoopEntryState;
+                    if (!(run instanceof StarLoopEntryState)) {
+                        throw new Error("Expected a star loop entry state");
+                    }
+                    const slEntry = run;
                     const blockStart = this.blockStart(slEntry);
                     if (blockStart) {
                         const count = this.getRandomLoopCount(false);
@@ -317,7 +325,7 @@ export class SentenceGenerator {
                             result += this.generateFromDecisionState(blockStart, !this.inLexer);
                         }
                     }
-                    run = this.loopEnd(slEntry) || stop;
+                    run = this.loopEnd(slEntry) ?? stop;
 
                     break;
                 }
@@ -326,8 +334,14 @@ export class SentenceGenerator {
                     const transition = run.transitions[0];
                     switch (transition.transitionType) {
                         case Transition.RULE: { // Transition into a sub rule.
-                            run = (transition as RuleTransition).followState;
-                            const ruleStart = transition.target as RuleStartState;
+                            if (!(transition instanceof RuleTransition)) {
+                                throw new Error("Expected a rule transition");
+                            }
+                            run = transition.followState;
+                            const ruleStart = transition.target;
+                            if (!(ruleStart instanceof RuleStartState)) {
+                                throw new Error("Expected a rule start state");
+                            }
                             const [text] = this.generateFromATNSequence(ruleStart, ruleStart.stopState!, !this.inLexer);
                             result += text;
 
@@ -335,20 +349,19 @@ export class SentenceGenerator {
                         }
 
                         case Transition.WILDCARD: {
-                            let text = "";
                             if (this.inLexer) {
                                 // Any char from the entire Unicode range. The generator takes care to pick only
                                 // valid characters.
-                                [text] = this.getRandomCharacterFromInterval(fullUnicodeSet);
+                                const [text] = this.getRandomCharacterFromInterval(fullUnicodeSet);
+                                result += text;
                             } else {
                                 // Pick a random lexer rule.
                                 const ruleIndex = Math.floor(Math.random() *
                                     this.lexerData.atn.ruleToStartState.length);
                                 const state = this.lexerData.atn.ruleToStartState[ruleIndex]!;
-                                [text] = this.generateFromATNSequence(state, state.stopState!, !this.inLexer);
-
+                                const [text] = this.generateFromATNSequence(state, state.stopState!, !this.inLexer);
+                                result += text;
                             }
-                            result += text;
                             run = transition.target;
 
                             break;
@@ -358,8 +371,10 @@ export class SentenceGenerator {
                             // Evaluate the predicate if possible (or assume it succeeds if not).
                             // If evaluation returns false then return immediately with a flag to tell the caller
                             // to use a different decision (if possible).
-                            const predicateTransition = transition as PredicateTransition;
-                            blockedByPredicate = !this.sempred(run.ruleIndex, predicateTransition.predIndex);
+                            if (!(transition instanceof PredicateTransition)) {
+                                throw new Error("Expected a predicate transition");
+                            }
+                            blockedByPredicate = !this.sempred(run.ruleIndex, transition.predIndex);
                             run = blockedByPredicate ? stop : transition.target;
                             break;
                         }
@@ -449,8 +464,8 @@ export class SentenceGenerator {
      * @returns The generated string.
      */
     private generateFromDecisionState(state: DecisionState, addSpace: boolean): string {
-        let result = "";
-        let blocked = false; // Current decision blocked by a predicate?
+        let result: string;
+        let blocked: boolean; // Current decision blocked by a predicate?
 
         do {
             const decision = this.getRandomDecision(state);
@@ -469,12 +484,18 @@ export class SentenceGenerator {
             switch ((state.constructor as typeof ATNState).stateType) {
                 case ATNState.STAR_BLOCK_START:
                 case ATNState.BLOCK_START: {
-                    endState = (state as BlockStartState).endState!;
+                    if (!(state instanceof BlockStartState)) {
+                        throw new Error("Unhandled state type in sentence generator");
+                    }
+                    endState = state.endState!;
                     break;
                 }
 
                 case ATNState.PLUS_BLOCK_START: {
-                    endState = (state as PlusBlockStartState).loopBackState;
+                    if (!(state instanceof PlusBlockStartState)) {
+                        throw new Error("Unhandled state type in sentence generator");
+                    }
+                    endState = state.loopBackState;
                     break;
                 }
 
@@ -551,8 +572,8 @@ export class SentenceGenerator {
 
     private blockStart(state: StarLoopEntryState): StarBlockStartState | undefined {
         for (const transition of state.transitions) {
-            if ((transition.target.constructor as typeof ATNState).stateType === ATNState.STAR_BLOCK_START) {
-                return transition.target as StarBlockStartState;
+            if (transition.target instanceof StarBlockStartState) {
+                return transition.target;
             }
         }
     }

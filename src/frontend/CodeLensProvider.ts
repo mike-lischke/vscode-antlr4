@@ -12,7 +12,7 @@ import { SymbolCodeLens } from "./SymbolCodeLens.js";
 
 export class AntlrCodeLensProvider implements CodeLensProvider {
     private changeEvent = new EventEmitter<void>();
-    private documentName: string;
+    private documentName = "";
 
     public constructor(private backend: AntlrFacade) { }
 
@@ -64,7 +64,11 @@ export class AntlrCodeLensProvider implements CodeLensProvider {
     }
 
     public resolveCodeLens(codeLens: CodeLens, _token: CancellationToken): ProviderResult<CodeLens> {
-        const refs = this.backend.countReferences(this.documentName, (codeLens as SymbolCodeLens).symbol.name);
+        if (!(codeLens instanceof SymbolCodeLens)) {
+            return codeLens;
+        }
+
+        const refs = this.backend.countReferences(this.documentName, codeLens.symbol.name);
         codeLens.command = {
             title: (refs === 1) ? "1 reference" : `${refs} references`,
             command: "",

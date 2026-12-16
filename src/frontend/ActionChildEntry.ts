@@ -5,7 +5,7 @@
 
 import * as path from "path";
 
-import { TreeItem, TreeItemCollapsibleState, Command } from "vscode";
+import { TreeItem, TreeItemCollapsibleState, Command, Uri } from "vscode";
 
 import { ILexicalRange, CodeActionType } from "../types.js";
 import { IRangeHolder } from "./FrontendUtils.js";
@@ -13,7 +13,7 @@ import { ActionsRootEntry } from "./ActionsRootEntry.js";
 
 export class ActionChildEntry extends TreeItem implements IRangeHolder {
 
-    private static imageBaseNames: Map<CodeActionType, string> = new Map([
+    private static imageBaseNames = new Map<CodeActionType, string>([
         [CodeActionType.GlobalNamed, "named-action"],
         [CodeActionType.LocalNamed, "named-action"],
         [CodeActionType.ParserAction, "parser-action"],
@@ -38,8 +38,8 @@ export class ActionChildEntry extends TreeItem implements IRangeHolder {
         if (baseName) {
             this.contextValue = baseName;
             this.iconPath = {
-                light: path.join(__dirname, "..", "misc", baseName + "-light.svg"),
-                dark: path.join(__dirname, "..", "misc", baseName + "-dark.svg"),
+                light: Uri.file(path.join(__dirname, "..", "misc", baseName + "-light.svg")),
+                dark: Uri.file(path.join(__dirname, "..", "misc", baseName + "-dark.svg")),
             };
         }
     }

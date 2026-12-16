@@ -5,8 +5,6 @@
  * See LICENSE file for more info.
  */
 
-/* eslint-disable @typescript-eslint/naming-convention */
-
 import { CharStream, Lexer, Token } from "antlr4ng";
 
 import { ANTLRv4Lexer } from "./ANTLRv4Lexer.js";

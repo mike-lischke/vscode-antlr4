@@ -22,8 +22,9 @@ interface ICallGraphRenderNode extends ICallGraphEntry {
 
 // Type aliases for better handling/reading.
 type CallGraphLayoutNode = d3.HierarchyPointNode<ICallGraphRenderNode>;
-type CallGraphNodeSelection = d3.Selection<SVGElement, CallGraphLayoutNode, SVGElement, ICallGraphRenderNode>;
-type CallGraphLinkSelection = d3.Selection<SVGElement, ICallGraphLayoutNodeLink, SVGElement, ICallGraphRenderNode>;
+type CallGraphNodeSelection = d3.Selection<SVGTextElement, CallGraphLayoutNode, SVGElement, ICallGraphRenderNode>;
+type CallGraphLinkSelection =
+    d3.Selection<SVGPathElement, ICallGraphLayoutNodeLink, SVGElement, ICallGraphRenderNode>;
 
 interface ICallGraphLayoutNodeLink {
     source: CallGraphLayoutNode;
@@ -43,19 +44,19 @@ export class CallGraphRenderer {
     private initialScale = 0.75;
 
     private svg: d3.Selection<SVGElement, ICallGraphRenderNode, HTMLElement, unknown>;
-    private topGroup: d3.Selection<SVGElement, ICallGraphRenderNode, HTMLElement, unknown>;
+    private topGroup: d3.Selection<SVGGElement, ICallGraphRenderNode, HTMLElement, unknown>;
     private cluster: d3.ClusterLayout<ICallGraphRenderNode>;
 
-    private nodeSelection: CallGraphNodeSelection;
-    private linkSelection: CallGraphLinkSelection;
+    private nodeSelection!: CallGraphNodeSelection;
+    private linkSelection!: CallGraphLinkSelection;
 
     private state: IState;
-    private timer: NodeJS.Timeout;
+    private timer: ReturnType<typeof setTimeout> | undefined;
     private visited: CallGraphLayoutNode[] = [];
 
     public constructor(private vscode: IVSCode, private data: ICallGraphEntry[]) {
 
-        this.state = this.vscode.getState() ?? {
+        this.state = this.vscode.getState<IState | undefined>() ?? {
             traverse: false,
             hideTokens: false,
             delay: 100,
@@ -73,7 +74,7 @@ export class CallGraphRenderer {
 
         this.topGroup = this.svg.append("g");
 
-        const zoom = d3.zoom()
+        const zoom = d3.zoom<SVGElement, ICallGraphRenderNode>()
             .scaleExtent([0.1 * this.initialScale, 10 * this.initialScale])
             .on("zoom", (event: d3.D3ZoomEvent<SVGElement, ICallGraphRenderNode>) => {
                 this.topGroup.attr("transform", event.transform.toString());
@@ -105,8 +106,8 @@ export class CallGraphRenderer {
             })
             .curve(d3.curveBundle.beta(0.75));
 
-        this.linkSelection = this.topGroup.append("g").selectAll<SVGElement, ICallGraphLayoutNodeLink>(".link");
-        this.nodeSelection = this.topGroup.append("g").selectAll<SVGElement, CallGraphLayoutNode>(".node");
+        this.linkSelection = this.topGroup.append("g").selectAll<SVGPathElement, ICallGraphLayoutNodeLink>(".link");
+        this.nodeSelection = this.topGroup.append("g").selectAll<SVGTextElement, CallGraphLayoutNode>(".node");
 
         // d3.hierarchy returns a node without layout coordinates, so technically it's not a point node (yet).
         // However, once the cluster layout process went through it becomes one.
@@ -184,9 +185,13 @@ export class CallGraphRenderer {
         const kids: CallGraphLayoutNode[] = [];
         this.linkSelection
             .classed("link-source", (link) => {
-                const n = this.visited.find((n) => { return (n === link.source); });
+                const n = this.visited.find((n) => {
+                    return n === link.source;
+                });
                 if (n !== undefined) {
-                    if (this.visited.find((n) => { return (n === link.target); }) === undefined) {
+                    if (this.visited.find((n) => {
+                        return n === link.target;
+                    }) === undefined) {
                         kids.push(link.target);
                         link.target.data.isTarget = true;
                         link.target.data.hop = hop;
@@ -212,7 +217,7 @@ export class CallGraphRenderer {
                     return `[${d.data.hop}] ${d.data.key}`;
                 }
 
-                return `${d.data.key}`;
+                return d.data.key;
             });
 
         if (this.state.traverse) {
@@ -264,7 +269,7 @@ export class CallGraphRenderer {
             .text((d) => {
                 d.data.hop = undefined;
 
-                return `${d.data.key}`;
+                return d.data.key;
             })
             .classed("node-target", false)
             .classed("node-source", false);
@@ -278,16 +283,16 @@ export class CallGraphRenderer {
      * @returns The root node of the hierarchy.
      */
     private packageHierarchy(entries: ICallGraphEntry[]): ICallGraphRenderNode {
-        const map: { [key: string]: ICallGraphRenderNode; } = {};
+        const map: Record<string, ICallGraphRenderNode | undefined> = {};
         const modules: string[] = [];
 
         const find = (name: string, rule?: ICallGraphEntry) => {
             let node = map[name];
             if (!node) {
-                node = rule as ICallGraphRenderNode || {
+                node = (rule ?? {
                     name,
                     children: [],
-                };
+                }) as ICallGraphRenderNode;
                 map[name] = node;
 
                 if (name.length > 0) {
@@ -325,11 +330,11 @@ export class CallGraphRenderer {
             find(rule.name, rule);
         });
 
-        return map[""];
+        return map[""]!;
     }
 
     private packageReferences(nodes: CallGraphLayoutNode[]): ICallGraphLayoutNodeLink[] {
-        const map: { [key: string]: CallGraphLayoutNode; } = {};
+        const map: Record<string, CallGraphLayoutNode | undefined> = {};
         const references: ICallGraphLayoutNodeLink[] = [];
 
         // Compute a map from name to node.
@@ -340,16 +345,15 @@ export class CallGraphRenderer {
         // For each import, construct a link from the source to target node.
         nodes.forEach((node) => {
             const addReferences = (ref: string[]): void => {
-                if (ref) {
-                    ref.forEach((name) => {
-                        if (map[name]) {
-                            references.push({
-                                source: map[node.data.name],
-                                target: map[name],
-                            });
-                        }
-                    });
-                }
+                ref.forEach((name) => {
+                    const target = map[name];
+                    if (target) {
+                        references.push({
+                            source: map[node.data.name]!,
+                            target,
+                        });
+                    }
+                });
             };
             addReferences(node.data.rules);
             addReferences(node.data.tokens);

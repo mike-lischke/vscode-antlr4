@@ -16,9 +16,7 @@ export interface IWebviewShowOptions {
     title: string;
 }
 
-export interface IWebviewMessage {
-    [key: string]: unknown;
-}
+export type IWebviewMessage = Record<string, unknown>;
 
 /**
  * The base class for all text document content providers, holding a number of support members needed by them.
@@ -58,7 +56,7 @@ export class WebviewProvider {
 
         panel.webview.html = this.generateContent(panel.webview, uri, options);
 
-        panel.webview.onDidReceiveMessage((message: IWebviewMessage) => {
+        const messageListener = panel.webview.onDidReceiveMessage((message: IWebviewMessage) => {
             if (this.handleMessage(message)) {
                 return;
             }
@@ -94,14 +92,10 @@ export class WebviewProvider {
 
                         if (typeof message.type === "string") {
                             const section = "antlr4." + message.type;
-                            const saveDir = workspace.getConfiguration(section).saveDir as string ?? "";
-
-                            if (message.command === "saveSVG") {
-                                const target = join(saveDir, message.name + "." + message.type);
-                                FrontendUtils.exportDataWithConfirmation(target,
-                                    // eslint-disable-next-line @typescript-eslint/naming-convention
-                                    { "Scalable Vector Graphic": ["svg"] }, svg, []);
-                            }
+                            const saveDir = workspace.getConfiguration(section).get<string>("saveDir") ?? "";
+                            const target = join(saveDir, message.name + "." + message.type);
+                            FrontendUtils.exportDataWithConfirmation(target,
+                                { "Scalable Vector Graphic": ["svg"] }, svg, []);
                         }
                     }
 
@@ -118,7 +112,7 @@ export class WebviewProvider {
                             canSelectFiles: false,
                             canSelectMany: false,
                         }).then((uri) => {
-                            if (uri && uri.length === 1) {
+                            if (uri?.length === 1) {
                                 const css: string[] = [];
                                 css.push(FrontendUtils.getMiscPath("light.css", this.context));
 
@@ -145,7 +139,7 @@ export class WebviewProvider {
 
                                 const promises: Array<Promise<void>> = [];
                                 if (typeof message.type === "string") {
-                                    const data = message.data as { [key: string]: string; };
+                                    const data = message.data as Record<string, string>;
                                     for (const [key, value] of Object.entries(data)) {
                                         const target = join(uri[0].fsPath, key + ".svg");
 
@@ -156,7 +150,7 @@ export class WebviewProvider {
 
                                 Promise.all(promises).then(() => {
                                     void window.showInformationMessage("Diagrams successfully written.");
-                                }).catch((reason) => {
+                                }).catch((reason: unknown) => {
                                     void window.showErrorMessage("Could not write SVG files: " + String(reason));
                                 });
                             }
@@ -179,10 +173,9 @@ export class WebviewProvider {
                         }
 
                         const section = "antlr4." + message.type;
-                        const saveDir = workspace.getConfiguration(section).saveDir as string ?? "";
+                        const saveDir = workspace.getConfiguration(section).get<string>("saveDir") ?? "";
                         const target = join(saveDir, message.name + "." + message.type);
                         FrontendUtils.exportDataWithConfirmation(target,
-                            // eslint-disable-next-line @typescript-eslint/naming-convention
                             { HTML: ["html"] }, message.html as string, css);
                     }
 
@@ -193,7 +186,8 @@ export class WebviewProvider {
                     break;
                 }
             }
-        }, undefined, this.context.subscriptions);
+        });
+        this.context.subscriptions.push(messageListener);
     }
 
     public update(editor: TextEditor): void {

@@ -19,7 +19,7 @@ export class AntlrTreeDataProvider<T extends TreeItem> implements TreeDataProvid
     }
 
     public refresh(document: TextDocument | undefined): void {
-        if (document && document.languageId === "antlr" && document.uri.scheme === "file") {
+        if (document?.languageId === "antlr" && document.uri.scheme === "file") {
             this.currentFile = document.fileName;
         } else {
             this.currentFile = undefined;

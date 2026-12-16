@@ -1,0 +1,94 @@
+# Rules for All AI Agents
+
+These rules apply to every AI model or automation working in this repository, independent of the tool. Read them before
+the first command.
+
+## The machine belongs to its owner
+
+- Work exclusively inside this repository's folder. Every file an agent reads, creates, changes or deletes lives there —
+  temporary files, backups and scratch data included. Paths outside the repository, the system temp directory among them,
+  need the user's explicit permission for that case; a task alone is not such a permission.
+- Change nothing on this computer without explicit permission from the user. That includes environment variables of a
+  running shell (`export`, assigning `PATH`), dotfiles such as `~/.zshrc`, global tool configuration, package
+  installations, `sudo` and anything outside this repository.
+- Reading files and printing information is always allowed. Writing files inside the repository is the normal case;
+  everything beyond that needs a request from the user.
+- Announce every step that does more than reading or editing files in the repository — builds, package installations,
+  parser generation, test runs, network calls with side effects. Verification commands named under Quality gates may be
+  run to check your own changes; anything else happens only when the user asks.
+- Pass environment variables per invocation (`VAR=… command`) instead of exporting them for the session.
+- Never name a variable `path` or `PATH` in zsh. Both are bound to the `PATH` array, so `for path in …` empties `PATH`
+  for the rest of the shell session.
+- Use Node.js and TypeScript for tooling: `Jest`, `esbuild`, `antlr4ng-cli`, `antlr4ng`, `antlr-format` and the
+  `npm` scripts of this repository. Do not use python, perl, sed or awk for logic or file editing.
+- Create files with `create` and change them with `edit`; a full rewrite replaces the previous content with `edit`
+  instead of deleting and recreating the file. Never delete or move a file or folder with a shell command (`rm`, `mv`)
+  and never write file content through redirection or heredocs — the IDE's language services cannot follow that, so
+  diagnostics go stale. Creating the parent folder of a new file with `mkdir -p` is fine.
+
+## What this repository is
+
+`vscode-antlr4` is the VS Code extension for ANTLR4 grammar files (`.g`, `.g4`). It provides syntax highlighting,
+grammar validation and diagnostics, code completion, symbol navigation, references and rename, grammar formatting,
+parser generation, grammar debugging, sentence generation and graphical visualizations (railroad diagrams, ATN
+graphs, call graphs and parse trees).
+
+The extension is written in TypeScript. It has a VS Code-independent backend under `src/backend/`, VS Code-facing
+providers and commands under `src/frontend/` and `src/ExtensionHost.ts`, and browser-side webview scripts under
+`src/webview-scripts/`. It builds on `antlr4ng` (runtime), the `antlr4ng-cli` ANTLR4 tool jar (grammar parsing and
+target parser generation), `antlr4-c3` (symbol tables and code completion) and `antlr-format` (grammar formatting).
+
+## Generated code
+
+- `src/parser/` contains the ANTLRv4 parser used by the backend: `ANTLRv4Lexer.ts`, `ANTLRv4Parser.ts`,
+  `ANTLRv4ParserListener.ts`, `ANTLRv4ParserVisitor.ts`, `LexBasic.ts` and their `.interp`/`.tokens` files are generated
+  from `grammars/LexBasic.g4`, `grammars/ANTLRv4Lexer.g4` and `grammars/ANTLRv4Parser.g4` with `npm run generate`. They
+  are checked in; never edit generated output by hand. Change the grammar and regenerate (`npm run generate` needs
+  Java).
+- `src/parser/LexerAdaptor.ts` is the hand-written base class of the generated lexer. Put lexer behavior there or in the
+  grammar, not in generated output.
+- `src/generated/` is a gitignored folder left over from an earlier setup; the current build and tests do not import
+  it. Do not rely on or edit it.
+- Tests generate target code into temporary folders such as `generated-general`, `generated-debugger` and `.antlr`.
+  They are test output, not sources: clean them up and never edit them.
+
+## Quality gates
+
+- `npm run lint` (ESLint with `eslint.config.mjs` over `src/**/*.ts`), `npm run build` (`tsc -b` via the
+  `typescript-native` TypeScript 7 CLI, then `esbuild` to `out/main.cjs`) and `npm run test` (Jest over
+  `tests/backend`) are the checks for a change. Run them after changes and keep them clean for the code you touch.
+- Keep the linter clean. Fix findings in the code instead of disabling rules; do not add new `eslint-disable`,
+  `@ts-ignore`, `@ts-expect-error` or `any` without asking.
+- `src/webview-scripts/` is a separate TypeScript project (`src/webview-scripts/tsconfig.json`, referenced from
+  `tsconfig.json`) with different module settings. Changes to shared types or webview scripts must compile in both
+  projects.
+- Tests exercise the backend through `AntlrFacade` and `SourceContext` with relative paths from the repository root.
+  Do not start the VS Code extension host, install packages or run `npm run package`/`publish` unless the user asks.
+- If the repository has pre-existing failures unrelated to your change, report them; do not silently fix or hide them.
+
+## Project conventions
+
+The coding conventions of this repository live in [.github/copilot-instructions.md](.github/copilot-instructions.md).
+They bind every agent, not only GitHub Copilot.
+
+The reasoning behind structural decisions (extension layout, generated code, AI instructions) is recorded in
+[doc/adr/](doc/adr/README.md). Read the relevant record before you change one of those areas, and add a new one when
+you make a decision that later work should not silently undo.
+
+## Language
+
+Source code, comments, documentation and commit messages are written in English. Reply to the user in the language
+they write in.
+
+## Documentation
+
+- `readme.md` and `release-notes.md` change only when the user asks for it or when a release is prepared.
+- `doc/*.md` and the `contributes` section of `package.json` describe user-visible settings, commands and features. When
+  one of those changes, update the matching documentation in the same change.
+- Refactorings, tests and internal fixes need no documentation change.
+
+## Commits
+
+- Commit only when the user asks for it. A finished task or a green test run is no reason to commit.
+- Show the commit message and wait for approval before committing, even when the user did not ask to review it.
+- Use present tense, imperative mood, in English (for example "Fix symbol lookup", not "Fixed …" or "Fixes …").

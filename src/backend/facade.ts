@@ -272,7 +272,7 @@ export class AntlrFacade {
         if (!entry) {
             return [];
         }
-        const dependencies: Set<SourceContext> = new Set();
+        const dependencies = new Set<SourceContext>();
         this.pushDependencyFiles(entry, dependencies);
 
         const result: string[] = [];
@@ -297,7 +297,7 @@ export class AntlrFacade {
 
     public generate(fileName: string, options: IGenerationOptions): Promise<string[]> {
         const context = this.getContext(fileName);
-        const dependencies: Set<SourceContext> = new Set();
+        const dependencies = new Set<SourceContext>();
         this.pushDependencyFiles(this.sourceContexts.get(fileName)!, dependencies);
 
         return context.generate(dependencies, options);
@@ -363,11 +363,8 @@ export class AntlrFacade {
 
     public createDebugger(fileName: string, actionFile: string, dataDir: string): GrammarDebugger | undefined {
         const context = this.getContext(fileName);
-        if (!context) {
-            return;
-        }
 
-        const contexts: Set<SourceContext> = new Set();
+        const contexts = new Set<SourceContext>();
         contexts.add(context);
         this.pushDependencyFiles(this.sourceContexts.get(fileName)!, contexts);
 
@@ -498,6 +495,5 @@ export class AntlrFacade {
             }
         }
     }
-
 
 }

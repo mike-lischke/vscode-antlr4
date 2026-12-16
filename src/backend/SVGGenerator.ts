@@ -24,14 +24,14 @@ export class SVGGenerator extends ANTLRv4ParserVisitor<string> {
 
     // A tracker of the element's character count which was last added.
     // This is used to decide when to wrap a sequence into a new line.
-    #nestedCharLength: number;
+    #nestedCharLength = 0;
 
     // Keeps track whether there was a wrap in the last visit.
     #isWrapped = false;
 
     #requestedRuleName = "";
-    #stripPattern: RegExp;
-    #wrapAfter: number;
+    #stripPattern!: RegExp;
+    #wrapAfter = 0;
     #done = false;
 
     /**
@@ -260,10 +260,6 @@ export class SVGGenerator extends ANTLRv4ParserVisitor<string> {
     };
 
     public override visitEbnf = (ctx: EbnfContext): string => {
-        if (!ctx.block()) {
-            return "# Syntax Error #";
-        }
-
         if (ctx.blockSuffix()) {
             return this.visitEbnfSuffix(ctx.blockSuffix()!.ebnfSuffix()) + "(" +
                 this.visitAltList(ctx.block().altList()) + ")";
