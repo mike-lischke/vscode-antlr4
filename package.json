@@ -594,6 +594,7 @@
         "package": "vsce package",
         "vscode:prepublish": "npm run build",
         "test": "vitest run --no-watch --no-coverage",
+        "test-coverage": "vitest run --no-watch --coverage",
         "generate": "antlr4ng -Dlanguage=TypeScript -visitor -Xexact-output-dir grammars/LexBasic.g4 grammars/ANTLRv4Lexer.g4 grammars/ANTLRv4Parser.g4 -o src/parser",
         "lint": "eslint \"./src/**/*.ts\"",
         "tsc:native": "node ./node_modules/typescript-native/bin/tsc",

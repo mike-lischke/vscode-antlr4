@@ -359,8 +359,7 @@ export class SentenceGenerator {
                                 const ruleIndex = Math.floor(Math.random() *
                                     this.lexerData.atn.ruleToStartState.length);
                                 const state = this.lexerData.atn.ruleToStartState[ruleIndex]!;
-                                const [text] = this.generateFromATNSequence(state, state.stopState!, !this.inLexer);
-                                result += text;
+                                result += this.generateFromLexerRule(state, true);
                             }
                             run = transition.target;
 
@@ -426,9 +425,7 @@ export class SentenceGenerator {
                                         }
                                     } else {
                                         const state = this.lexerData.atn.ruleToStartState[tokenIndex]!;
-                                        const [text] = this.generateFromATNSequence(state, state.stopState!,
-                                            !this.inLexer);
-                                        result += text;
+                                        result += this.generateFromLexerRule(state, true);
                                     }
                                 }
                             }
@@ -449,6 +446,28 @@ export class SentenceGenerator {
         }
 
         return [result, blockedByPredicate];
+    }
+
+    /**
+     * Generates the text for a lexer rule that is invoked from a parser rule (as an implicit token step in the
+     * parser ATN). Lexer ATN transitions use character codes as labels, so the lexer mode has to be active
+     * while walking the rule's ATN.
+     *
+     * @param start The start state of the lexer rule.
+     * @param addSpace If true a space is appended after the generated token.
+     *
+     * @returns The generated token text.
+     */
+    private generateFromLexerRule(start: RuleStartState, addSpace: boolean): string {
+        const wasInLexer = this.inLexer;
+        this.inLexer = true;
+        try {
+            const [text] = this.generateFromATNSequence(start, start.stopState!, addSpace);
+
+            return text;
+        } finally {
+            this.inLexer = wasInLexer;
+        }
     }
 
     /**

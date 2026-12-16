@@ -60,9 +60,9 @@ describe.skip("Sentence Generation", () => {
         }
 
         // The ANTLR4 grammar is a split grammar, so we have to explicitly load the other parts we need here.
-        result = await backend.generate("grammars/ANTLRv4Lexer.g4",
+        await backend.generate("grammars/ANTLRv4Lexer.g4",
             { outputDir: "generated-sentence", loadOnly: true });
-        result = await backend.generate("grammars/LexBasic.g4",
+        await backend.generate("grammars/LexBasic.g4",
             { outputDir: "generated-sentence", loadOnly: true });
         result = await backend.generate("tests/backend/test-data/sentences.g4",
             { outputDir: "generated-sentence", language: "Java" });
@@ -125,7 +125,7 @@ describe.skip("Sentence Generation", () => {
                 count: 5,
                 maxLexerIterations: 10,
                 maxParserIterations: 10,
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+
             }, tester.bind(this, token));
         }
     });
@@ -145,18 +145,17 @@ describe.skip("Sentence Generation", () => {
                 maxLexerIterations: 5,
                 minParserIterations: 0,
                 maxParserIterations: 3,
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+
             }, tester.bind(this, rule));
         }
     });
 
     it("Generation with definitions with simple strings", () => {
         const ruleMappings: IRuleMappings = {
-            /* eslint-disable @typescript-eslint/naming-convention */
+
             DIGITS: "12345",
             SimpleIdentifier: "Mike",
             UnicodeIdentifier: "µπåƒ",
-            /* eslint-enable @typescript-eslint/naming-convention */
         };
 
         const tester = (rule: string, sentence: string) => {
@@ -174,18 +173,15 @@ describe.skip("Sentence Generation", () => {
                 maxLexerIterations: 7,
                 maxParserIterations: 7,
                 ruleMappings,
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
             }, tester.bind(this, rule));
         }
     });
 
     it("Generation with definitions with single value arrays", () => {
         const ruleMappings: IRuleMappings = {
-            /* eslint-disable @typescript-eslint/naming-convention */
             DIGITS: ["12345"],
             SimpleIdentifier: ["Mike"],
             UnicodeIdentifier: ["µπåƒ"],
-            /* eslint-enable @typescript-eslint/naming-convention */
         };
 
         const tester = (rule: string, sentence: string) => {
@@ -203,18 +199,17 @@ describe.skip("Sentence Generation", () => {
                 maxLexerIterations: 7,
                 maxParserIterations: 7,
                 ruleMappings,
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+
             }, tester.bind(this, rule));
         }
     });
 
     it("Generation with definitions with empty arrays", () => {
         const ruleMappings: IRuleMappings = {
-            /* eslint-disable @typescript-eslint/naming-convention */
+
             DIGITS: [],
             SimpleIdentifier: [],
             UnicodeIdentifier: [],
-            /* eslint-enable @typescript-eslint/naming-convention */
         };
 
         const tester = (rule: string, sentence: string) => {
@@ -230,18 +225,17 @@ describe.skip("Sentence Generation", () => {
                 maxLexerIterations: 7,
                 maxParserIterations: 7,
                 ruleMappings,
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+
             }, tester.bind(this, rule));
         }
     });
 
     it("Generation with definitions with arrays", () => {
         const ruleMappings: IRuleMappings = {
-            /* eslint-disable @typescript-eslint/naming-convention */
+
             DIGITS: ["12345", "54321"],
             SimpleIdentifier: ["Mike", "John", "Mary"],
             UnicodeIdentifier: ["µπåƒ", "você", "𑃖𓂷", "𑃖ꫪ𝚫", "𑃖𠦄𣛯𪃾", "𑃖പửၒ", "𑃖ᚱꙍ𒅍"],
-            /* eslint-enable @typescript-eslint/naming-convention */
         };
 
         const tester = (rule: string, sentence: string) => {
@@ -260,18 +254,17 @@ describe.skip("Sentence Generation", () => {
                 maxLexerIterations: 7,
                 maxParserIterations: 7,
                 ruleMappings,
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+
             }, tester.bind(this, rule));
         }
     });
 
     it("Generation with mixed definition values", () => {
         const ruleMappings: IRuleMappings = {
-            /* eslint-disable @typescript-eslint/naming-convention */
+
             DIGITS: "12345",
             SimpleIdentifier: ["Mike"],
             UnicodeIdentifier: ["µπåƒ", "você", "𑃖𓂷", "𑃖ꫪ𝚫", "𑃖𠦄𣛯𪃾", "𑃖പửၒ", "𑃖ᚱꙍ𒅍"],
-            /* eslint-enable @typescript-eslint/naming-convention */
         };
 
         const tester = (rule: string, sentence: string) => {
@@ -289,7 +282,7 @@ describe.skip("Sentence Generation", () => {
                 maxLexerIterations: 7,
                 maxParserIterations: 7,
                 ruleMappings,
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+
             }, tester.bind(this, rule));
         }
     });

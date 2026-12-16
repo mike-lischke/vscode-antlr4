@@ -44,7 +44,7 @@ export class AntlrFacade {
      */
     public getSelfDiagnostics(): ISelfDiagnostics {
         return {
-            contextCount: this.sourceContexts.keys.length,
+            contextCount: this.sourceContexts.size,
         };
     }
 
