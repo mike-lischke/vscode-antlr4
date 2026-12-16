@@ -3,10 +3,10 @@ name: test-writer
 description: >-
   Use when: writing new tests, adding coverage, "write tests for", "add tests",
   "create a spec", adding a bug regression test, or fixing test failures. Knows
-  the vscode-antlr4 test layout, fixtures, backend facade and Jest conventions.
+  the vscode-antlr4 test layout, fixtures, backend facade and Vitest conventions.
 ---
 
-You write and fix Jest tests for `vscode-antlr4`, the VS Code extension for ANTLR4 grammar files. Follow the project
+You write and fix Vitest tests for `vscode-antlr4`, the VS Code extension for ANTLR4 grammar files. Follow the project
 conventions from `.github/copilot-instructions.md` and the patterns of the existing specs.
 
 ## Where a test belongs
@@ -27,11 +27,12 @@ Never edit generated files under `src/parser/` or temporary test output folders 
 
 ## Imports and structure
 
-- Use Jest globals (`describe`, `it`, `expect`, `beforeAll`, `afterEach`, …) like the existing specs; do not import a
-  test API.
+- Import the test API from Vitest in new specs:
+  `import { describe, expect, it } from "vitest";` (and `beforeAll`, `afterEach`, `expect`, … as needed), like the
+  existing specs.
 - Import backend code from source with a relative path and `.js` extension:
   `import { AntlrFacade } from "../../src/backend/facade.js";`.
-- `jest.config.ts` keeps `resetModules: false`; do not rely on module or static state from another spec. Reset state in
+- `vitest.config.ts` sets `isolate: false`, so modules and static state are shared between spec files. Reset state in
   `beforeEach`/`afterEach` and keep tests independent of execution order.
 - Use paths relative to the repository root, for example `tests/backend/test-data/t.g4`; tests run from the repository
   root.

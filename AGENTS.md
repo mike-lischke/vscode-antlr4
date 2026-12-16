@@ -19,7 +19,7 @@ the first command.
 - Pass environment variables per invocation (`VAR=… command`) instead of exporting them for the session.
 - Never name a variable `path` or `PATH` in zsh. Both are bound to the `PATH` array, so `for path in …` empties `PATH`
   for the rest of the shell session.
-- Use Node.js and TypeScript for tooling: `Jest`, `esbuild`, `antlr4ng-cli`, `antlr4ng`, `antlr-format` and the
+- Use Node.js and TypeScript for tooling: `Vitest`, `Vite`, `tsx`, `antlr4ng-cli`, `antlr4ng`, `antlr-format` and the
   `npm` scripts of this repository. Do not use python, perl, sed or awk for logic or file editing.
 - Create files with `create` and change them with `edit`; a full rewrite replaces the previous content with `edit`
   instead of deleting and recreating the file. Never delete or move a file or folder with a shell command (`rm`, `mv`)
@@ -55,7 +55,7 @@ target parser generation), `antlr4-c3` (symbol tables and code completion) and `
 ## Quality gates
 
 - `npm run lint` (ESLint with `eslint.config.mjs` over `src/**/*.ts`), `npm run build` (`tsc -b` via the
-  `typescript-native` TypeScript 7 CLI, then `esbuild` to `out/main.cjs`) and `npm run test` (Jest over
+  `typescript-native` TypeScript 7 CLI, then `vite build` to `out/main.cjs`) and `npm run test` (Vitest over
   `tests/backend`) are the checks for a change. Run them after changes and keep them clean for the code you touch.
 - Keep the linter clean. Fix findings in the code instead of disabling rules; do not add new `eslint-disable`,
   `@ts-ignore`, `@ts-expect-error` or `any` without asking.

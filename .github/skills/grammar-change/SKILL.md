@@ -41,9 +41,9 @@ generated files live in `src/parser/` and are checked in; after a grammar change
 
 ## 3. Build and verify
 
-- `npm run build` — native TypeScript 7 type check/build (`tsc -b`, including `src/webview-scripts`) and esbuild bundle;
+- `npm run build` — native TypeScript 7 type check/build (`tsc -b`, including `src/webview-scripts`) and Vite bundle;
   generated code imports `antlr4ng` and `LexerAdaptor` via relative `.js` imports.
-- `npm run test` — Jest suite in `tests/backend`, especially `atn.spec.ts`, `bugs.spec.ts`, `symbol-info.spec.ts`,
+- `npm run test` — Vitest suite in `tests/backend`, especially `atn.spec.ts`, `bugs.spec.ts`, `symbol-info.spec.ts`,
   `advanced-symbol-info.spec.ts`, `code-generation.spec.ts` and `debugger.spec.ts`, which parse or generate from the
   active grammar.
 - `npm run lint` — ESLint over `src/**/*.ts`; generated parser/lexer files and `src/parser/LexBasic.ts` are ignored.

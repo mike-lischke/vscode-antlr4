@@ -25,8 +25,8 @@ suppressions, disabled rules, skipped tests or relaxed compiler options.
 
 - Runs `npm run tsc:native -- -b` (native TypeScript 7 CLI from `typescript-native`; type-checks the root project and
   compiles the referenced `src/webview-scripts` project into `out/src/webview-scripts`) and then bundles
-  `src/extension.ts` with esbuild into `out/main.cjs` (`--external:vscode --format=cjs --platform=node
-  --loader:.svg=file`). Collect all errors and fix them.
+  `src/extension.ts` with Vite (`vite.config.ts`) into `out/main.cjs` as a CommonJS library build with `vscode` and
+  Node builtins external and `emptyOutDir: false`. Collect all errors and fix them.
 - Common causes: missing `.js` extension in relative imports, missing `import type` for type-only imports, nullable
   values used without a check, unused imports/variables, wrong types in generic helpers, duplicated types in
   `src/types.ts` versus `src/webview-scripts/types.ts` drifting apart, and changes that compile in the root project but
@@ -51,12 +51,12 @@ suppressions, disabled rules, skipped tests or relaxed compiler options.
 
 ## Stage 3: Unit tests (`npm run test`)
 
-- Runs Jest 30 (`jest.config.ts`, `ts-jest` ESM preset, node environment, `--experimental-vm-modules` in the npm
-  scripts) over `tests/backend/*.spec.ts`.
+- Runs Vitest (`vitest.config.ts`, node environment, `isolate: false`, pool threads) over `tests/backend/*.spec.ts`;
+  `npm run test` runs `vitest run --no-watch --no-coverage`.
 - Fix failures one at a time. If a test fails because of an unintended behavior change, fix the implementation. Only
   update an expectation when the new behavior is explicitly intended and correct, and explain why.
-- Specs use Jest globals (`describe`/`it`/`expect`/`beforeAll`) like existing specs; do not import a test API.
-- `jest.config.ts` keeps `resetModules: false`; do not rely on module or static state from another spec. Tests that
+- Specs import the test API from `vitest` (`describe`/`it`/`expect`/`beforeAll`) like existing specs.
+- `vitest.config.ts` sets `isolate: false`; do not rely on module or static state from another spec. Tests that
   generate code must clean up their output folder and release grammars.
 - Sentence generation is random; do not "fix" it by asserting one random output or by skipping the test without a
   documented reason.

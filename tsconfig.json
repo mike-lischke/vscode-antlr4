@@ -15,7 +15,6 @@
         "skipLibCheck": true,
         "types": [
             "node",
-            "jest",
         ],
     },
     "references": [

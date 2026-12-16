@@ -5,6 +5,8 @@
 
 import * as fs from "fs";
 
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
+
 import { AntlrFacade } from "../../src/backend/facade.js";
 
 describe("Code Generation", () => {

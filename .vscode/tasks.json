@@ -32,10 +32,10 @@
                     "background": {
                         "activeOnStart": true,
                         "beginsPattern": {
-                            "regexp": "\\s*esbuild"
+                            "regexp": "\\s*(building|build started)"
                         },
                         "endsPattern": {
-                            "regexp": "^\\s*\\[watch\\] build finished"
+                            "regexp": "^built in \\d+ms"
                         }
                     }
                 },

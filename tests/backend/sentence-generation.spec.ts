@@ -5,10 +5,12 @@
 
 import * as fs from "fs";
 
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
 import { AntlrFacade } from "../../src/backend/facade.js";
 import { IRuleMappings } from "../../src/types.js";
 
-xdescribe("Sentence Generation", () => {
+describe.skip("Sentence Generation", () => {
     const backend = new AntlrFacade(".", process.cwd()); // Search path is cwd for this test.
 
     /**

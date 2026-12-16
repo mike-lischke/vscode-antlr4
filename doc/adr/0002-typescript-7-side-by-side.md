@@ -19,7 +19,7 @@ Install both compilers as dev dependencies:
 ```
 
 The `tsc:native` script calls the native compiler explicitly, and `build` runs it with `-b` for the root project and the
-referenced `src/webview-scripts` project before esbuild bundles the extension.
+referenced `src/webview-scripts` project before Vite bundles the extension.
 
 ## Consequences
 

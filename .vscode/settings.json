@@ -7,11 +7,11 @@
         "out": true // set this to false to include "out" folder in search results
     },
     "typescript.tsdk": "./node_modules/typescript/lib",
-    "jest.autoRun": "off",
     "chat.tools.terminal.autoApprove": {
         "npx tsc": true,
         "npx eslint": true,
-        "npx jest": true,
+        "npx vitest": true,
+        "npx vite": true,
         "npm run test": true,
         "npm run local-test": true,
         "npm run lint": true,

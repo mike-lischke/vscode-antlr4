@@ -46,4 +46,4 @@ Now open a grammar file and you will see the extension icon in the activity bar.
 
 ## Debugging Tests
 
-There's another launch configuration to debug the current tests. This requires to have a spec file open in the editor when invoking this command. For example: open the test/backend/base.spec.ts file, switch to the debug view and select the `Run selected Jest test` configuration. Then start the debug session. If you have set a break point in the base spec then the execution should stop at that.
+There's another launch configuration to debug the current tests. This requires to have a spec file open in the editor when invoking this command. For example: open the test/backend/base.spec.ts file, switch to the debug view and select the `Debug Current Test File` configuration. Then start the debug session. If you have set a break point in the base spec then the execution should stop at that.

@@ -6,6 +6,8 @@
 import * as fs from "fs";
 import * as path from "path";
 
+import { describe, expect, it } from "vitest";
+
 import { AntlrFacade } from "../../src/backend/facade.js";
 
 describe("ATN Tests", () => {

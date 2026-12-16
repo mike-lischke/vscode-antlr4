@@ -5,7 +5,7 @@ description: Project-wide engineering guidelines for the vscode-antlr4 VS Code e
 # vscode-antlr4 — Project Instructions
 
 `vscode-antlr4` is the VS Code extension for ANTLR4 grammar files (`.g`, `.g4`). It targets VS Code `^1.92.0` and is
-written in TypeScript as an ESM package (`"type": "module"`) whose extension entry point is bundled by esbuild into
+written in TypeScript as an ESM package (`"type": "module"`) whose extension entry point is bundled by Vite into
 CommonJS `out/main.cjs`. It builds on `antlr4ng` (ANTLR4 runtime), the `antlr4ng-cli` ANTLR4 tool jar (grammar parsing
 and target parser generation), `antlr4-c3` (symbol tables and code completion), `antlr-format` (grammar formatting),
 `@unicode/unicode-15.1.0` (character sets for sentence generation), `d3` (visualizations) and the VS Code debug
@@ -16,8 +16,8 @@ adapter packages.
 Nothing on this computer changes without the explicit permission of the user: no shell environment variables
 (`export`, assigning `path`/`PATH`), no dotfiles, no installations, no `sudo`, no writes outside this repository. All
 work stays inside this repository's folder — the system temp directory is not a workspace. Tooling is Node.js and
-TypeScript only (`Jest`, `esbuild`, `antlr4ng-cli`, `antlr4ng`, `antlr-format`, the `npm` scripts); no python, perl, sed
-or awk.
+TypeScript only (`Vitest`, `Vite`, `tsx`, `antlr4ng-cli`, `antlr4ng`, `antlr-format`, the `npm` scripts); no python,
+perl, sed or awk.
 Files are created with `create` and changed with `edit`; never delete, move or rewrite files through shell commands,
 redirection or heredocs. Shell commands run the project's tooling only. The rules every AI model has to follow are in
 [`AGENTS.md`](../AGENTS.md).
@@ -52,13 +52,13 @@ redirection or heredocs. Shell commands run the project's tooling only. The rule
 - `src/generated/` is a gitignored folder left over from an earlier setup. The current build and tests do not import
   it; do not rely on or edit it.
 - `misc/` (repository root) holds CSS, SVG/PNG assets and the vendored `railroad-diagrams.js` copied with the extension
-  (not bundled by esbuild).
+  (not bundled by Vite).
 - `src/types.ts` holds shared backend/frontend types, enums and option interfaces. `src/webview-scripts/types.ts`
   duplicates several data-shape interfaces for the webview context (the extension bundle and webview scripts use
   different module formats); keep duplicated interfaces in sync.
 - `grammars/` holds the active ANTLR4 grammar of the ANTLR4 language itself: `ANTLRv4Lexer.g4`, `ANTLRv4Parser.g4` and
   `LexBasic.g4`.
-- `tests/backend/` holds the Jest specs (`*.spec.ts`), test grammars and inputs in `test-data/`, and `test-helpers.ts`.
+- `tests/backend/` holds the Vitest specs (`*.spec.ts`), test grammars and inputs in `test-data/`, and `test-helpers.ts`.
   `doc/` holds user documentation; `readme.md` and `release-notes.md` live at the root.
 
 ### Data flow
@@ -155,16 +155,18 @@ Follow `eslint.config.mjs` and `tsconfig.json`; the rules below capture what the
 
 ## Testing
 
-- Framework: Jest 30 (`npm run test`, config `jest.config.ts`, `ts-jest` ESM preset, `testEnvironment: "node"`,
-  `--experimental-vm-modules` in the npm scripts). `npm run local-test` runs the same suite with coverage thresholds.
-- Specs live in `tests/backend/*.spec.ts` and use Jest globals (`describe`, `it`, `expect`, `beforeAll`, `beforeEach`,
-  …) like the existing specs; do not import a test API.
+- Framework: Vitest (`npm run test`, config `vitest.config.ts`, `environment: "node"`, `isolate: false`, pool threads).
+  `npm run local-test` runs the same suite with coverage thresholds. `npm run test` runs
+  `vitest run --no-watch --no-coverage`.
+- Specs live in `tests/backend/*.spec.ts` and import the test API from `"vitest"` (`describe`, `it`, `expect`,
+  `beforeAll`, `afterEach`, …) like the existing specs.
 - Tests run from the repository root and use relative paths (for example `tests/backend/test-data/t.g4`). They
   instantiate `new AntlrFacade(".", process.cwd())`. Call `AntlrFacade.initialize()` in `beforeAll` when the test uses
   static symbol/sentence initialization. `tests/backend/test-helpers.ts` provides position/index conversion and the
   alignment grammar helper.
-- Avoid relying on module or static state from another spec: `jest.config.ts` keeps `resetModules: false`, and specs
-  share process-wide backend caches within a run. Reset state in your spec when needed and keep tests order-independent.
+- Avoid relying on module or static state from another spec: `vitest.config.ts` sets `isolate: false`, and specs share
+  modules and process-wide backend caches within a run. Reset state in your spec when needed and keep tests
+  order-independent.
 - Add fixture grammars and inputs under `tests/backend/test-data/`. A test that generates target code must use a
   temporary output folder in the repository root, release grammars with `backend.releaseGrammar(...)`, and remove its
   output folder (`fs.rmSync(..., { recursive: true, force: true })`) in `finally`/`afterEach`.
@@ -192,7 +194,7 @@ Follow `eslint.config.mjs` and `tsconfig.json`; the rules below capture what the
 | Watch build | `npm run build-watch` |
 | Lint `src` | `npm run lint` |
 | Lint one file | `npx eslint <file>` |
-| Unit tests (Jest) | `npm run test` |
+| Unit tests (Vitest) | `npm run test` |
 | Unit tests with coverage | `npm run local-test` |
 | One test file | `npm run test -- tests/backend/base.spec.ts` |
 | Package the extension (`.vsix`) | `npm run package` |
@@ -200,11 +202,12 @@ Follow `eslint.config.mjs` and `tsconfig.json`; the rules below capture what the
 
 `npm run build` runs `npm run tsc:native -- -b` (the native TypeScript 7 CLI from the `typescript-native` alias, which
 type-checks the root project and compiles the referenced `src/webview-scripts` project into `out/src/webview-scripts`)
-and then bundles `src/extension.ts` with esbuild into `out/main.cjs` (`--external:vscode --format=cjs --platform=node
---loader:.svg=file`). The extension package entry is `./out/main.cjs` in `package.json`. The `typescript` 6.0.3 package
-remains installed because `typescript-eslint` uses its API.
+and then bundles `src/extension.ts` with Vite (`vite.config.ts`) into `out/main.cjs` as a CommonJS library build with
+`vscode` and Node builtins external and `emptyOutDir: false`, so the emitted webview scripts survive. The extension
+package entry is `./out/main.cjs` in `package.json`. The `typescript` 6.0.3 package remains installed because
+`typescript-eslint` uses its API.
 
-CI (`.github/workflows/nodejs.yml`) runs on push/pull request to `master` with Node 20.x and 21.x: `npm ci`,
+CI (`.github/workflows/nodejs.yml`) runs on push/pull request to `master` with Node 24.x and 26.x: `npm ci`,
 `npm run build --if-present` and `npm test`. The generated ANTLRv4 parser is checked in, so a clean checkout needs no
 generation step; the runner's JDK is used by the target-generation tests.
 

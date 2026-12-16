@@ -37,7 +37,7 @@ export default tslint.config(
             parser: tslint.parser,
             parserOptions: {
                 projectService: {
-                    allowDefaultProject: ["eslint.config.mjs", "jest.config.ts"],
+                    allowDefaultProject: ["eslint.config.mjs", "vite.config.ts", "vitest.config.ts"],
                     defaultProject: "tsconfig.json",
                 },
                 tsconfigRootDir: import.meta.dirname,

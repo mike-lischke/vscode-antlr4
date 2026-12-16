@@ -12,7 +12,8 @@ coverage/
 **/*.map
 
 cspell.json
-jest.config.js
+vite.config.ts
+vitest.config.ts
 .gitignore
 .eslintignore
 tsconfig.json

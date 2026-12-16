@@ -3,6 +3,8 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
+import { describe, expect, it } from "vitest";
+
 import { AntlrFacade } from "../../src/backend/facade.js";
 import { SourceContext } from "../../src/backend/SourceContext.js";
 

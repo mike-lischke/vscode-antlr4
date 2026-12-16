@@ -15,7 +15,7 @@ and search — never edit files and never run terminal commands.
 
 For every change, check:
 
-1. **Backend/frontend separation** — `src/backend/` must not import `vscode`; it is exercised directly by the Jest
+1. **Backend/frontend separation** — `src/backend/` must not import `vscode`; it is exercised directly by the Vitest
    suite in plain Node. VS Code API calls belong in `src/frontend/`, `src/ExtensionHost.ts` and `src/extension.ts`.
 2. **Positions and ranges** — `ILexicalRange` and token info use ANTLR conventions (1-based rows, 0-based columns);
    VS Code uses 0-based lines. Flag missing or wrong conversions in diagnostics, hover, definition, references, rename,
@@ -37,9 +37,8 @@ For every change, check:
    braces on every block, explicit accessibility, fields before constructors before methods, no `any`, no underscores
    in new identifiers, relative imports with `.js`, JSDoc on public API without types.
 8. **Tests** — new behavior needs a focused spec in `tests/backend/`; bug fixes need a regression test (fixture in
-   `tests/backend/test-data/` plus an assertion, or an entry in `tests/backend/bugs.spec.ts`). Specs use Jest globals
-   like existing specs, clean up generated folders, release grammars and not depend on random sentence-generation
-   output.
+   `tests/backend/test-data/` plus an assertion, or an entry in `tests/backend/bugs.spec.ts`). Specs import the test API
+   from `vitest`, clean up generated folders, release grammars and not depend on random sentence-generation output.
 9. **Generated and temporary output** — no hand edits to generated files under `src/parser/`, test output directories or
    `.antlr` folders; no new `eslint-disable`, `@ts-ignore`, `@ts-expect-error` or `cspell: disable` without a documented
    reason.

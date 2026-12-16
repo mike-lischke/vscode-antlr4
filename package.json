@@ -587,13 +587,12 @@
         "publish": "vsce publish",
         "package": "vsce package",
         "vscode:prepublish": "npm run build",
-        "local-test": "node --no-warnings --experimental-vm-modules node_modules/jest/bin/jest.js --coverage",
-        "test": "node --no-warnings --experimental-vm-modules node_modules/jest/bin/jest.js --no-coverage",
+        "test": "vitest run --no-watch --no-coverage",
         "generate": "antlr4ng -Dlanguage=TypeScript -visitor -Xexact-output-dir grammars/LexBasic.g4 grammars/ANTLRv4Lexer.g4 grammars/ANTLRv4Parser.g4 -o src/parser",
         "lint": "eslint \"./src/**/*.ts\"",
         "tsc:native": "node ./node_modules/typescript-native/bin/tsc",
-        "build": "npm run tsc:native -- -b && esbuild ./src/extension.ts --bundle --outfile=out/main.cjs --external:vscode --format=cjs --platform=node --loader:.svg=file",
-        "build-watch": "npm run build -- --watch"
+        "build": "npm run tsc:native -- -b && vite build",
+        "build-watch": "npm run tsc:native -- -b && vite build --watch"
     },
     "dependencies": {
         "@unicode/unicode-15.1.0": "2.1.1",
@@ -610,19 +609,22 @@
         "@stylistic/eslint-plugin": "6.1.0",
         "@types/d3": "7.4.3",
         "@types/fs-extra": "11.0.4",
-        "@types/jest": "30.0.0",
         "@types/node": "26.6.12",
         "@types/vscode": "1.150.0",
+        "@vitest/coverage-v8": "5.1.2",
         "antlr4ng-cli": "2.0.0",
-        "esbuild": "0.28.2",
         "eslint": "10.17.0",
         "eslint-plugin-jsdoc": "65.8.4",
         "eslint-plugin-prefer-arrow": "1.2.3",
-        "jest": "30.5.2",
-        "ts-jest": "29.4.15",
-        "ts-node": "10.9.2",
+        "tsx": "4.23.16",
         "typescript": "6.0.3",
+        "typescript-eslint": "8.76.0",
         "typescript-native": "npm:typescript@7.0.2",
-        "typescript-eslint": "8.76.0"
+        "vite": "8.4.4",
+        "vitest": "5.1.2"
+    },
+    "allowScripts": {
+        "esbuild": true,
+        "fsevents": true
     }
 }
