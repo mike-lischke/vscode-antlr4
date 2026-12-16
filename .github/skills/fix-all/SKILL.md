@@ -17,8 +17,9 @@ suppressions, disabled rules, skipped tests or relaxed compiler options.
 - The backend imports the checked-in ANTLRv4 parser from `src/parser/` (`ANTLRv4Lexer.ts`, `ANTLRv4Parser.ts`, …).
   Those files are generated from `grammars/ANTLRv4Lexer.g4` and `grammars/ANTLRv4Parser.g4` (with
   `grammars/predefined.tokens`) by `npm run generate` and are committed.
-- Regenerate only when a grammar file changed or a generated file is missing. `npm run generate` needs Java and changes
-  tracked files; tell the user which files changed. Never edit generated files under `src/parser/` by hand.
+- Regenerate only when a grammar file changed or a generated file is missing. `npm run generate` runs antlr-ng
+  without Java and changes tracked files; tell the user which files changed. Never edit generated files under
+  `src/parser/` by hand.
 - `src/generated/` is an unused gitignored leftover; do not build on it or regenerate into it.
 
 ## Stage 1: Build and type check (`npm run build`)

@@ -1,0 +1,51 @@
+# 0010 — Target code generation uses antlr-ng in-process
+
+- **Status:** Accepted
+- **Date:** 2026-12-16
+
+## Context
+
+Target code generation and `.interp` interpreter data used to be produced by spawning Java with the ANTLR4 jar from
+`antlr4ng-cli`. That required a JDK on the user's machine, made generation asynchronous through a child process,
+and tied the extension to an external CLI and its text error format. The grammar already comes from the antlr-ng
+repository, and antlr-ng 2.0 provides a TypeScript API with target generators for all supported languages.
+
+## Decision
+
+- The extension depends on `@antlr-ng/antlr-ng` 2.0.0 and `@antlr-ng/antlr-ng-default-generators` 1.0.0 and runs
+  `Tool.generate()` directly in the extension host. `antlr4ng-cli` and the Java process spawning code are gone.
+- `SourceContext.generate` maps the extension's generation options to an antlr-ng `IToolConfiguration`:
+  `outputDirectory`, listener/visitor generation, base listeners/visitors, interpreter data, declaration files for
+  targets that need them (C++), package and grammar files. `AntlrNgFileSystem` adapts antlr-ng's normalized
+  slash-separated paths to Node.js.
+- The target generator is selected from the `language` generation option, the grammar's `language` option, or Java as
+  the extension's default. All grammar dependencies are passed to antlr-ng together, so it can sort them by
+  `tokenVocab`.
+- antlr-ng reports structured `Issue` objects through its `ErrorManager`; `GenerationListener` converts them into the
+  extension's diagnostics. Issues without a grammar file (tool failures such as internal errors) reject the
+  generation run as before.
+- The `javaHomeOverride`, `alternativeJar` and `additionalParameters` settings are removed because they only described
+  the external Java invocation.
+- `npm run generate` runs the repository's `antlr-ng.config.mjs` through `scripts/generate.ts` and the antlr-ng API.
+  Calling the antlr-ng CLI would resolve the grammar paths to absolute paths and write local paths into the checked-in
+  generated headers.
+- The TypeScript target generator is wrapped to emit nullable lexer action handler parameters. The default generator
+  only does this for lexers without modes; grammars with modes and actions (including the ANTLRv4 lexer) would
+  otherwise generate TypeScript that does not type-check.
+
+## Consequences
+
+- No JDK is required for the extension, its tests or target code generation; generation runs in-process and completes
+  synchronously inside `SourceContext.generate`.
+- The bundled extension contains antlr-ng and the default target generators; the bundle is correspondingly larger,
+  but no external jar lookup can fail at runtime.
+- Adding a new target language means adding a generator to the runtime list in `SourceContext` (or configuring a
+  generator package), not installing a jar.
+- Diagnostics come from antlr-ng issues directly instead of parsing CLI output.
+
+## Alternatives
+
+- **Keep spawning Java with `antlr4ng-cli`.** Requires a JDK for users and tests and keeps a secondary CLI error
+  format parser alive.
+- **Use the antlr-ng CLI for generation.** It always resolves paths against the working directory and writes absolute
+  local paths into generated headers, which is not acceptable for checked-in files.

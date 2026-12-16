@@ -22,6 +22,8 @@ describe("Code Generation", () => {
         backend.releaseGrammar("tests/backend/test-data/t2.g4");
         backend.releaseGrammar("tests/backend/test-data/TParser2.g4");
         backend.releaseGrammar("tests/backend/test-data/TLexer2.g4");
+        backend.releaseGrammar("tests/backend/test-data/languageOption.g4");
+        backend.releaseGrammar("tests/backend/test-data/defaultLanguage.g4");
 
         fs.rmSync("generated-general", { recursive: true, force: true });
     });
@@ -221,7 +223,8 @@ describe("Code Generation", () => {
             listeners: false,
             visitors: true,
         });
-        expect(parserDiags).toHaveLength(3);
+        expect(parserDiags).toHaveLength(1);
+        expect(parserDiags[0].message).toEqual("The following sets of rules are mutually left-recursive");
     });
 
     it("Generation with Java exception, combined grammar (Java)", async () => {
@@ -241,6 +244,33 @@ describe("Code Generation", () => {
         }
     });
 
+    it("Selects the target language from the grammar option or falls back to Java", async () => {
+        let result = await backend.generate("tests/backend/test-data/languageOption.g4", {
+            outputDir: "generated-general",
+        });
+        expect(result).toEqual(["tests/backend/test-data/languageOption.g4"]);
+        expect(fs.existsSync("generated-general/languageOptionParser.ts")).toBeTruthy();
+        expect(fs.existsSync("generated-general/languageOptionLexer.ts")).toBeTruthy();
+        expect(fs.existsSync("generated-general/languageOptionParser.java")).toBeFalsy();
+
+        result = await backend.generate("tests/backend/test-data/defaultLanguage.g4", {
+            outputDir: "generated-general",
+        });
+        expect(result).toEqual(["tests/backend/test-data/defaultLanguage.g4"]);
+        expect(fs.existsSync("generated-general/defaultLanguageParser.java")).toBeTruthy();
+        expect(fs.existsSync("generated-general/defaultLanguageLexer.java")).toBeTruthy();
+    });
+
+    it("Reports an unsupported target language", async () => {
+        await backend.generate("tests/backend/test-data/defaultLanguage.g4", {
+            outputDir: "generated-general",
+            language: "Kotlin",
+        });
+        const diagnostics = backend.getDiagnostics("tests/backend/test-data/defaultLanguage.g4");
+        expect(diagnostics).toHaveLength(1);
+        expect(diagnostics[0].message).toContain("no configured target generator supports the language Kotlin");
+    });
+
     it("Generation with errors, split grammar (C++)", async () => {
         // Asking for parser generation, getting lexer error back.
         const result = await backend.generate("tests/backend/test-data/TParser2.g4", {
@@ -253,6 +283,6 @@ describe("Code Generation", () => {
         expect(result).toEqual(["tests/backend/test-data/TLexer2.g4", "tests/backend/test-data/TParser2.g4"]);
         const diagnostics = backend.getDiagnostics("tests/backend/test-data/TLexer2.g4");
         expect(diagnostics).toHaveLength(1);
-        expect(diagnostics[0].message).toEqual("cannot find tokens file tests/backend/test-data/nonexisting.tokens");
+        expect(diagnostics[0].message).toEqual("cannot find tokens file nonexisting");
     });
 });

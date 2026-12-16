@@ -28,7 +28,8 @@ For every change, check:
    `npm run generate`); keep grammar options and the hand-written `src/parser/LexerAdaptor.ts` consistent; check import
    and token-vocabulary dependency handling in `AntlrFacade`/`SourceContext`. `src/generated/` is an unused leftover.
 5. **Backend behavior** — symbol resolution, diagnostics, code actions, completion, formatting (`antlr-format`),
-   parser generation (`antlr4ng-cli` jar via Java), interpreter data (`.interp`), ATN/RRD data, sentence generation and
+   parser generation (in-process antlr-ng with default target generators), interpreter data (`.interp`), ATN/RRD
+   data, sentence generation and
    `GrammarDebugger` must keep error messages, diagnostic types and result shapes compatible with existing behavior.
    Temporary output folders and loaded grammar references must be cleaned up/released.
 6. **Shared types** — `src/types.ts` and `src/webview-scripts/types.ts` keep duplicated interfaces in sync, and

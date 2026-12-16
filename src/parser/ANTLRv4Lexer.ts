@@ -1,11 +1,10 @@
-// Generated from grammars/ANTLRv4Lexer.g4 by ANTLR 4.13.1
+// Generated from grammars/ANTLRv4Lexer.g4 by antlr-ng 1.0.0. Do not edit!
 
 import * as antlr from "antlr4ng";
 import { Token } from "antlr4ng";
 
 
 import { LexerAdaptor } from "./LexerAdaptor.js";
-
 
 export class ANTLRv4Lexer extends LexerAdaptor {
     public static readonly ACTION = 4;
@@ -120,7 +119,7 @@ export class ANTLRv4Lexer extends LexerAdaptor {
     ];
 
     public static readonly modeNames = [
-        "DEFAULT_MODE", "Argument", "LexerCharSet",
+        "DEFAULT_MODE", "Argument", "LexerCharSet"
     ];
 
     public static readonly ruleNames = [
@@ -136,9 +135,8 @@ export class ANTLRv4Lexer extends LexerAdaptor {
         "END_ARGUMENT", "UNTERMINATED_ARGUMENT", "ARGUMENT_CONTENT", "LEXER_CHAR_SET_BODY", 
         "LEXER_CHAR_SET", "UNTERMINATED_CHAR_SET", "ESC_SEQUENCE", "HexDigit", 
         "UnicodeESC", "DoubleQuoteLiteral", "TripleQuoteLiteral", "BacktickQuoteLiteral", 
-        "NameChar", "NameStartChar",
+        "NameChar", "NameStartChar"
     ];
-
 
     public constructor(input: antlr.CharStream) {
         super(input);
@@ -159,29 +157,30 @@ export class ANTLRv4Lexer extends LexerAdaptor {
 
     public override action(localContext: antlr.ParserRuleContext | null, ruleIndex: number, actionIndex: number): void {
         switch (ruleIndex) {
-        case 6:
-            this.BEGIN_ARGUMENT_action(localContext, actionIndex);
-            break;
-        case 54:
-            this.END_ARGUMENT_action(localContext, actionIndex);
-            break;
-        }
-    }
-    private BEGIN_ARGUMENT_action(localContext: antlr.ParserRuleContext | null, actionIndex: number): void {
-        switch (actionIndex) {
-        case 0:
-             this.handleBeginArgument(); 
-            break;
-        }
-    }
-    private END_ARGUMENT_action(localContext: antlr.ParserRuleContext | null, actionIndex: number): void {
-        switch (actionIndex) {
-        case 1:
-             this.handleEndArgument(); 
-            break;
+            case 6:
+                this.BEGIN_ARGUMENT_action(localContext, actionIndex);
+                break;
+            case 54:
+                this.END_ARGUMENT_action(localContext, actionIndex);
+                break;
         }
     }
 
+    private BEGIN_ARGUMENT_action(localContext: antlr.ParserRuleContext | null, actionIndex: number): void {
+        switch (actionIndex) {
+            case 0:
+             this.handleBeginArgument(); 
+                break;
+        }
+    }
+
+    private END_ARGUMENT_action(localContext: antlr.ParserRuleContext | null, actionIndex: number): void {
+        switch (actionIndex) {
+            case 1:
+             this.handleEndArgument(); 
+                break;
+        }
+    }
     public static readonly _serializedATN: number[] = [
         4,0,78,572,6,-1,6,-1,6,-1,2,0,7,0,2,1,7,1,2,2,7,2,2,3,7,3,2,4,7,
         4,2,5,7,5,2,6,7,6,2,7,7,7,2,8,7,8,2,9,7,9,2,10,7,10,2,11,7,11,2,
@@ -406,12 +405,13 @@ export class ANTLRv4Lexer extends LexerAdaptor {
         return ANTLRv4Lexer.__ATN;
     }
 
-
     private static readonly vocabulary = new antlr.Vocabulary(ANTLRv4Lexer.literalNames, ANTLRv4Lexer.symbolicNames, []);
 
     public override get vocabulary(): antlr.Vocabulary {
         return ANTLRv4Lexer.vocabulary;
     }
 
-    private static readonly decisionsToDFA = ANTLRv4Lexer._ATN.decisionToState.map( (ds: antlr.DecisionState, index: number) => new antlr.DFA(ds, index) );
+    private static readonly decisionsToDFA = ANTLRv4Lexer._ATN.decisionToState.map((ds: antlr.DecisionState,
+        index: number) => { return new antlr.DFA(ds, index); })
+    ;
 }

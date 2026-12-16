@@ -22,8 +22,8 @@ CommonJS-only globals (`__dirname`) in the code.
   `__dirname` (Node.js 20.11+, which VS Code 1.100 ships). `vscode` and Node builtins remain external imports. Because
   bundled CommonJS dependencies (`fs-extra`, `graceful-fs`, ...) still call `require()` for Node builtins, Vite adds
   a `createRequire(import.meta.url)` banner at the top of the bundle; the entry point itself is a pure ES module.
-- The extension stays Node-only: it uses `fs`, `child_process` and Java for parser generation and has no `browser`
-  entry, so the missing ESM support of the web worker extension host does not affect it.
+- The extension stays Node-only: it uses `fs` and antlr-ng for parser generation and has no `browser` entry, so the
+  missing ESM support of the web worker extension host does not affect it.
 - The webview scripts are built by Vite as additional browser ESM entries
   ([0009](0009-webview-scripts-are-bundled-by-vite.md)); the extension bundle does not contain them.
 
@@ -38,7 +38,7 @@ CommonJS-only globals (`__dirname`) in the code.
   calls are served by the `createRequire` banner.
 - `out/main.cjs` from earlier builds is no longer produced; stale files in a local `out/` folder are gitignored.
 - The extension cannot run in VS Code for the Web until the web worker extension host supports ESM, and it would
-  additionally need a browser-compatible implementation of its Java and Node.js parts.
+  additionally need a browser-compatible implementation of its Node.js file system parts.
 
 ## Alternatives
 

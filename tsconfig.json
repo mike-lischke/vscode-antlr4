@@ -24,6 +24,7 @@
         "src/frontend/**/*.ts",
         "src/parser/*.ts",
         "src/webview-scripts/**/*.ts",
+        "scripts/**/*.ts",
         "tests/**/*.ts"
     ],
     "exclude": [

@@ -10,7 +10,8 @@ description: >-
 
 The backend parses ANTLR4 grammars with a parser that is generated from this repository's own grammar definition. The
 generated files live in `src/parser/` and are checked in; after a grammar change they must be regenerated with
-`npm run generate` (the `antlr4ng` CLI, which needs Java), and the extension must be rebuilt and verified.
+`npm run generate` (antlr-ng via `antlr-ng.config.mjs` and `scripts/generate.ts`, no Java needed), and the extension
+must be rebuilt and verified.
 
 ## 1. Locate the affected grammar
 
@@ -27,10 +28,10 @@ generated files live in `src/parser/` and are checked in; after a grammar change
 
 ## 2. Regenerate
 
-- Run `npm run generate`. It runs the `antlr4ng` CLI with
-  `-Dlanguage=TypeScript -visitor -Xexact-output-dir grammars/ANTLRv4Lexer.g4 grammars/ANTLRv4Parser.g4 -o src/parser`,
-  producing `ANTLRv4Lexer.ts`, `ANTLRv4Parser.ts`, `ANTLRv4ParserListener.ts`, `ANTLRv4ParserVisitor.ts` and the
-  matching `.interp`/`.tokens` files.
+- Run `npm run generate`. It executes `scripts/generate.ts`, which runs the antlr-ng configuration in
+  `antlr-ng.config.mjs` through the antlr-ng API, producing `ANTLRv4Lexer.ts`, `ANTLRv4Parser.ts`,
+  `ANTLRv4ParserListener.ts`, `ANTLRv4ParserVisitor.ts` and the matching `.interp`/`.tokens` files. The API is used
+  instead of the antlr-ng CLI so the generated headers contain relative grammar paths.
 - The generated parser files are checked in, so the changed files show up in `git status`; report them to the user.
 - Never edit generated files under `src/parser/` to adapt them. If the grammar needs different code, change the grammar
   or the hand-written `src/parser/LexerAdaptor.ts` (the lexer superclass declared via `superClass = LexerAdaptor` and

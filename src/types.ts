@@ -173,7 +173,7 @@ export interface IGenerationOptions {
      */
     baseDir?: string;
 
-    /** Search path for the ANTLR tool. */
+    /** Search path for imported grammars and token vocabularies. */
     libDir?: string;
 
     /** The folder where to place generated files in (relative to baseDir or absolute) (default: grammar dir). */
@@ -196,15 +196,6 @@ export interface IGenerationOptions {
 
     /** Used with `loadOnly` to generate if no interpreter data exists yet. */
     generateIfNeeded?: boolean;
-
-    /** Use this path to find the Java binary instead of JAVA_HOME */
-    javaHomeOverride?: string;
-
-    /** Use this jar for work instead of the built-in one(s). */
-    alternativeJar?: string;
-
-    /** Any additional parameter you want to send to ANTLR4 for generation (e.g. "-XdbgST"). */
-    additionalParameters?: string | string[];
 }
 
 /**

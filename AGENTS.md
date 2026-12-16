@@ -19,8 +19,8 @@ the first command.
 - Pass environment variables per invocation (`VAR=… command`) instead of exporting them for the session.
 - Never name a variable `path` or `PATH` in zsh. Both are bound to the `PATH` array, so `for path in …` empties `PATH`
   for the rest of the shell session.
-- Use Node.js and TypeScript for tooling: `Vitest`, `Vite`, `tsx`, `antlr4ng-cli`, `antlr4ng`, `antlr-format` and the
-  `npm` scripts of this repository. Do not use python, perl, sed or awk for logic or file editing.
+- Use Node.js and TypeScript for tooling: `Vitest`, `Vite`, `tsx`, `@antlr-ng/antlr-ng`, `antlr4ng`, `antlr-format`
+  and the `npm` scripts of this repository. Do not use python, perl, sed or awk for logic or file editing.
 - Create files with `create` and change them with `edit`; a full rewrite replaces the previous content with `edit`
   instead of deleting and recreating the file. Never delete or move a file or folder with a shell command (`rm`, `mv`)
   and never write file content through redirection or heredocs — the IDE's language services cannot follow that, so
@@ -35,16 +35,17 @@ graphs, call graphs and parse trees).
 
 The extension is written in TypeScript. It has a VS Code-independent backend under `src/backend/`, VS Code-facing
 providers and commands under `src/frontend/` and `src/ExtensionHost.ts`, and browser-side webview scripts under
-`src/webview-scripts/`. It builds on `antlr4ng` (runtime), the `antlr4ng-cli` ANTLR4 tool jar (grammar parsing and
-target parser generation), `antlr4-c3` (symbol tables and code completion) and `antlr-format` (grammar formatting).
+`src/webview-scripts/`. It builds on `antlr4ng` (runtime), `@antlr-ng/antlr-ng` and its default target generators
+(in-process grammar processing and target parser generation), `antlr4-c3` (symbol tables and code completion) and
+`antlr-format` (grammar formatting).
 
 ## Generated code
 
 - `src/parser/` contains the ANTLRv4 parser used by the backend: `ANTLRv4Lexer.ts`, `ANTLRv4Parser.ts`,
   `ANTLRv4ParserListener.ts`, `ANTLRv4ParserVisitor.ts` and their `.interp`/`.tokens` files are generated from
   `grammars/ANTLRv4Lexer.g4` and `grammars/ANTLRv4Parser.g4` (using `grammars/predefined.tokens`) with
-  `npm run generate`. They are checked in; never edit generated output by hand. Change the grammar and regenerate
-  (`npm run generate` needs Java).
+  `npm run generate` (antlr-ng configuration in `antlr-ng.config.mjs`, run through `scripts/generate.ts`). They are
+  checked in; never edit generated output by hand. Change the grammar and regenerate. No Java is needed.
 - `src/parser/LexerAdaptor.ts` is the hand-written base class of the generated lexer. Put lexer behavior there or in the
   grammar, not in generated output.
 - `src/generated/` is a gitignored folder left over from an earlier setup; the current build and tests do not import

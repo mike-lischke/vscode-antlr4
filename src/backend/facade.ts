@@ -100,7 +100,7 @@ export class AntlrFacade {
                 }
             }
 
-            const context = new SourceContext(fileName, this.extensionDir);
+            const context = new SourceContext(fileName);
             contextEntry = { context, refCount: 0, dependencies: [], grammar: fileName };
             this.sourceContexts.set(fileName, contextEntry);
 

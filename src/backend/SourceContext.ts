@@ -6,21 +6,26 @@
 // This file contains the handling for a single source file. It provides syntactic and semantic
 // information, symbol lookups and more.
 
-import { spawn } from "child_process";
 import * as fs from "fs";
 import * as path from "path";
 import * as vm from "vm";
 
 import {
-    ATNState, ActionTransition, BailErrorStrategy, CharStream, CommonTokenStream, DefaultErrorStrategy,
-    IntervalSet, ParseCancellationException, ParseTree, ParseTreeWalker, ParserRuleContext,
-    PrecedencePredicateTransition, PredicateTransition, PredictionMode, RuleStartState, RuleTransition,
-    TerminalNode, Token, Transition, Vocabulary,
+    ActionTransition, ATNState, BailErrorStrategy, CharStream, CommonTokenStream, DefaultErrorStrategy, IntervalSet,
+    ParseCancellationException, ParserRuleContext, ParseTree, ParseTreeWalker, PrecedencePredicateTransition,
+    PredicateTransition, PredictionMode, RuleStartState, RuleTransition, TerminalNode, Token, Transition, Vocabulary,
 } from "antlr4ng";
 
 import { BaseSymbol, CodeCompletionCore, LiteralSymbol } from "antlr4-c3";
 
 import { GrammarFormatter } from "antlr-format";
+
+import type { ITargetGenerator } from "@antlr-ng/antlr-ng";
+import { defineConfig, Tool } from "@antlr-ng/antlr-ng";
+import {
+    CppTargetGenerator, CSharpTargetGenerator, DartTargetGenerator, GoTargetGenerator, JavaTargetGenerator,
+    PHPTargetGenerator, Python3TargetGenerator, SwiftTargetGenerator, TypeScriptTargetGenerator,
+} from "@antlr-ng/antlr-ng-default-generators";
 
 import { ANTLRv4Lexer } from "../parser/ANTLRv4Lexer.js";
 import {
@@ -35,8 +40,9 @@ import {
 import { ContextErrorListener } from "./ContextErrorListener.js";
 import { ContextLexerErrorListener } from "./ContextLexerErrorListener.js";
 
+import { AntlrNgFileSystem } from "./AntlrNgFileSystem.js";
 import { DetailsListener } from "./DetailsListener.js";
-import { ErrorParser } from "./ErrorParser.js";
+import { GenerationListener } from "./GenerationListener.js";
 import { IInterpreterData, InterpreterDataReader } from "./InterpreterDataReader.js";
 import { SemanticListener } from "./SemanticListener.js";
 import { SVGGenerator } from "./SVGGenerator.js";
@@ -49,10 +55,10 @@ import { BuiltInModeSymbol } from "./parser-symbols/BuiltInModeSymbol.js";
 import { BuiltInTokenSymbol } from "./parser-symbols/BuiltInTokenSymbol.js";
 import { FragmentTokenSymbol } from "./parser-symbols/FragmentTokenSymbol.js";
 import { RuleReferenceSymbol } from "./parser-symbols/RuleReferenceSymbol.js";
+import { RuleSymbol } from "./parser-symbols/RuleSymbol.js";
 import { TokenReferenceSymbol } from "./parser-symbols/TokenReferenceSymbol.js";
 import { TokenSymbol } from "./parser-symbols/TokenSymbol.js";
 import { VirtualTokenSymbol } from "./parser-symbols/VirtualTokenSymbol.js";
-import { RuleSymbol } from "./parser-symbols/RuleSymbol.js";
 
 import { SentenceGenerator } from "./SentenceGenerator.js";
 
@@ -67,6 +73,26 @@ import { InterpreterParserErrorListener } from "./InterpreterParserErrorListener
 
 import { Log } from "../frontend/Log.js";
 import { getKindFromSymbol, type ISourceContext } from "./helpers.js";
+
+// Lexer actions receive a nullable context from the runtime. The default generator only emits nullable action
+// handler parameters for lexers without modes, so adjust the context type for targets with lexer modes.
+class NullableContextTypeScriptTargetGenerator extends TypeScriptTargetGenerator {
+    public constructor() {
+        super();
+        Object.defineProperty(this, "lexerRuleContext", {
+            value: "antlr.ParserRuleContext | null",
+            writable: true,
+            enumerable: true,
+            configurable: true,
+        });
+    }
+}
+
+interface ITargetGeneratorConstructor {
+    readonly language: string;
+    readonly languageSpecifiers: string[];
+    new(): ITargetGenerator;
+}
 
 /** One source context per file. Source contexts can reference each other (e.g. for symbol lookups). */
 export class SourceContext implements ISourceContext {
@@ -109,7 +135,7 @@ export class SourceContext implements ISourceContext {
 
     private svgGenerator = new SVGGenerator();
 
-    public constructor(public fileName: string, private extensionDir: string) {
+    public constructor(public fileName: string) {
         this.sourceId = path.basename(fileName, path.extname(fileName));
         this.symbolTable = new ContextSymbolTable(this.sourceId, { allowDuplicateSymbols: true }, this);
 
@@ -410,7 +436,7 @@ export class SourceContext implements ISourceContext {
     public async getCodeCompletionCandidates(column: number, row: number): Promise<ISymbolInfo[]> {
         const core = new CodeCompletionCore(this.parser);
         core.showResult = false;
-        core.ignoredTokens = new Set([
+        core.ignoredTokens = new Set<number>([
             ANTLRv4Lexer.TOKEN_REF,
             ANTLRv4Lexer.RULE_REF,
             ANTLRv4Lexer.LEXER_CHAR_SET,
@@ -1013,7 +1039,7 @@ export class SourceContext implements ISourceContext {
     }
 
     /**
-     * Use ANTLR4 jars to generate target files for the grammar managed in this context and all its dependencies.
+     * Generates target files for the grammar managed in this context and all its dependencies with antlr-ng.
      *
      * @param dependencies A list of additional grammars which need generation too.
      * @param options Options to customize the generation process.
@@ -1021,8 +1047,11 @@ export class SourceContext implements ISourceContext {
      * @returns List of names of all participating files.
      */
     public async generate(dependencies: Set<SourceContext>, options: IGenerationOptions): Promise<string[]> {
+        const baseDir = options.baseDir?.length ? options.baseDir : process.cwd();
+        const loadOutputDir = options.outputDir?.length ? path.resolve(baseDir, options.outputDir) : undefined;
+
         if (options.loadOnly) {
-            const errors = this.setupInterpreters(options.outputDir);
+            const errors = this.setupInterpreters(loadOutputDir);
             if (errors.length === 0) {
                 // If no interpreter data was loaded at all then it might be we have to do a first generation run.
                 if (this.grammarParserData || this.grammarLexerData || !options.generateIfNeeded) {
@@ -1033,63 +1062,67 @@ export class SourceContext implements ISourceContext {
             }
         }
 
-        const parameters = ["-jar"];
-        if (options.alternativeJar) {
-            parameters.push(options.alternativeJar);
-        } else {
-            parameters.push(path.join(this.extensionDir,
-                "node_modules/antlr4ng-cli/antlr4-4.13.2-SNAPSHOT-complete.jar"));
-        }
+        dependencies.add(this);
 
-        if (options.language) {
-            parameters.push("-Dlanguage=" + options.language);
-        }
-
-        parameters.push("-message-format");
-        parameters.push("antlr");
-        if (options.libDir) {
-            parameters.push("-lib");
-            parameters.push(options.libDir);
-        }
-
-        if (options.outputDir) {
-            parameters.push("-o");
-            parameters.push(options.outputDir);
-        }
-
-        if (options.package) {
-            parameters.push("-package");
-            parameters.push(options.package);
-        }
-
-        const genListener = options.listeners === undefined || options.listeners;
-        parameters.push(genListener ? "-listener" : "-no-listener");
-        parameters.push(options.visitors === true ? "-visitor" : "-no-visitor");
-        parameters.push("-Xexact-output-dir"); // Available starting with 4.7.2.
-
-        if (options.additionalParameters) {
-            if (Array.isArray(options.additionalParameters)) {
-                parameters.push(...options.additionalParameters);
-            } else {
-                parameters.push(options.additionalParameters);
-            }
-        }
-
-        dependencies.add(this); // Needs this also in the error parser.
-
-        let message = "";
         const fileList: string[] = [];
-        const spawnOptions = { cwd: options.baseDir?.length ? options.baseDir : undefined };
-
-        const errorParser = new ErrorParser(dependencies);
+        const grammarFiles: string[] = [];
         for (const dependency of dependencies) {
             fileList.push(dependency.fileName);
+            grammarFiles.push(path.resolve(baseDir, dependency.fileName));
+        }
 
-            const actualParameters = [...parameters, dependency.fileName];
-            const result = await this.doGeneration(actualParameters, spawnOptions, errorParser,
-                options.javaHomeOverride, options.outputDir);
-            if (result.length > 0) {
-                message += "\n" + result;
+        const outputDir = loadOutputDir ?? path.dirname(path.resolve(baseDir, this.fileName));
+        const grammarLanguage = this.getGrammarLanguage();
+        const language = options.language?.length ? options.language : grammarLanguage ?? "Java";
+        const generators = this.createTargetGenerators(language);
+        const libDir = options.libDir?.length ? path.resolve(baseDir, options.libDir) : baseDir;
+
+        const tool = new Tool(new AntlrNgFileSystem());
+        const listener = new GenerationListener(dependencies, tool.errorManager, baseDir);
+        tool.errorManager.addListener(listener);
+
+        const generateListener = options.listeners === undefined || options.listeners;
+        const generateVisitor = options.visitors === true;
+        const needsDeclarationFile = generators.some((generator) => {
+            return generator.needsDeclarationFile === true;
+        });
+
+        const configuration = defineConfig({
+            grammarFiles,
+            lib: libDir,
+            generationOptions: {
+                outputDirectory: outputDir,
+                generateListener,
+                generateVisitor,
+                generateBaseListener: true,
+                generateBaseVisitor: true,
+                generateInterpreterData: true,
+                generateDeclarationFile: needsDeclarationFile,
+                package: options.package ?? "",
+            },
+            generators,
+            grammarOptions: options.language?.length || grammarLanguage === undefined ? { language } : undefined,
+        });
+
+        try {
+            tool.generate(configuration);
+        } catch (error) {
+            if (error instanceof Error) {
+                throw new Error(error.message, { cause: error });
+            }
+
+            throw new Error(String(error), { cause: error });
+        }
+
+        if (listener.toolErrors.length > 0) {
+            throw new Error(listener.toolErrors.join("\n"));
+        }
+
+        let message = "";
+        for (const dependency of dependencies) {
+            const errors = dependency.setupInterpreters(outputDir);
+            if (errors.length > 0) {
+                message += "\n" + errors;
             }
         }
 
@@ -1667,57 +1700,56 @@ export class SourceContext implements ISourceContext {
         return errors;
     }
 
-    /**
-     * This method runs the generation for one file.
-     *
-     * @param parameters The command line parameters fro ANTLR4.
-     * @param spawnOptions The options for spawning Java.
-     * @param errorParser The parser to use for ANTLR4 error messages.
-     * @param javaHomeOverride The path to use for locating the Java binary.
-     * @param outputDir The directory to find the interpreter data.
-     *
-     * @returns A string containing the error for non-grammar problems (process or java issues) otherwise empty.
-     */
-    private doGeneration(parameters: string[], spawnOptions: object, errorParser: ErrorParser,
-        javaHomeOverride?: string, outputDir?: string): Promise<string> {
-        return new Promise((resolve, reject) => {
-            const javaHome = javaHomeOverride ?? process.env.JAVA_HOME;
-            const javaBinPath = javaHome ? path.join(javaHome, "bin", "java") : "java";
+    private getGrammarLanguage(): string | undefined {
+        if (!this.tree) {
+            return undefined;
+        }
 
-            Log.debug(`Using Java binary at: ${javaBinPath}`);
-            Log.debug(`Running Java with parameters: ${parameters.join(" ")}`);
-
-            const java = spawn(javaBinPath, parameters, spawnOptions);
-
-            java.on("error", (error) => {
-                resolve(`Error while running Java: "${error.message}". Is Java installed on you machine?`);
-            });
-
-            let buffer = "";
-            java.stderr.on("data", (data: Buffer) => {
-                let text = data.toString();
-                if (text.startsWith("Picked up _JAVA_OPTIONS:")) {
-                    const endOfInfo = text.indexOf("\n");
-                    if (endOfInfo === -1) {
-                        text = "";
-                    } else {
-                        text = text.substring(endOfInfo + 1);
+        for (const prequel of this.tree.prequelConstruct()) {
+            const optionsSpec = prequel.optionsSpec();
+            if (optionsSpec) {
+                for (const option of optionsSpec.option()) {
+                    if (option.identifier().getText() === "language") {
+                        return option.optionValue().getText();
                     }
                 }
+            }
+        }
 
-                if (text.length > 0) {
-                    buffer += "\n" + text;
-                }
-            });
+        return undefined;
+    }
 
-            java.on("close", (_code) => {
-                const flag = errorParser.convertErrorsToDiagnostics(buffer);
-                if (flag) {
-                    resolve(this.setupInterpreters(outputDir));
-                } else {
-                    reject(new Error(buffer)); // Treat this as non-grammar output (e.g. Java exception).
-                }
-            });
+    private createTargetGenerators(language: string): ITargetGenerator[] {
+        if (language.toLowerCase() === "none") {
+            return [];
+        }
+
+        const constructors: ITargetGeneratorConstructor[] = [
+            JavaTargetGenerator,
+            CppTargetGenerator,
+            CSharpTargetGenerator,
+            DartTargetGenerator,
+            GoTargetGenerator,
+            PHPTargetGenerator,
+            Python3TargetGenerator,
+            SwiftTargetGenerator,
+            NullableContextTypeScriptTargetGenerator,
+        ];
+        const name = language.toLowerCase();
+        const constructor = constructors.find((candidate) => {
+            return candidate.language.toLowerCase() === name
+                || candidate.languageSpecifiers.some((specifier) => {
+                    return specifier.toLowerCase() === name;
+                });
+        });
+
+        if (constructor) {
+            return [new constructor()];
+        }
+
+        // Let antlr-ng report the unsupported language with the list of available target generators.
+        return constructors.map((candidate) => {
+            return new candidate();
         });
     }
 

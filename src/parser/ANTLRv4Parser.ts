@@ -1,4 +1,4 @@
-// Generated from grammars/ANTLRv4Parser.g4 by ANTLR 4.13.1
+// Generated from grammars/ANTLRv4Parser.g4 by antlr-ng 1.0.0. Do not edit!
 
 import * as antlr from "antlr4ng";
 import { Token } from "antlr4ng";
@@ -9,7 +9,6 @@ import { ANTLRv4ParserVisitor } from "./ANTLRv4ParserVisitor.js";
 // for running tests with parameters, TODO: discuss strategy for typed parameters in CI
 // eslint-disable-next-line no-unused-vars
 type int = number;
-
 
 export class ANTLRv4Parser extends antlr.Parser {
     public static readonly ACTION = 4;
@@ -183,6 +182,7 @@ export class ANTLRv4Parser extends antlr.Parser {
         "POUND", "NOT", "ID", "END_ARGUMENT", "UNTERMINATED_ARGUMENT", "ARGUMENT_CONTENT", 
         "UNTERMINATED_CHAR_SET"
     ];
+
     public static readonly ruleNames = [
         "grammarSpec", "grammarDecl", "grammarType", "prequelConstruct", 
         "optionsSpec", "option", "optionValue", "delegateGrammars", "delegateGrammar", 
@@ -197,7 +197,7 @@ export class ANTLRv4Parser extends antlr.Parser {
         "predicateOption", "labeledElement", "ebnf", "blockSuffix", "ebnfSuffix", 
         "lexerAtom", "atom", "wildcard", "notSet", "blockSet", "setElement", 
         "block", "ruleref", "characterRange", "terminalDef", "elementOptions", 
-        "elementOption", "identifier", "qualifiedIdentifier",
+        "elementOption", "identifier", "qualifiedIdentifier"
     ];
 
     public get grammarFileName(): string { return "ANTLRv4Parser.g4"; }
@@ -214,25 +214,22 @@ export class ANTLRv4Parser extends antlr.Parser {
         super(input);
         this.interpreter = new antlr.ParserATNSimulator(this, ANTLRv4Parser._ATN, ANTLRv4Parser.decisionsToDFA, new antlr.PredictionContextCache());
     }
+
     public grammarSpec(): GrammarSpecContext {
         let localContext = new GrammarSpecContext(this.context, this.state);
         this.enterRule(localContext, 0, ANTLRv4Parser.RULE_grammarSpec);
         let _la: number;
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 134;
             this.grammarDecl();
             this.state = 138;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            while (((((_la - 36)) & ~0x1F) === 0 && ((1 << (_la - 36)) & 15) !== 0) || _la === 71) {
-                {
-                {
+            while (((((_la - 36)) & ~0x1F) === 0&& ((1 << (_la - 36)) & 15) !== 0) || _la === 71) {
                 this.state = 135;
                 this.prequelConstruct();
-                }
-                }
                 this.state = 140;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
@@ -243,314 +240,292 @@ export class ANTLRv4Parser extends antlr.Parser {
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             while (_la === 52) {
-                {
-                {
                 this.state = 142;
                 this.modeSpec();
-                }
-                }
                 this.state = 147;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
             }
             this.state = 148;
             this.match(ANTLRv4Parser.EOF);
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public grammarDecl(): GrammarDeclContext {
         let localContext = new GrammarDeclContext(this.context, this.state);
         this.enterRule(localContext, 2, ANTLRv4Parser.RULE_grammarDecl);
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 150;
             this.grammarType();
             this.state = 151;
             this.identifier();
             this.state = 152;
             this.match(ANTLRv4Parser.SEMI);
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public grammarType(): GrammarTypeContext {
         let localContext = new GrammarTypeContext(this.context, this.state);
         this.enterRule(localContext, 4, ANTLRv4Parser.RULE_grammarType);
+
         try {
             this.state = 159;
             this.errorHandler.sync(this);
             switch (this.tokenStream.LA(1)) {
-            case ANTLRv4Parser.LEXER:
-                this.enterOuterAlt(localContext, 1);
-                {
-                this.state = 154;
-                this.match(ANTLRv4Parser.LEXER);
-                this.state = 155;
-                this.match(ANTLRv4Parser.GRAMMAR);
+                case ANTLRv4Parser.LEXER: {
+                    this.enterOuterAlt(localContext, 1);
+                    this.state = 154;
+                    this.match(ANTLRv4Parser.LEXER);
+                    this.state = 155;
+                    this.match(ANTLRv4Parser.GRAMMAR);
+                    break;
                 }
-                break;
-            case ANTLRv4Parser.PARSER:
-                this.enterOuterAlt(localContext, 2);
-                {
-                this.state = 156;
-                this.match(ANTLRv4Parser.PARSER);
-                this.state = 157;
-                this.match(ANTLRv4Parser.GRAMMAR);
+                case ANTLRv4Parser.PARSER: {
+                    this.enterOuterAlt(localContext, 2);
+                    this.state = 156;
+                    this.match(ANTLRv4Parser.PARSER);
+                    this.state = 157;
+                    this.match(ANTLRv4Parser.GRAMMAR);
+                    break;
                 }
-                break;
-            case ANTLRv4Parser.GRAMMAR:
-                this.enterOuterAlt(localContext, 3);
-                {
-                this.state = 158;
-                this.match(ANTLRv4Parser.GRAMMAR);
+                case ANTLRv4Parser.GRAMMAR: {
+                    this.enterOuterAlt(localContext, 3);
+                    this.state = 158;
+                    this.match(ANTLRv4Parser.GRAMMAR);
+                    break;
                 }
-                break;
-            default:
-                throw new antlr.NoViableAltException(this);
+                default:
+                    throw new antlr.NoViableAltException(this);
             }
-        }
-        catch (re) {
+
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public prequelConstruct(): PrequelConstructContext {
         let localContext = new PrequelConstructContext(this.context, this.state);
         this.enterRule(localContext, 6, ANTLRv4Parser.RULE_prequelConstruct);
+
         try {
             this.state = 166;
             this.errorHandler.sync(this);
             switch (this.tokenStream.LA(1)) {
-            case ANTLRv4Parser.OPTIONS:
-                this.enterOuterAlt(localContext, 1);
-                {
-                this.state = 161;
-                this.optionsSpec();
+                case ANTLRv4Parser.OPTIONS: {
+                    this.enterOuterAlt(localContext, 1);
+                    this.state = 161;
+                    this.optionsSpec();
+                    break;
                 }
-                break;
-            case ANTLRv4Parser.IMPORT:
-                this.enterOuterAlt(localContext, 2);
-                {
-                this.state = 162;
-                this.delegateGrammars();
+                case ANTLRv4Parser.IMPORT: {
+                    this.enterOuterAlt(localContext, 2);
+                    this.state = 162;
+                    this.delegateGrammars();
+                    break;
                 }
-                break;
-            case ANTLRv4Parser.TOKENS:
-                this.enterOuterAlt(localContext, 3);
-                {
-                this.state = 163;
-                this.tokensSpec();
+                case ANTLRv4Parser.TOKENS: {
+                    this.enterOuterAlt(localContext, 3);
+                    this.state = 163;
+                    this.tokensSpec();
+                    break;
                 }
-                break;
-            case ANTLRv4Parser.CHANNELS:
-                this.enterOuterAlt(localContext, 4);
-                {
-                this.state = 164;
-                this.channelsSpec();
+                case ANTLRv4Parser.CHANNELS: {
+                    this.enterOuterAlt(localContext, 4);
+                    this.state = 164;
+                    this.channelsSpec();
+                    break;
                 }
-                break;
-            case ANTLRv4Parser.AT:
-                this.enterOuterAlt(localContext, 5);
-                {
-                this.state = 165;
-                this.action_();
+                case ANTLRv4Parser.AT: {
+                    this.enterOuterAlt(localContext, 5);
+                    this.state = 165;
+                    this.action_();
+                    break;
                 }
-                break;
-            default:
-                throw new antlr.NoViableAltException(this);
+                default:
+                    throw new antlr.NoViableAltException(this);
             }
-        }
-        catch (re) {
+
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public optionsSpec(): OptionsSpecContext {
         let localContext = new OptionsSpecContext(this.context, this.state);
         this.enterRule(localContext, 8, ANTLRv4Parser.RULE_optionsSpec);
         let _la: number;
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 168;
             this.match(ANTLRv4Parser.OPTIONS);
             this.state = 174;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             while (_la === 9 || _la === 12) {
-                {
-                {
                 this.state = 169;
                 this.option();
                 this.state = 170;
                 this.match(ANTLRv4Parser.SEMI);
-                }
-                }
                 this.state = 176;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
             }
             this.state = 177;
             this.match(ANTLRv4Parser.RBRACE);
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public option(): OptionContext {
         let localContext = new OptionContext(this.context, this.state);
         this.enterRule(localContext, 10, ANTLRv4Parser.RULE_option);
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 179;
             this.identifier();
             this.state = 180;
             this.match(ANTLRv4Parser.ASSIGN);
             this.state = 181;
             this.optionValue();
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public optionValue(): OptionValueContext {
         let localContext = new OptionValueContext(this.context, this.state);
         this.enterRule(localContext, 12, ANTLRv4Parser.RULE_optionValue);
         let _la: number;
+
         try {
             this.state = 194;
             this.errorHandler.sync(this);
             switch (this.tokenStream.LA(1)) {
-            case ANTLRv4Parser.RULE_REF:
-            case ANTLRv4Parser.TOKEN_REF:
-                this.enterOuterAlt(localContext, 1);
-                {
-                this.state = 183;
-                this.identifier();
-                this.state = 188;
-                this.errorHandler.sync(this);
-                _la = this.tokenStream.LA(1);
-                while (_la === 70) {
-                    {
-                    {
-                    this.state = 184;
-                    this.match(ANTLRv4Parser.DOT);
-                    this.state = 185;
+                case ANTLRv4Parser.RULE_REF:
+                case ANTLRv4Parser.TOKEN_REF: {
+                    this.enterOuterAlt(localContext, 1);
+                    this.state = 183;
                     this.identifier();
-                    }
-                    }
-                    this.state = 190;
+                    this.state = 188;
                     this.errorHandler.sync(this);
                     _la = this.tokenStream.LA(1);
+                    while (_la === 70) {
+                        this.state = 184;
+                        this.match(ANTLRv4Parser.DOT);
+                        this.state = 185;
+                        this.identifier();
+                        this.state = 190;
+                        this.errorHandler.sync(this);
+                        _la = this.tokenStream.LA(1);
+                    }
+                    break;
                 }
+                case ANTLRv4Parser.STRING_LITERAL: {
+                    this.enterOuterAlt(localContext, 2);
+                    this.state = 191;
+                    this.match(ANTLRv4Parser.STRING_LITERAL);
+                    break;
                 }
-                break;
-            case ANTLRv4Parser.STRING_LITERAL:
-                this.enterOuterAlt(localContext, 2);
-                {
-                this.state = 191;
-                this.match(ANTLRv4Parser.STRING_LITERAL);
+                case ANTLRv4Parser.ACTION: {
+                    this.enterOuterAlt(localContext, 3);
+                    this.state = 192;
+                    this.actionBlock();
+                    break;
                 }
-                break;
-            case ANTLRv4Parser.ACTION:
-                this.enterOuterAlt(localContext, 3);
-                {
-                this.state = 192;
-                this.actionBlock();
+                case ANTLRv4Parser.INT: {
+                    this.enterOuterAlt(localContext, 4);
+                    this.state = 193;
+                    this.match(ANTLRv4Parser.INT);
+                    break;
                 }
-                break;
-            case ANTLRv4Parser.INT:
-                this.enterOuterAlt(localContext, 4);
-                {
-                this.state = 193;
-                this.match(ANTLRv4Parser.INT);
-                }
-                break;
-            default:
-                throw new antlr.NoViableAltException(this);
+                default:
+                    throw new antlr.NoViableAltException(this);
             }
-        }
-        catch (re) {
+
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public delegateGrammars(): DelegateGrammarsContext {
         let localContext = new DelegateGrammarsContext(this.context, this.state);
         this.enterRule(localContext, 14, ANTLRv4Parser.RULE_delegateGrammars);
         let _la: number;
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 196;
             this.match(ANTLRv4Parser.IMPORT);
             this.state = 197;
@@ -559,322 +534,311 @@ export class ANTLRv4Parser extends antlr.Parser {
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             while (_la === 55) {
-                {
-                {
                 this.state = 198;
                 this.match(ANTLRv4Parser.COMMA);
                 this.state = 199;
                 this.delegateGrammar();
-                }
-                }
                 this.state = 204;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
             }
             this.state = 205;
             this.match(ANTLRv4Parser.SEMI);
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public delegateGrammar(): DelegateGrammarContext {
         let localContext = new DelegateGrammarContext(this.context, this.state);
         this.enterRule(localContext, 16, ANTLRv4Parser.RULE_delegateGrammar);
+
         try {
             this.state = 213;
             this.errorHandler.sync(this);
             switch (this.interpreter.adaptivePredict(this.tokenStream, 8, this.context) ) {
-            case 1:
-                this.enterOuterAlt(localContext, 1);
-                {
-                this.state = 207;
-                this.identifier();
-                this.state = 208;
-                this.match(ANTLRv4Parser.ASSIGN);
-                this.state = 209;
-                this.identifier();
+                case 1: {
+                    this.enterOuterAlt(localContext, 1);
+                    this.state = 207;
+                    this.identifier();
+                    this.state = 208;
+                    this.match(ANTLRv4Parser.ASSIGN);
+                    this.state = 209;
+                    this.identifier();
+                    break;
                 }
-                break;
-            case 2:
-                this.enterOuterAlt(localContext, 2);
-                {
-                this.state = 211;
-                this.identifier();
+                case 2: {
+                    this.enterOuterAlt(localContext, 2);
+                    this.state = 211;
+                    this.identifier();
+                    break;
                 }
-                break;
-            case 3:
-                this.enterOuterAlt(localContext, 3);
-                {
-                this.state = 212;
-                this.match(ANTLRv4Parser.STRING_LITERAL);
+                case 3: {
+                    this.enterOuterAlt(localContext, 3);
+                    this.state = 212;
+                    this.match(ANTLRv4Parser.STRING_LITERAL);
+                    break;
                 }
-                break;
             }
-        }
-        catch (re) {
+
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public tokensSpec(): TokensSpecContext {
         let localContext = new TokensSpecContext(this.context, this.state);
         this.enterRule(localContext, 18, ANTLRv4Parser.RULE_tokensSpec);
         let _la: number;
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 215;
             this.match(ANTLRv4Parser.TOKENS);
             this.state = 217;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             if (_la === 9 || _la === 12) {
-                {
                 this.state = 216;
                 this.idList();
-                }
             }
 
             this.state = 219;
             this.match(ANTLRv4Parser.RBRACE);
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public channelsSpec(): ChannelsSpecContext {
         let localContext = new ChannelsSpecContext(this.context, this.state);
         this.enterRule(localContext, 20, ANTLRv4Parser.RULE_channelsSpec);
         let _la: number;
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 221;
             this.match(ANTLRv4Parser.CHANNELS);
             this.state = 223;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             if (_la === 9 || _la === 12) {
-                {
                 this.state = 222;
                 this.idList();
-                }
             }
 
             this.state = 225;
             this.match(ANTLRv4Parser.RBRACE);
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public idList(): IdListContext {
         let localContext = new IdListContext(this.context, this.state);
         this.enterRule(localContext, 22, ANTLRv4Parser.RULE_idList);
         let _la: number;
+
         try {
             let alternative: number;
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 227;
             this.identifier();
             this.state = 232;
             this.errorHandler.sync(this);
-            alternative = this.interpreter.adaptivePredict(this.tokenStream, 11, this.context);
+            _la = this.tokenStream.LA(1);
+            alternative = 2;
+            if (this.numberOfSyntaxErrors > 0 || _la === 55) {
+                alternative = this.interpreter.adaptivePredict(this.tokenStream, 11, this.context);
+            }
             while (alternative !== 2 && alternative !== antlr.ATN.INVALID_ALT_NUMBER) {
                 if (alternative === 1) {
-                    {
-                    {
                     this.state = 228;
                     this.match(ANTLRv4Parser.COMMA);
                     this.state = 229;
                     this.identifier();
-                    }
-                    }
                 }
                 this.state = 234;
                 this.errorHandler.sync(this);
-                alternative = this.interpreter.adaptivePredict(this.tokenStream, 11, this.context);
+                _la = this.tokenStream.LA(1);
+                alternative = 2;
+                if (this.numberOfSyntaxErrors > 0 || _la === 55) {
+                    alternative = this.interpreter.adaptivePredict(this.tokenStream, 11, this.context);
+                }
             }
             this.state = 236;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             if (_la === 55) {
-                {
                 this.state = 235;
                 this.match(ANTLRv4Parser.COMMA);
-                }
             }
 
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public action_(): Action_Context {
         let localContext = new Action_Context(this.context, this.state);
         this.enterRule(localContext, 24, ANTLRv4Parser.RULE_action_);
+        let _la: number;
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 238;
             this.match(ANTLRv4Parser.AT);
             this.state = 242;
             this.errorHandler.sync(this);
-            switch (this.interpreter.adaptivePredict(this.tokenStream, 13, this.context) ) {
-            case 1:
-                {
-                this.state = 239;
-                this.actionScopeName();
-                this.state = 240;
-                this.match(ANTLRv4Parser.COLONCOLON);
+            _la = this.tokenStream.LA(1);
+            if (this.numberOfSyntaxErrors > 0 || _la === 9 || _la === 12 || _la === 41 || _la === 42) {
+                switch (this.interpreter.adaptivePredict(this.tokenStream, 13, this.context) ) {
+                    case 1: {
+                        this.state = 239;
+                        this.actionScopeName();
+                        this.state = 240;
+                        this.match(ANTLRv4Parser.COLONCOLON);
+                        break;
+                    }
                 }
-                break;
             }
             this.state = 244;
             this.identifier();
             this.state = 245;
             this.actionBlock();
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public actionScopeName(): ActionScopeNameContext {
         let localContext = new ActionScopeNameContext(this.context, this.state);
         this.enterRule(localContext, 26, ANTLRv4Parser.RULE_actionScopeName);
+
         try {
             this.state = 250;
             this.errorHandler.sync(this);
             switch (this.tokenStream.LA(1)) {
-            case ANTLRv4Parser.RULE_REF:
-            case ANTLRv4Parser.TOKEN_REF:
-                this.enterOuterAlt(localContext, 1);
-                {
-                this.state = 247;
-                this.identifier();
+                case ANTLRv4Parser.RULE_REF:
+                case ANTLRv4Parser.TOKEN_REF: {
+                    this.enterOuterAlt(localContext, 1);
+                    this.state = 247;
+                    this.identifier();
+                    break;
                 }
-                break;
-            case ANTLRv4Parser.LEXER:
-                this.enterOuterAlt(localContext, 2);
-                {
-                this.state = 248;
-                this.match(ANTLRv4Parser.LEXER);
+                case ANTLRv4Parser.LEXER: {
+                    this.enterOuterAlt(localContext, 2);
+                    this.state = 248;
+                    this.match(ANTLRv4Parser.LEXER);
+                    break;
                 }
-                break;
-            case ANTLRv4Parser.PARSER:
-                this.enterOuterAlt(localContext, 3);
-                {
-                this.state = 249;
-                this.match(ANTLRv4Parser.PARSER);
+                case ANTLRv4Parser.PARSER: {
+                    this.enterOuterAlt(localContext, 3);
+                    this.state = 249;
+                    this.match(ANTLRv4Parser.PARSER);
+                    break;
                 }
-                break;
-            default:
-                throw new antlr.NoViableAltException(this);
+                default:
+                    throw new antlr.NoViableAltException(this);
             }
-        }
-        catch (re) {
+
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public actionBlock(): ActionBlockContext {
         let localContext = new ActionBlockContext(this.context, this.state);
         this.enterRule(localContext, 28, ANTLRv4Parser.RULE_actionBlock);
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 252;
             this.match(ANTLRv4Parser.ACTION);
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public argActionBlock(): ArgActionBlockContext {
         let localContext = new ArgActionBlockContext(this.context, this.state);
         this.enterRule(localContext, 30, ANTLRv4Parser.RULE_argActionBlock);
+
         try {
             let alternative: number;
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 254;
             this.match(ANTLRv4Parser.BEGIN_ARGUMENT);
             this.state = 258;
@@ -882,12 +846,8 @@ export class ANTLRv4Parser extends antlr.Parser {
             alternative = this.interpreter.adaptivePredict(this.tokenStream, 15, this.context);
             while (alternative !== 1 && alternative !== antlr.ATN.INVALID_ALT_NUMBER) {
                 if (alternative === 1 + 1) {
-                    {
-                    {
                     this.state = 255;
                     this.match(ANTLRv4Parser.ARGUMENT_CONTENT);
-                    }
-                    }
                 }
                 this.state = 260;
                 this.errorHandler.sync(this);
@@ -895,28 +855,27 @@ export class ANTLRv4Parser extends antlr.Parser {
             }
             this.state = 261;
             this.match(ANTLRv4Parser.END_ARGUMENT);
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public modeSpec(): ModeSpecContext {
         let localContext = new ModeSpecContext(this.context, this.state);
         this.enterRule(localContext, 32, ANTLRv4Parser.RULE_modeSpec);
         let _la: number;
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 263;
             this.match(ANTLRv4Parser.MODE);
             this.state = 264;
@@ -927,118 +886,106 @@ export class ANTLRv4Parser extends antlr.Parser {
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             while (_la === 12 || _la === 40) {
-                {
-                {
                 this.state = 266;
                 this.lexerRuleSpec();
-                }
-                }
                 this.state = 271;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
             }
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public rules(): RulesContext {
         let localContext = new RulesContext(this.context, this.state);
         this.enterRule(localContext, 34, ANTLRv4Parser.RULE_rules);
         let _la: number;
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 275;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            while (_la === 9 || _la === 12 || ((((_la - 40)) & ~0x1F) === 0 && ((1 << (_la - 40)) & 113) !== 0)) {
-                {
-                {
+            while (_la === 9 || _la === 12 || ((((_la - 40)) & ~0x1F) === 0&& ((1 << (_la - 40)) & 113) !== 0)) {
                 this.state = 272;
                 this.ruleSpec();
-                }
-                }
                 this.state = 277;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
             }
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public ruleSpec(): RuleSpecContext {
         let localContext = new RuleSpecContext(this.context, this.state);
         this.enterRule(localContext, 36, ANTLRv4Parser.RULE_ruleSpec);
+
         try {
             this.state = 280;
             this.errorHandler.sync(this);
             switch (this.interpreter.adaptivePredict(this.tokenStream, 18, this.context) ) {
-            case 1:
-                this.enterOuterAlt(localContext, 1);
-                {
-                this.state = 278;
-                this.parserRuleSpec();
+                case 1: {
+                    this.enterOuterAlt(localContext, 1);
+                    this.state = 278;
+                    this.parserRuleSpec();
+                    break;
                 }
-                break;
-            case 2:
-                this.enterOuterAlt(localContext, 2);
-                {
-                this.state = 279;
-                this.lexerRuleSpec();
+                case 2: {
+                    this.enterOuterAlt(localContext, 2);
+                    this.state = 279;
+                    this.lexerRuleSpec();
+                    break;
                 }
-                break;
             }
-        }
-        catch (re) {
+
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public parserRuleSpec(): ParserRuleSpecContext {
         let localContext = new ParserRuleSpecContext(this.context, this.state);
         this.enterRule(localContext, 38, ANTLRv4Parser.RULE_parserRuleSpec);
         let _la: number;
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 283;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            if (((((_la - 40)) & ~0x1F) === 0 && ((1 << (_la - 40)) & 113) !== 0)) {
-                {
+            if (((((_la - 40)) & ~0x1F) === 0&& ((1 << (_la - 40)) & 113) !== 0)) {
                 this.state = 282;
                 this.ruleModifiers();
-                }
             }
 
             this.state = 285;
@@ -1047,52 +994,40 @@ export class ANTLRv4Parser extends antlr.Parser {
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             if (_la === 35) {
-                {
                 this.state = 286;
                 this.argActionBlock();
-                }
             }
 
             this.state = 290;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             if (_la === 47) {
-                {
                 this.state = 289;
                 this.ruleReturns();
-                }
             }
 
             this.state = 293;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             if (_la === 49) {
-                {
                 this.state = 292;
                 this.throwsSpec();
-                }
             }
 
             this.state = 296;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             if (_la === 48) {
-                {
                 this.state = 295;
                 this.localsSpec();
-                }
             }
 
             this.state = 301;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             while (_la === 36 || _la === 71) {
-                {
-                {
                 this.state = 298;
                 this.rulePrequel();
-                }
-                }
                 this.state = 303;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
@@ -1105,38 +1040,33 @@ export class ANTLRv4Parser extends antlr.Parser {
             this.match(ANTLRv4Parser.SEMI);
             this.state = 307;
             this.exceptionGroup();
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public exceptionGroup(): ExceptionGroupContext {
         let localContext = new ExceptionGroupContext(this.context, this.state);
         this.enterRule(localContext, 40, ANTLRv4Parser.RULE_exceptionGroup);
         let _la: number;
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 312;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             while (_la === 50) {
-                {
-                {
                 this.state = 309;
                 this.exceptionHandler();
-                }
-                }
                 this.state = 314;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
@@ -1145,149 +1075,143 @@ export class ANTLRv4Parser extends antlr.Parser {
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             if (_la === 51) {
-                {
                 this.state = 315;
                 this.finallyClause();
-                }
             }
 
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public exceptionHandler(): ExceptionHandlerContext {
         let localContext = new ExceptionHandlerContext(this.context, this.state);
         this.enterRule(localContext, 42, ANTLRv4Parser.RULE_exceptionHandler);
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 318;
             this.match(ANTLRv4Parser.CATCH);
             this.state = 319;
             this.argActionBlock();
             this.state = 320;
             this.actionBlock();
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public finallyClause(): FinallyClauseContext {
         let localContext = new FinallyClauseContext(this.context, this.state);
         this.enterRule(localContext, 44, ANTLRv4Parser.RULE_finallyClause);
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 322;
             this.match(ANTLRv4Parser.FINALLY);
             this.state = 323;
             this.actionBlock();
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public rulePrequel(): RulePrequelContext {
         let localContext = new RulePrequelContext(this.context, this.state);
         this.enterRule(localContext, 46, ANTLRv4Parser.RULE_rulePrequel);
+
         try {
             this.state = 327;
             this.errorHandler.sync(this);
             switch (this.tokenStream.LA(1)) {
-            case ANTLRv4Parser.OPTIONS:
-                this.enterOuterAlt(localContext, 1);
-                {
-                this.state = 325;
-                this.optionsSpec();
+                case ANTLRv4Parser.OPTIONS: {
+                    this.enterOuterAlt(localContext, 1);
+                    this.state = 325;
+                    this.optionsSpec();
+                    break;
                 }
-                break;
-            case ANTLRv4Parser.AT:
-                this.enterOuterAlt(localContext, 2);
-                {
-                this.state = 326;
-                this.ruleAction();
+                case ANTLRv4Parser.AT: {
+                    this.enterOuterAlt(localContext, 2);
+                    this.state = 326;
+                    this.ruleAction();
+                    break;
                 }
-                break;
-            default:
-                throw new antlr.NoViableAltException(this);
+                default:
+                    throw new antlr.NoViableAltException(this);
             }
-        }
-        catch (re) {
+
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public ruleReturns(): RuleReturnsContext {
         let localContext = new RuleReturnsContext(this.context, this.state);
         this.enterRule(localContext, 48, ANTLRv4Parser.RULE_ruleReturns);
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 329;
             this.match(ANTLRv4Parser.RETURNS);
             this.state = 330;
             this.argActionBlock();
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public throwsSpec(): ThrowsSpecContext {
         let localContext = new ThrowsSpecContext(this.context, this.state);
         this.enterRule(localContext, 50, ANTLRv4Parser.RULE_throwsSpec);
         let _la: number;
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 332;
             this.match(ANTLRv4Parser.THROWS);
             this.state = 333;
@@ -1296,266 +1220,241 @@ export class ANTLRv4Parser extends antlr.Parser {
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             while (_la === 55) {
-                {
-                {
                 this.state = 334;
                 this.match(ANTLRv4Parser.COMMA);
                 this.state = 335;
                 this.qualifiedIdentifier();
-                }
-                }
                 this.state = 340;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
             }
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public localsSpec(): LocalsSpecContext {
         let localContext = new LocalsSpecContext(this.context, this.state);
         this.enterRule(localContext, 52, ANTLRv4Parser.RULE_localsSpec);
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 341;
             this.match(ANTLRv4Parser.LOCALS);
             this.state = 342;
             this.argActionBlock();
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public ruleAction(): RuleActionContext {
         let localContext = new RuleActionContext(this.context, this.state);
         this.enterRule(localContext, 54, ANTLRv4Parser.RULE_ruleAction);
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 344;
             this.match(ANTLRv4Parser.AT);
             this.state = 345;
             this.identifier();
             this.state = 346;
             this.actionBlock();
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public ruleModifiers(): RuleModifiersContext {
         let localContext = new RuleModifiersContext(this.context, this.state);
         this.enterRule(localContext, 56, ANTLRv4Parser.RULE_ruleModifiers);
         let _la: number;
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 349;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             do {
-                {
-                {
                 this.state = 348;
                 this.ruleModifier();
-                }
-                }
                 this.state = 351;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
-            } while (((((_la - 40)) & ~0x1F) === 0 && ((1 << (_la - 40)) & 113) !== 0));
-            }
-        }
-        catch (re) {
+            } while (((((_la - 40)) & ~0x1F) === 0&& ((1 << (_la - 40)) & 113) !== 0));
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public ruleModifier(): RuleModifierContext {
         let localContext = new RuleModifierContext(this.context, this.state);
         this.enterRule(localContext, 58, ANTLRv4Parser.RULE_ruleModifier);
         let _la: number;
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 353;
             _la = this.tokenStream.LA(1);
-            if(!(((((_la - 40)) & ~0x1F) === 0 && ((1 << (_la - 40)) & 113) !== 0))) {
-            this.errorHandler.recoverInline(this);
-            }
-            else {
+            if (!(((((_la - 40)) & ~0x1F) === 0&& ((1 << (_la - 40)) & 113) !== 0))) {
+                this.errorHandler.recoverInline(this);
+            } else {
                 this.errorHandler.reportMatch(this);
                 this.consume();
             }
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public ruleBlock(): RuleBlockContext {
         let localContext = new RuleBlockContext(this.context, this.state);
         this.enterRule(localContext, 60, ANTLRv4Parser.RULE_ruleBlock);
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 355;
             this.ruleAltList();
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public ruleAltList(): RuleAltListContext {
         let localContext = new RuleAltListContext(this.context, this.state);
         this.enterRule(localContext, 62, ANTLRv4Parser.RULE_ruleAltList);
         let _la: number;
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 357;
             this.labeledAlt();
             this.state = 362;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             while (_la === 67) {
-                {
-                {
                 this.state = 358;
                 this.match(ANTLRv4Parser.OR);
                 this.state = 359;
                 this.labeledAlt();
-                }
-                }
                 this.state = 364;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
             }
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public labeledAlt(): LabeledAltContext {
         let localContext = new LabeledAltContext(this.context, this.state);
         this.enterRule(localContext, 64, ANTLRv4Parser.RULE_labeledAlt);
         let _la: number;
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 365;
             this.alternative();
             this.state = 368;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             if (_la === 72) {
-                {
                 this.state = 366;
                 this.match(ANTLRv4Parser.POUND);
                 this.state = 367;
                 this.identifier();
-                }
             }
 
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public lexerRuleSpec(): LexerRuleSpecContext {
         let localContext = new LexerRuleSpecContext(this.context, this.state);
         this.enterRule(localContext, 66, ANTLRv4Parser.RULE_lexerRuleSpec);
         let _la: number;
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 371;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             if (_la === 40) {
-                {
                 this.state = 370;
                 this.match(ANTLRv4Parser.FRAGMENT);
-                }
             }
 
             this.state = 373;
@@ -1564,10 +1463,8 @@ export class ANTLRv4Parser extends antlr.Parser {
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             if (_la === 36) {
-                {
                 this.state = 374;
                 this.optionsSpec();
-                }
             }
 
             this.state = 377;
@@ -1576,303 +1473,280 @@ export class ANTLRv4Parser extends antlr.Parser {
             this.lexerRuleBlock();
             this.state = 379;
             this.match(ANTLRv4Parser.SEMI);
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public lexerRuleBlock(): LexerRuleBlockContext {
         let localContext = new LexerRuleBlockContext(this.context, this.state);
         this.enterRule(localContext, 68, ANTLRv4Parser.RULE_lexerRuleBlock);
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 381;
             this.lexerAltList();
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public lexerAltList(): LexerAltListContext {
         let localContext = new LexerAltListContext(this.context, this.state);
         this.enterRule(localContext, 70, ANTLRv4Parser.RULE_lexerAltList);
         let _la: number;
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 383;
             this.lexerAlt();
             this.state = 388;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             while (_la === 67) {
-                {
-                {
                 this.state = 384;
                 this.match(ANTLRv4Parser.OR);
                 this.state = 385;
                 this.lexerAlt();
-                }
-                }
                 this.state = 390;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
             }
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public lexerAlt(): LexerAltContext {
         let localContext = new LexerAltContext(this.context, this.state);
         this.enterRule(localContext, 72, ANTLRv4Parser.RULE_lexerAlt);
         let _la: number;
+
         try {
             this.state = 396;
             this.errorHandler.sync(this);
             switch (this.interpreter.adaptivePredict(this.tokenStream, 36, this.context) ) {
-            case 1:
-                this.enterOuterAlt(localContext, 1);
-                {
-                this.state = 391;
-                this.lexerElements();
-                this.state = 393;
-                this.errorHandler.sync(this);
-                _la = this.tokenStream.LA(1);
-                if (_la === 60) {
-                    {
-                    this.state = 392;
-                    this.lexerCommands();
+                case 1: {
+                    this.enterOuterAlt(localContext, 1);
+                    this.state = 391;
+                    this.lexerElements();
+                    this.state = 393;
+                    this.errorHandler.sync(this);
+                    _la = this.tokenStream.LA(1);
+                    if (_la === 60) {
+                        this.state = 392;
+                        this.lexerCommands();
                     }
-                }
 
+                    break;
                 }
-                break;
-            case 2:
-                this.enterOuterAlt(localContext, 2);
-                // tslint:disable-next-line:no-empty
-                {
+                case 2: {
+                    this.enterOuterAlt(localContext, 2);
+                    break;
                 }
-                break;
             }
-        }
-        catch (re) {
+
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public lexerElements(): LexerElementsContext {
         let localContext = new LexerElementsContext(this.context, this.state);
         this.enterRule(localContext, 74, ANTLRv4Parser.RULE_lexerElements);
         let _la: number;
+
         try {
             this.state = 404;
             this.errorHandler.sync(this);
             switch (this.tokenStream.LA(1)) {
-            case ANTLRv4Parser.ACTION:
-            case ANTLRv4Parser.LEXER_CHAR_SET:
-            case ANTLRv4Parser.STRING_LITERAL:
-            case ANTLRv4Parser.TOKEN_REF:
-            case ANTLRv4Parser.LPAREN:
-            case ANTLRv4Parser.DOT:
-            case ANTLRv4Parser.NOT:
-                this.enterOuterAlt(localContext, 1);
-                {
-                this.state = 399;
-                this.errorHandler.sync(this);
-                _la = this.tokenStream.LA(1);
-                do {
-                    {
-                    {
-                    this.state = 398;
-                    this.lexerElement();
-                    }
-                    }
-                    this.state = 401;
+                case ANTLRv4Parser.ACTION:
+                case ANTLRv4Parser.LEXER_CHAR_SET:
+                case ANTLRv4Parser.STRING_LITERAL:
+                case ANTLRv4Parser.TOKEN_REF:
+                case ANTLRv4Parser.LPAREN:
+                case ANTLRv4Parser.DOT:
+                case ANTLRv4Parser.NOT: {
+                    this.enterOuterAlt(localContext, 1);
+                    this.state = 399;
                     this.errorHandler.sync(this);
                     _la = this.tokenStream.LA(1);
-                } while ((((_la) & ~0x1F) === 0 && ((1 << _la) & 6416) !== 0) || ((((_la - 57)) & ~0x1F) === 0 && ((1 << (_la - 57)) & 73729) !== 0));
+                    do {
+                        this.state = 398;
+                        this.lexerElement();
+                        this.state = 401;
+                        this.errorHandler.sync(this);
+                        _la = this.tokenStream.LA(1);
+                    } while ((((_la) & ~0x1F) === 0&& ((1 << _la) & 6416) !== 0) || ((((_la - 57)) & ~0x1F) === 0&& ((1 << (_la - 57)) & 73729) !== 0));
+                    break;
                 }
-                break;
-            case ANTLRv4Parser.SEMI:
-            case ANTLRv4Parser.RPAREN:
-            case ANTLRv4Parser.RARROW:
-            case ANTLRv4Parser.OR:
-                this.enterOuterAlt(localContext, 2);
-                // tslint:disable-next-line:no-empty
-                {
+                case ANTLRv4Parser.SEMI:
+                case ANTLRv4Parser.RPAREN:
+                case ANTLRv4Parser.RARROW:
+                case ANTLRv4Parser.OR: {
+                    this.enterOuterAlt(localContext, 2);
+                    break;
                 }
-                break;
-            default:
-                throw new antlr.NoViableAltException(this);
+                default:
+                    throw new antlr.NoViableAltException(this);
             }
-        }
-        catch (re) {
+
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public lexerElement(): LexerElementContext {
         let localContext = new LexerElementContext(this.context, this.state);
         this.enterRule(localContext, 76, ANTLRv4Parser.RULE_lexerElement);
         let _la: number;
+
         try {
             this.state = 418;
             this.errorHandler.sync(this);
             switch (this.tokenStream.LA(1)) {
-            case ANTLRv4Parser.LEXER_CHAR_SET:
-            case ANTLRv4Parser.STRING_LITERAL:
-            case ANTLRv4Parser.TOKEN_REF:
-            case ANTLRv4Parser.DOT:
-            case ANTLRv4Parser.NOT:
-                this.enterOuterAlt(localContext, 1);
-                {
-                this.state = 406;
-                this.lexerAtom();
-                this.state = 408;
-                this.errorHandler.sync(this);
-                _la = this.tokenStream.LA(1);
-                if (((((_la - 63)) & ~0x1F) === 0 && ((1 << (_la - 63)) & 11) !== 0)) {
-                    {
-                    this.state = 407;
-                    this.ebnfSuffix();
+                case ANTLRv4Parser.LEXER_CHAR_SET:
+                case ANTLRv4Parser.STRING_LITERAL:
+                case ANTLRv4Parser.TOKEN_REF:
+                case ANTLRv4Parser.DOT:
+                case ANTLRv4Parser.NOT: {
+                    this.enterOuterAlt(localContext, 1);
+                    this.state = 406;
+                    this.lexerAtom();
+                    this.state = 408;
+                    this.errorHandler.sync(this);
+                    _la = this.tokenStream.LA(1);
+                    if (((((_la - 63)) & ~0x1F) === 0&& ((1 << (_la - 63)) & 11) !== 0)) {
+                        this.state = 407;
+                        this.ebnfSuffix();
                     }
-                }
 
+                    break;
                 }
-                break;
-            case ANTLRv4Parser.LPAREN:
-                this.enterOuterAlt(localContext, 2);
-                {
-                this.state = 410;
-                this.lexerBlock();
-                this.state = 412;
-                this.errorHandler.sync(this);
-                _la = this.tokenStream.LA(1);
-                if (((((_la - 63)) & ~0x1F) === 0 && ((1 << (_la - 63)) & 11) !== 0)) {
-                    {
-                    this.state = 411;
-                    this.ebnfSuffix();
+                case ANTLRv4Parser.LPAREN: {
+                    this.enterOuterAlt(localContext, 2);
+                    this.state = 410;
+                    this.lexerBlock();
+                    this.state = 412;
+                    this.errorHandler.sync(this);
+                    _la = this.tokenStream.LA(1);
+                    if (((((_la - 63)) & ~0x1F) === 0&& ((1 << (_la - 63)) & 11) !== 0)) {
+                        this.state = 411;
+                        this.ebnfSuffix();
                     }
-                }
 
+                    break;
                 }
-                break;
-            case ANTLRv4Parser.ACTION:
-                this.enterOuterAlt(localContext, 3);
-                {
-                this.state = 414;
-                this.actionBlock();
-                this.state = 416;
-                this.errorHandler.sync(this);
-                _la = this.tokenStream.LA(1);
-                if (_la === 63) {
-                    {
-                    this.state = 415;
-                    this.match(ANTLRv4Parser.QUESTION);
+                case ANTLRv4Parser.ACTION: {
+                    this.enterOuterAlt(localContext, 3);
+                    this.state = 414;
+                    this.actionBlock();
+                    this.state = 416;
+                    this.errorHandler.sync(this);
+                    _la = this.tokenStream.LA(1);
+                    if (_la === 63) {
+                        this.state = 415;
+                        this.match(ANTLRv4Parser.QUESTION);
                     }
-                }
 
+                    break;
                 }
-                break;
-            default:
-                throw new antlr.NoViableAltException(this);
+                default:
+                    throw new antlr.NoViableAltException(this);
             }
-        }
-        catch (re) {
+
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public lexerBlock(): LexerBlockContext {
         let localContext = new LexerBlockContext(this.context, this.state);
         this.enterRule(localContext, 78, ANTLRv4Parser.RULE_lexerBlock);
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 420;
             this.match(ANTLRv4Parser.LPAREN);
             this.state = 421;
             this.lexerAltList();
             this.state = 422;
             this.match(ANTLRv4Parser.RPAREN);
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public lexerCommands(): LexerCommandsContext {
         let localContext = new LexerCommandsContext(this.context, this.state);
         this.enterRule(localContext, 80, ANTLRv4Parser.RULE_lexerCommands);
         let _la: number;
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 424;
             this.match(ANTLRv4Parser.RARROW);
             this.state = 425;
@@ -1881,399 +1755,372 @@ export class ANTLRv4Parser extends antlr.Parser {
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             while (_la === 55) {
-                {
-                {
                 this.state = 426;
                 this.match(ANTLRv4Parser.COMMA);
                 this.state = 427;
                 this.lexerCommand();
-                }
-                }
                 this.state = 432;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
             }
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public lexerCommand(): LexerCommandContext {
         let localContext = new LexerCommandContext(this.context, this.state);
         this.enterRule(localContext, 82, ANTLRv4Parser.RULE_lexerCommand);
+
         try {
             this.state = 439;
             this.errorHandler.sync(this);
             switch (this.interpreter.adaptivePredict(this.tokenStream, 44, this.context) ) {
-            case 1:
-                this.enterOuterAlt(localContext, 1);
-                {
-                this.state = 433;
-                this.lexerCommandName();
-                this.state = 434;
-                this.match(ANTLRv4Parser.LPAREN);
-                this.state = 435;
-                this.lexerCommandExpr();
-                this.state = 436;
-                this.match(ANTLRv4Parser.RPAREN);
+                case 1: {
+                    this.enterOuterAlt(localContext, 1);
+                    this.state = 433;
+                    this.lexerCommandName();
+                    this.state = 434;
+                    this.match(ANTLRv4Parser.LPAREN);
+                    this.state = 435;
+                    this.lexerCommandExpr();
+                    this.state = 436;
+                    this.match(ANTLRv4Parser.RPAREN);
+                    break;
                 }
-                break;
-            case 2:
-                this.enterOuterAlt(localContext, 2);
-                {
-                this.state = 438;
-                this.lexerCommandName();
+                case 2: {
+                    this.enterOuterAlt(localContext, 2);
+                    this.state = 438;
+                    this.lexerCommandName();
+                    break;
                 }
-                break;
             }
-        }
-        catch (re) {
+
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public lexerCommandName(): LexerCommandNameContext {
         let localContext = new LexerCommandNameContext(this.context, this.state);
         this.enterRule(localContext, 84, ANTLRv4Parser.RULE_lexerCommandName);
+
         try {
             this.state = 443;
             this.errorHandler.sync(this);
             switch (this.tokenStream.LA(1)) {
-            case ANTLRv4Parser.RULE_REF:
-            case ANTLRv4Parser.TOKEN_REF:
-                this.enterOuterAlt(localContext, 1);
-                {
-                this.state = 441;
-                this.identifier();
+                case ANTLRv4Parser.RULE_REF:
+                case ANTLRv4Parser.TOKEN_REF: {
+                    this.enterOuterAlt(localContext, 1);
+                    this.state = 441;
+                    this.identifier();
+                    break;
                 }
-                break;
-            case ANTLRv4Parser.MODE:
-                this.enterOuterAlt(localContext, 2);
-                {
-                this.state = 442;
-                this.match(ANTLRv4Parser.MODE);
+                case ANTLRv4Parser.MODE: {
+                    this.enterOuterAlt(localContext, 2);
+                    this.state = 442;
+                    this.match(ANTLRv4Parser.MODE);
+                    break;
                 }
-                break;
-            default:
-                throw new antlr.NoViableAltException(this);
+                default:
+                    throw new antlr.NoViableAltException(this);
             }
-        }
-        catch (re) {
+
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public lexerCommandExpr(): LexerCommandExprContext {
         let localContext = new LexerCommandExprContext(this.context, this.state);
         this.enterRule(localContext, 86, ANTLRv4Parser.RULE_lexerCommandExpr);
+
         try {
             this.state = 447;
             this.errorHandler.sync(this);
             switch (this.tokenStream.LA(1)) {
-            case ANTLRv4Parser.RULE_REF:
-            case ANTLRv4Parser.TOKEN_REF:
-                this.enterOuterAlt(localContext, 1);
-                {
-                this.state = 445;
-                this.identifier();
+                case ANTLRv4Parser.RULE_REF:
+                case ANTLRv4Parser.TOKEN_REF: {
+                    this.enterOuterAlt(localContext, 1);
+                    this.state = 445;
+                    this.identifier();
+                    break;
                 }
-                break;
-            case ANTLRv4Parser.INT:
-                this.enterOuterAlt(localContext, 2);
-                {
-                this.state = 446;
-                this.match(ANTLRv4Parser.INT);
+                case ANTLRv4Parser.INT: {
+                    this.enterOuterAlt(localContext, 2);
+                    this.state = 446;
+                    this.match(ANTLRv4Parser.INT);
+                    break;
                 }
-                break;
-            default:
-                throw new antlr.NoViableAltException(this);
+                default:
+                    throw new antlr.NoViableAltException(this);
             }
-        }
-        catch (re) {
+
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public altList(): AltListContext {
         let localContext = new AltListContext(this.context, this.state);
         this.enterRule(localContext, 88, ANTLRv4Parser.RULE_altList);
         let _la: number;
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 449;
             this.alternative();
             this.state = 454;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             while (_la === 67) {
-                {
-                {
                 this.state = 450;
                 this.match(ANTLRv4Parser.OR);
                 this.state = 451;
                 this.alternative();
-                }
-                }
                 this.state = 456;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
             }
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public alternative(): AlternativeContext {
         let localContext = new AlternativeContext(this.context, this.state);
         this.enterRule(localContext, 90, ANTLRv4Parser.RULE_alternative);
         let _la: number;
+
         try {
             this.state = 466;
             this.errorHandler.sync(this);
             switch (this.tokenStream.LA(1)) {
-            case ANTLRv4Parser.ACTION:
-            case ANTLRv4Parser.RULE_REF:
-            case ANTLRv4Parser.STRING_LITERAL:
-            case ANTLRv4Parser.TOKEN_REF:
-            case ANTLRv4Parser.LPAREN:
-            case ANTLRv4Parser.LT:
-            case ANTLRv4Parser.DOT:
-            case ANTLRv4Parser.NOT:
-                this.enterOuterAlt(localContext, 1);
-                {
-                this.state = 458;
-                this.errorHandler.sync(this);
-                _la = this.tokenStream.LA(1);
-                if (_la === 61) {
-                    {
-                    this.state = 457;
-                    this.elementOptions();
-                    }
-                }
-
-                this.state = 461;
-                this.errorHandler.sync(this);
-                _la = this.tokenStream.LA(1);
-                do {
-                    {
-                    {
-                    this.state = 460;
-                    this.element();
-                    }
-                    }
-                    this.state = 463;
+                case ANTLRv4Parser.ACTION:
+                case ANTLRv4Parser.RULE_REF:
+                case ANTLRv4Parser.STRING_LITERAL:
+                case ANTLRv4Parser.TOKEN_REF:
+                case ANTLRv4Parser.LPAREN:
+                case ANTLRv4Parser.LT:
+                case ANTLRv4Parser.DOT:
+                case ANTLRv4Parser.NOT: {
+                    this.enterOuterAlt(localContext, 1);
+                    this.state = 458;
                     this.errorHandler.sync(this);
                     _la = this.tokenStream.LA(1);
-                } while ((((_la) & ~0x1F) === 0 && ((1 << _la) & 6672) !== 0) || ((((_la - 57)) & ~0x1F) === 0 && ((1 << (_la - 57)) & 73729) !== 0));
+                    if (_la === 61) {
+                        this.state = 457;
+                        this.elementOptions();
+                    }
+
+                    this.state = 461;
+                    this.errorHandler.sync(this);
+                    _la = this.tokenStream.LA(1);
+                    do {
+                        this.state = 460;
+                        this.element();
+                        this.state = 463;
+                        this.errorHandler.sync(this);
+                        _la = this.tokenStream.LA(1);
+                    } while ((((_la) & ~0x1F) === 0&& ((1 << _la) & 6672) !== 0) || ((((_la - 57)) & ~0x1F) === 0&& ((1 << (_la - 57)) & 73729) !== 0));
+                    break;
                 }
-                break;
-            case ANTLRv4Parser.SEMI:
-            case ANTLRv4Parser.RPAREN:
-            case ANTLRv4Parser.OR:
-            case ANTLRv4Parser.POUND:
-                this.enterOuterAlt(localContext, 2);
-                // tslint:disable-next-line:no-empty
-                {
+                case ANTLRv4Parser.SEMI:
+                case ANTLRv4Parser.RPAREN:
+                case ANTLRv4Parser.OR:
+                case ANTLRv4Parser.POUND: {
+                    this.enterOuterAlt(localContext, 2);
+                    break;
                 }
-                break;
-            default:
-                throw new antlr.NoViableAltException(this);
+                default:
+                    throw new antlr.NoViableAltException(this);
             }
-        }
-        catch (re) {
+
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public element(): ElementContext {
         let localContext = new ElementContext(this.context, this.state);
         this.enterRule(localContext, 92, ANTLRv4Parser.RULE_element);
         let _la: number;
+
         try {
             this.state = 486;
             this.errorHandler.sync(this);
             switch (this.interpreter.adaptivePredict(this.tokenStream, 55, this.context) ) {
-            case 1:
-                this.enterOuterAlt(localContext, 1);
-                {
-                this.state = 468;
-                this.labeledElement();
-                this.state = 471;
-                this.errorHandler.sync(this);
-                switch (this.tokenStream.LA(1)) {
-                case ANTLRv4Parser.QUESTION:
-                case ANTLRv4Parser.STAR:
-                case ANTLRv4Parser.PLUS:
-                    {
-                    this.state = 469;
-                    this.ebnfSuffix();
+                case 1: {
+                    this.enterOuterAlt(localContext, 1);
+                    this.state = 468;
+                    this.labeledElement();
+                    this.state = 471;
+                    this.errorHandler.sync(this);
+                    switch (this.tokenStream.LA(1)) {
+                        case ANTLRv4Parser.QUESTION:
+                        case ANTLRv4Parser.STAR:
+                        case ANTLRv4Parser.PLUS: {
+                            this.state = 469;
+                            this.ebnfSuffix();
+                            break;
+                        }
+                        case ANTLRv4Parser.ACTION:
+                        case ANTLRv4Parser.RULE_REF:
+                        case ANTLRv4Parser.STRING_LITERAL:
+                        case ANTLRv4Parser.TOKEN_REF:
+                        case ANTLRv4Parser.SEMI:
+                        case ANTLRv4Parser.LPAREN:
+                        case ANTLRv4Parser.RPAREN:
+                        case ANTLRv4Parser.OR:
+                        case ANTLRv4Parser.DOT:
+                        case ANTLRv4Parser.POUND:
+                        case ANTLRv4Parser.NOT: {
+                            break;
+                        }
+                        default:
+                            throw new antlr.NoViableAltException(this);
                     }
-                    break;
-                case ANTLRv4Parser.ACTION:
-                case ANTLRv4Parser.RULE_REF:
-                case ANTLRv4Parser.STRING_LITERAL:
-                case ANTLRv4Parser.TOKEN_REF:
-                case ANTLRv4Parser.SEMI:
-                case ANTLRv4Parser.LPAREN:
-                case ANTLRv4Parser.RPAREN:
-                case ANTLRv4Parser.OR:
-                case ANTLRv4Parser.DOT:
-                case ANTLRv4Parser.POUND:
-                case ANTLRv4Parser.NOT:
-                    // tslint:disable-next-line:no-empty
-                    {
-                    }
-                    break;
-                default:
-                    throw new antlr.NoViableAltException(this);
-                }
-                }
-                break;
-            case 2:
-                this.enterOuterAlt(localContext, 2);
-                {
-                this.state = 473;
-                this.atom();
-                this.state = 476;
-                this.errorHandler.sync(this);
-                switch (this.tokenStream.LA(1)) {
-                case ANTLRv4Parser.QUESTION:
-                case ANTLRv4Parser.STAR:
-                case ANTLRv4Parser.PLUS:
-                    {
-                    this.state = 474;
-                    this.ebnfSuffix();
-                    }
-                    break;
-                case ANTLRv4Parser.ACTION:
-                case ANTLRv4Parser.RULE_REF:
-                case ANTLRv4Parser.STRING_LITERAL:
-                case ANTLRv4Parser.TOKEN_REF:
-                case ANTLRv4Parser.SEMI:
-                case ANTLRv4Parser.LPAREN:
-                case ANTLRv4Parser.RPAREN:
-                case ANTLRv4Parser.OR:
-                case ANTLRv4Parser.DOT:
-                case ANTLRv4Parser.POUND:
-                case ANTLRv4Parser.NOT:
-                    // tslint:disable-next-line:no-empty
-                    {
-                    }
-                    break;
-                default:
-                    throw new antlr.NoViableAltException(this);
-                }
-                }
-                break;
-            case 3:
-                this.enterOuterAlt(localContext, 3);
-                {
-                this.state = 478;
-                this.ebnf();
-                }
-                break;
-            case 4:
-                this.enterOuterAlt(localContext, 4);
-                {
-                this.state = 479;
-                this.actionBlock();
-                this.state = 481;
-                this.errorHandler.sync(this);
-                _la = this.tokenStream.LA(1);
-                if (_la === 63) {
-                    {
-                    this.state = 480;
-                    this.match(ANTLRv4Parser.QUESTION);
-                    }
-                }
 
-                this.state = 484;
-                this.errorHandler.sync(this);
-                _la = this.tokenStream.LA(1);
-                if (_la === 61) {
-                    {
-                    this.state = 483;
-                    this.predicateOptions();
+                    break;
+                }
+                case 2: {
+                    this.enterOuterAlt(localContext, 2);
+                    this.state = 473;
+                    this.atom();
+                    this.state = 476;
+                    this.errorHandler.sync(this);
+                    switch (this.tokenStream.LA(1)) {
+                        case ANTLRv4Parser.QUESTION:
+                        case ANTLRv4Parser.STAR:
+                        case ANTLRv4Parser.PLUS: {
+                            this.state = 474;
+                            this.ebnfSuffix();
+                            break;
+                        }
+                        case ANTLRv4Parser.ACTION:
+                        case ANTLRv4Parser.RULE_REF:
+                        case ANTLRv4Parser.STRING_LITERAL:
+                        case ANTLRv4Parser.TOKEN_REF:
+                        case ANTLRv4Parser.SEMI:
+                        case ANTLRv4Parser.LPAREN:
+                        case ANTLRv4Parser.RPAREN:
+                        case ANTLRv4Parser.OR:
+                        case ANTLRv4Parser.DOT:
+                        case ANTLRv4Parser.POUND:
+                        case ANTLRv4Parser.NOT: {
+                            break;
+                        }
+                        default:
+                            throw new antlr.NoViableAltException(this);
                     }
-                }
 
+                    break;
                 }
-                break;
+                case 3: {
+                    this.enterOuterAlt(localContext, 3);
+                    this.state = 478;
+                    this.ebnf();
+                    break;
+                }
+                case 4: {
+                    this.enterOuterAlt(localContext, 4);
+                    this.state = 479;
+                    this.actionBlock();
+                    this.state = 481;
+                    this.errorHandler.sync(this);
+                    _la = this.tokenStream.LA(1);
+                    if (_la === 63) {
+                        this.state = 480;
+                        this.match(ANTLRv4Parser.QUESTION);
+                    }
+
+                    this.state = 484;
+                    this.errorHandler.sync(this);
+                    _la = this.tokenStream.LA(1);
+                    if (_la === 61) {
+                        this.state = 483;
+                        this.predicateOptions();
+                    }
+
+                    break;
+                }
             }
-        }
-        catch (re) {
+
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public predicateOptions(): PredicateOptionsContext {
         let localContext = new PredicateOptionsContext(this.context, this.state);
         this.enterRule(localContext, 94, ANTLRv4Parser.RULE_predicateOptions);
         let _la: number;
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 488;
             this.match(ANTLRv4Parser.LT);
             this.state = 489;
@@ -2282,476 +2129,447 @@ export class ANTLRv4Parser extends antlr.Parser {
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             while (_la === 55) {
-                {
-                {
                 this.state = 490;
                 this.match(ANTLRv4Parser.COMMA);
                 this.state = 491;
                 this.predicateOption();
-                }
-                }
                 this.state = 496;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
             }
             this.state = 497;
             this.match(ANTLRv4Parser.GT);
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public predicateOption(): PredicateOptionContext {
         let localContext = new PredicateOptionContext(this.context, this.state);
         this.enterRule(localContext, 96, ANTLRv4Parser.RULE_predicateOption);
+
         try {
             this.state = 507;
             this.errorHandler.sync(this);
             switch (this.interpreter.adaptivePredict(this.tokenStream, 58, this.context) ) {
-            case 1:
-                this.enterOuterAlt(localContext, 1);
-                {
-                this.state = 499;
-                this.elementOption();
-                }
-                break;
-            case 2:
-                this.enterOuterAlt(localContext, 2);
-                {
-                this.state = 500;
-                this.identifier();
-                this.state = 501;
-                this.match(ANTLRv4Parser.ASSIGN);
-                this.state = 505;
-                this.errorHandler.sync(this);
-                switch (this.tokenStream.LA(1)) {
-                case ANTLRv4Parser.ACTION:
-                    {
-                    this.state = 502;
-                    this.actionBlock();
-                    }
+                case 1: {
+                    this.enterOuterAlt(localContext, 1);
+                    this.state = 499;
+                    this.elementOption();
                     break;
-                case ANTLRv4Parser.INT:
-                    {
-                    this.state = 503;
-                    this.match(ANTLRv4Parser.INT);
-                    }
-                    break;
-                case ANTLRv4Parser.STRING_LITERAL:
-                    {
-                    this.state = 504;
-                    this.match(ANTLRv4Parser.STRING_LITERAL);
-                    }
-                    break;
-                default:
-                    throw new antlr.NoViableAltException(this);
                 }
+                case 2: {
+                    this.enterOuterAlt(localContext, 2);
+                    this.state = 500;
+                    this.identifier();
+                    this.state = 501;
+                    this.match(ANTLRv4Parser.ASSIGN);
+                    this.state = 505;
+                    this.errorHandler.sync(this);
+                    switch (this.tokenStream.LA(1)) {
+                        case ANTLRv4Parser.ACTION: {
+                            this.state = 502;
+                            this.actionBlock();
+                            break;
+                        }
+                        case ANTLRv4Parser.INT: {
+                            this.state = 503;
+                            this.match(ANTLRv4Parser.INT);
+                            break;
+                        }
+                        case ANTLRv4Parser.STRING_LITERAL: {
+                            this.state = 504;
+                            this.match(ANTLRv4Parser.STRING_LITERAL);
+                            break;
+                        }
+                        default:
+                            throw new antlr.NoViableAltException(this);
+                    }
+
+                    break;
                 }
-                break;
             }
-        }
-        catch (re) {
+
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public labeledElement(): LabeledElementContext {
         let localContext = new LabeledElementContext(this.context, this.state);
         this.enterRule(localContext, 98, ANTLRv4Parser.RULE_labeledElement);
         let _la: number;
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 509;
             this.identifier();
             this.state = 510;
             _la = this.tokenStream.LA(1);
-            if(!(_la === 7 || _la === 65)) {
-            this.errorHandler.recoverInline(this);
-            }
-            else {
+            if (!(_la === 7 || _la === 65)) {
+                this.errorHandler.recoverInline(this);
+            } else {
                 this.errorHandler.reportMatch(this);
                 this.consume();
             }
             this.state = 513;
             this.errorHandler.sync(this);
             switch (this.tokenStream.LA(1)) {
-            case ANTLRv4Parser.RULE_REF:
-            case ANTLRv4Parser.STRING_LITERAL:
-            case ANTLRv4Parser.TOKEN_REF:
-            case ANTLRv4Parser.DOT:
-            case ANTLRv4Parser.NOT:
-                {
-                this.state = 511;
-                this.atom();
+                case ANTLRv4Parser.RULE_REF:
+                case ANTLRv4Parser.STRING_LITERAL:
+                case ANTLRv4Parser.TOKEN_REF:
+                case ANTLRv4Parser.DOT:
+                case ANTLRv4Parser.NOT: {
+                    this.state = 511;
+                    this.atom();
+                    break;
                 }
-                break;
-            case ANTLRv4Parser.LPAREN:
-                {
-                this.state = 512;
-                this.block();
+                case ANTLRv4Parser.LPAREN: {
+                    this.state = 512;
+                    this.block();
+                    break;
                 }
-                break;
-            default:
-                throw new antlr.NoViableAltException(this);
+                default:
+                    throw new antlr.NoViableAltException(this);
             }
-            }
-        }
-        catch (re) {
+
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public ebnf(): EbnfContext {
         let localContext = new EbnfContext(this.context, this.state);
         this.enterRule(localContext, 100, ANTLRv4Parser.RULE_ebnf);
         let _la: number;
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 515;
             this.block();
             this.state = 517;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            if (((((_la - 63)) & ~0x1F) === 0 && ((1 << (_la - 63)) & 11) !== 0)) {
-                {
+            if (((((_la - 63)) & ~0x1F) === 0&& ((1 << (_la - 63)) & 11) !== 0)) {
                 this.state = 516;
                 this.blockSuffix();
-                }
             }
 
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public blockSuffix(): BlockSuffixContext {
         let localContext = new BlockSuffixContext(this.context, this.state);
         this.enterRule(localContext, 102, ANTLRv4Parser.RULE_blockSuffix);
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 519;
             this.ebnfSuffix();
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public ebnfSuffix(): EbnfSuffixContext {
         let localContext = new EbnfSuffixContext(this.context, this.state);
         this.enterRule(localContext, 104, ANTLRv4Parser.RULE_ebnfSuffix);
         let _la: number;
+
         try {
             this.state = 533;
             this.errorHandler.sync(this);
             switch (this.tokenStream.LA(1)) {
-            case ANTLRv4Parser.QUESTION:
-                this.enterOuterAlt(localContext, 1);
-                {
-                this.state = 521;
-                this.match(ANTLRv4Parser.QUESTION);
-                this.state = 523;
-                this.errorHandler.sync(this);
-                _la = this.tokenStream.LA(1);
-                if (_la === 63) {
-                    {
-                    this.state = 522;
+                case ANTLRv4Parser.QUESTION: {
+                    this.enterOuterAlt(localContext, 1);
+                    this.state = 521;
                     this.match(ANTLRv4Parser.QUESTION);
+                    this.state = 523;
+                    this.errorHandler.sync(this);
+                    _la = this.tokenStream.LA(1);
+                    if (_la === 63) {
+                        this.state = 522;
+                        this.match(ANTLRv4Parser.QUESTION);
                     }
-                }
 
+                    break;
                 }
-                break;
-            case ANTLRv4Parser.STAR:
-                this.enterOuterAlt(localContext, 2);
-                {
-                this.state = 525;
-                this.match(ANTLRv4Parser.STAR);
-                this.state = 527;
-                this.errorHandler.sync(this);
-                _la = this.tokenStream.LA(1);
-                if (_la === 63) {
-                    {
-                    this.state = 526;
-                    this.match(ANTLRv4Parser.QUESTION);
+                case ANTLRv4Parser.STAR: {
+                    this.enterOuterAlt(localContext, 2);
+                    this.state = 525;
+                    this.match(ANTLRv4Parser.STAR);
+                    this.state = 527;
+                    this.errorHandler.sync(this);
+                    _la = this.tokenStream.LA(1);
+                    if (_la === 63) {
+                        this.state = 526;
+                        this.match(ANTLRv4Parser.QUESTION);
                     }
-                }
 
+                    break;
                 }
-                break;
-            case ANTLRv4Parser.PLUS:
-                this.enterOuterAlt(localContext, 3);
-                {
-                this.state = 529;
-                this.match(ANTLRv4Parser.PLUS);
-                this.state = 531;
-                this.errorHandler.sync(this);
-                _la = this.tokenStream.LA(1);
-                if (_la === 63) {
-                    {
-                    this.state = 530;
-                    this.match(ANTLRv4Parser.QUESTION);
+                case ANTLRv4Parser.PLUS: {
+                    this.enterOuterAlt(localContext, 3);
+                    this.state = 529;
+                    this.match(ANTLRv4Parser.PLUS);
+                    this.state = 531;
+                    this.errorHandler.sync(this);
+                    _la = this.tokenStream.LA(1);
+                    if (_la === 63) {
+                        this.state = 530;
+                        this.match(ANTLRv4Parser.QUESTION);
                     }
-                }
 
+                    break;
                 }
-                break;
-            default:
-                throw new antlr.NoViableAltException(this);
+                default:
+                    throw new antlr.NoViableAltException(this);
             }
-        }
-        catch (re) {
+
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public lexerAtom(): LexerAtomContext {
         let localContext = new LexerAtomContext(this.context, this.state);
         this.enterRule(localContext, 106, ANTLRv4Parser.RULE_lexerAtom);
+
         try {
             this.state = 540;
             this.errorHandler.sync(this);
             switch (this.interpreter.adaptivePredict(this.tokenStream, 65, this.context) ) {
-            case 1:
-                this.enterOuterAlt(localContext, 1);
-                {
-                this.state = 535;
-                this.characterRange();
+                case 1: {
+                    this.enterOuterAlt(localContext, 1);
+                    this.state = 535;
+                    this.characterRange();
+                    break;
                 }
-                break;
-            case 2:
-                this.enterOuterAlt(localContext, 2);
-                {
-                this.state = 536;
-                this.terminalDef();
+                case 2: {
+                    this.enterOuterAlt(localContext, 2);
+                    this.state = 536;
+                    this.terminalDef();
+                    break;
                 }
-                break;
-            case 3:
-                this.enterOuterAlt(localContext, 3);
-                {
-                this.state = 537;
-                this.notSet();
+                case 3: {
+                    this.enterOuterAlt(localContext, 3);
+                    this.state = 537;
+                    this.notSet();
+                    break;
                 }
-                break;
-            case 4:
-                this.enterOuterAlt(localContext, 4);
-                {
-                this.state = 538;
-                this.match(ANTLRv4Parser.LEXER_CHAR_SET);
+                case 4: {
+                    this.enterOuterAlt(localContext, 4);
+                    this.state = 538;
+                    this.match(ANTLRv4Parser.LEXER_CHAR_SET);
+                    break;
                 }
-                break;
-            case 5:
-                this.enterOuterAlt(localContext, 5);
-                {
-                this.state = 539;
-                this.wildcard();
+                case 5: {
+                    this.enterOuterAlt(localContext, 5);
+                    this.state = 539;
+                    this.wildcard();
+                    break;
                 }
-                break;
             }
-        }
-        catch (re) {
+
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public atom(): AtomContext {
         let localContext = new AtomContext(this.context, this.state);
         this.enterRule(localContext, 108, ANTLRv4Parser.RULE_atom);
+
         try {
             this.state = 546;
             this.errorHandler.sync(this);
             switch (this.tokenStream.LA(1)) {
-            case ANTLRv4Parser.STRING_LITERAL:
-            case ANTLRv4Parser.TOKEN_REF:
-                this.enterOuterAlt(localContext, 1);
-                {
-                this.state = 542;
-                this.terminalDef();
+                case ANTLRv4Parser.STRING_LITERAL:
+                case ANTLRv4Parser.TOKEN_REF: {
+                    this.enterOuterAlt(localContext, 1);
+                    this.state = 542;
+                    this.terminalDef();
+                    break;
                 }
-                break;
-            case ANTLRv4Parser.RULE_REF:
-                this.enterOuterAlt(localContext, 2);
-                {
-                this.state = 543;
-                this.ruleref();
+                case ANTLRv4Parser.RULE_REF: {
+                    this.enterOuterAlt(localContext, 2);
+                    this.state = 543;
+                    this.ruleref();
+                    break;
                 }
-                break;
-            case ANTLRv4Parser.NOT:
-                this.enterOuterAlt(localContext, 3);
-                {
-                this.state = 544;
-                this.notSet();
+                case ANTLRv4Parser.NOT: {
+                    this.enterOuterAlt(localContext, 3);
+                    this.state = 544;
+                    this.notSet();
+                    break;
                 }
-                break;
-            case ANTLRv4Parser.DOT:
-                this.enterOuterAlt(localContext, 4);
-                {
-                this.state = 545;
-                this.wildcard();
+                case ANTLRv4Parser.DOT: {
+                    this.enterOuterAlt(localContext, 4);
+                    this.state = 545;
+                    this.wildcard();
+                    break;
                 }
-                break;
-            default:
-                throw new antlr.NoViableAltException(this);
+                default:
+                    throw new antlr.NoViableAltException(this);
             }
-        }
-        catch (re) {
+
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public wildcard(): WildcardContext {
         let localContext = new WildcardContext(this.context, this.state);
         this.enterRule(localContext, 110, ANTLRv4Parser.RULE_wildcard);
         let _la: number;
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 548;
             this.match(ANTLRv4Parser.DOT);
             this.state = 550;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             if (_la === 61) {
-                {
                 this.state = 549;
                 this.elementOptions();
-                }
             }
 
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public notSet(): NotSetContext {
         let localContext = new NotSetContext(this.context, this.state);
         this.enterRule(localContext, 112, ANTLRv4Parser.RULE_notSet);
+
         try {
             this.state = 556;
             this.errorHandler.sync(this);
             switch (this.interpreter.adaptivePredict(this.tokenStream, 68, this.context) ) {
-            case 1:
-                this.enterOuterAlt(localContext, 1);
-                {
-                this.state = 552;
-                this.match(ANTLRv4Parser.NOT);
-                this.state = 553;
-                this.setElement();
+                case 1: {
+                    this.enterOuterAlt(localContext, 1);
+                    this.state = 552;
+                    this.match(ANTLRv4Parser.NOT);
+                    this.state = 553;
+                    this.setElement();
+                    break;
                 }
-                break;
-            case 2:
-                this.enterOuterAlt(localContext, 2);
-                {
-                this.state = 554;
-                this.match(ANTLRv4Parser.NOT);
-                this.state = 555;
-                this.blockSet();
+                case 2: {
+                    this.enterOuterAlt(localContext, 2);
+                    this.state = 554;
+                    this.match(ANTLRv4Parser.NOT);
+                    this.state = 555;
+                    this.blockSet();
+                    break;
                 }
-                break;
             }
-        }
-        catch (re) {
+
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public blockSet(): BlockSetContext {
         let localContext = new BlockSetContext(this.context, this.state);
         this.enterRule(localContext, 114, ANTLRv4Parser.RULE_blockSet);
         let _la: number;
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 558;
             this.match(ANTLRv4Parser.LPAREN);
             this.state = 559;
@@ -2760,305 +2578,275 @@ export class ANTLRv4Parser extends antlr.Parser {
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             while (_la === 67) {
-                {
-                {
                 this.state = 560;
                 this.match(ANTLRv4Parser.OR);
                 this.state = 561;
                 this.setElement();
-                }
-                }
                 this.state = 566;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
             }
             this.state = 567;
             this.match(ANTLRv4Parser.RPAREN);
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public setElement(): SetElementContext {
         let localContext = new SetElementContext(this.context, this.state);
         this.enterRule(localContext, 116, ANTLRv4Parser.RULE_setElement);
         let _la: number;
+
         try {
             this.state = 579;
             this.errorHandler.sync(this);
             switch (this.interpreter.adaptivePredict(this.tokenStream, 72, this.context) ) {
-            case 1:
-                this.enterOuterAlt(localContext, 1);
-                {
-                this.state = 569;
-                this.match(ANTLRv4Parser.TOKEN_REF);
-                this.state = 571;
-                this.errorHandler.sync(this);
-                _la = this.tokenStream.LA(1);
-                if (_la === 61) {
-                    {
-                    this.state = 570;
-                    this.elementOptions();
+                case 1: {
+                    this.enterOuterAlt(localContext, 1);
+                    this.state = 569;
+                    this.match(ANTLRv4Parser.TOKEN_REF);
+                    this.state = 571;
+                    this.errorHandler.sync(this);
+                    _la = this.tokenStream.LA(1);
+                    if (_la === 61) {
+                        this.state = 570;
+                        this.elementOptions();
                     }
-                }
 
+                    break;
                 }
-                break;
-            case 2:
-                this.enterOuterAlt(localContext, 2);
-                {
-                this.state = 573;
-                this.match(ANTLRv4Parser.STRING_LITERAL);
-                this.state = 575;
-                this.errorHandler.sync(this);
-                _la = this.tokenStream.LA(1);
-                if (_la === 61) {
-                    {
-                    this.state = 574;
-                    this.elementOptions();
+                case 2: {
+                    this.enterOuterAlt(localContext, 2);
+                    this.state = 573;
+                    this.match(ANTLRv4Parser.STRING_LITERAL);
+                    this.state = 575;
+                    this.errorHandler.sync(this);
+                    _la = this.tokenStream.LA(1);
+                    if (_la === 61) {
+                        this.state = 574;
+                        this.elementOptions();
                     }
-                }
 
+                    break;
                 }
-                break;
-            case 3:
-                this.enterOuterAlt(localContext, 3);
-                {
-                this.state = 577;
-                this.characterRange();
+                case 3: {
+                    this.enterOuterAlt(localContext, 3);
+                    this.state = 577;
+                    this.characterRange();
+                    break;
                 }
-                break;
-            case 4:
-                this.enterOuterAlt(localContext, 4);
-                {
-                this.state = 578;
-                this.match(ANTLRv4Parser.LEXER_CHAR_SET);
+                case 4: {
+                    this.enterOuterAlt(localContext, 4);
+                    this.state = 578;
+                    this.match(ANTLRv4Parser.LEXER_CHAR_SET);
+                    break;
                 }
-                break;
             }
-        }
-        catch (re) {
+
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public block(): BlockContext {
         let localContext = new BlockContext(this.context, this.state);
         this.enterRule(localContext, 118, ANTLRv4Parser.RULE_block);
         let _la: number;
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 581;
             this.match(ANTLRv4Parser.LPAREN);
             this.state = 592;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             if (_la === 36 || _la === 53 || _la === 71) {
-                {
                 this.state = 583;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
                 if (_la === 36) {
-                    {
                     this.state = 582;
                     this.optionsSpec();
-                    }
                 }
 
                 this.state = 588;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
                 while (_la === 71) {
-                    {
-                    {
                     this.state = 585;
                     this.ruleAction();
-                    }
-                    }
                     this.state = 590;
                     this.errorHandler.sync(this);
                     _la = this.tokenStream.LA(1);
                 }
                 this.state = 591;
                 this.match(ANTLRv4Parser.COLON);
-                }
             }
 
             this.state = 594;
             this.altList();
             this.state = 595;
             this.match(ANTLRv4Parser.RPAREN);
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public ruleref(): RulerefContext {
         let localContext = new RulerefContext(this.context, this.state);
         this.enterRule(localContext, 120, ANTLRv4Parser.RULE_ruleref);
         let _la: number;
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 597;
             this.match(ANTLRv4Parser.RULE_REF);
             this.state = 599;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             if (_la === 35) {
-                {
                 this.state = 598;
                 this.argActionBlock();
-                }
             }
 
             this.state = 602;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             if (_la === 61) {
-                {
                 this.state = 601;
                 this.elementOptions();
-                }
             }
 
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public characterRange(): CharacterRangeContext {
         let localContext = new CharacterRangeContext(this.context, this.state);
         this.enterRule(localContext, 122, ANTLRv4Parser.RULE_characterRange);
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 604;
             this.match(ANTLRv4Parser.STRING_LITERAL);
             this.state = 605;
             this.match(ANTLRv4Parser.RANGE);
             this.state = 606;
             this.match(ANTLRv4Parser.STRING_LITERAL);
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public terminalDef(): TerminalDefContext {
         let localContext = new TerminalDefContext(this.context, this.state);
         this.enterRule(localContext, 124, ANTLRv4Parser.RULE_terminalDef);
         let _la: number;
+
         try {
             this.state = 616;
             this.errorHandler.sync(this);
             switch (this.tokenStream.LA(1)) {
-            case ANTLRv4Parser.TOKEN_REF:
-                this.enterOuterAlt(localContext, 1);
-                {
-                this.state = 608;
-                this.match(ANTLRv4Parser.TOKEN_REF);
-                this.state = 610;
-                this.errorHandler.sync(this);
-                _la = this.tokenStream.LA(1);
-                if (_la === 61) {
-                    {
-                    this.state = 609;
-                    this.elementOptions();
+                case ANTLRv4Parser.TOKEN_REF: {
+                    this.enterOuterAlt(localContext, 1);
+                    this.state = 608;
+                    this.match(ANTLRv4Parser.TOKEN_REF);
+                    this.state = 610;
+                    this.errorHandler.sync(this);
+                    _la = this.tokenStream.LA(1);
+                    if (_la === 61) {
+                        this.state = 609;
+                        this.elementOptions();
                     }
-                }
 
+                    break;
                 }
-                break;
-            case ANTLRv4Parser.STRING_LITERAL:
-                this.enterOuterAlt(localContext, 2);
-                {
-                this.state = 612;
-                this.match(ANTLRv4Parser.STRING_LITERAL);
-                this.state = 614;
-                this.errorHandler.sync(this);
-                _la = this.tokenStream.LA(1);
-                if (_la === 61) {
-                    {
-                    this.state = 613;
-                    this.elementOptions();
+                case ANTLRv4Parser.STRING_LITERAL: {
+                    this.enterOuterAlt(localContext, 2);
+                    this.state = 612;
+                    this.match(ANTLRv4Parser.STRING_LITERAL);
+                    this.state = 614;
+                    this.errorHandler.sync(this);
+                    _la = this.tokenStream.LA(1);
+                    if (_la === 61) {
+                        this.state = 613;
+                        this.elementOptions();
                     }
-                }
 
+                    break;
                 }
-                break;
-            default:
-                throw new antlr.NoViableAltException(this);
+                default:
+                    throw new antlr.NoViableAltException(this);
             }
-        }
-        catch (re) {
+
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public elementOptions(): ElementOptionsContext {
         let localContext = new ElementOptionsContext(this.context, this.state);
         this.enterRule(localContext, 126, ANTLRv4Parser.RULE_elementOptions);
         let _la: number;
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 618;
             this.match(ANTLRv4Parser.LT);
             this.state = 619;
@@ -3067,169 +2855,155 @@ export class ANTLRv4Parser extends antlr.Parser {
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             while (_la === 55) {
-                {
-                {
                 this.state = 620;
                 this.match(ANTLRv4Parser.COMMA);
                 this.state = 621;
                 this.elementOption();
-                }
-                }
                 this.state = 626;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
             }
             this.state = 627;
             this.match(ANTLRv4Parser.GT);
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public elementOption(): ElementOptionContext {
         let localContext = new ElementOptionContext(this.context, this.state);
         this.enterRule(localContext, 128, ANTLRv4Parser.RULE_elementOption);
+
         try {
             this.state = 637;
             this.errorHandler.sync(this);
             switch (this.interpreter.adaptivePredict(this.tokenStream, 83, this.context) ) {
-            case 1:
-                this.enterOuterAlt(localContext, 1);
-                {
-                this.state = 629;
-                this.qualifiedIdentifier();
-                }
-                break;
-            case 2:
-                this.enterOuterAlt(localContext, 2);
-                {
-                this.state = 630;
-                this.identifier();
-                this.state = 631;
-                this.match(ANTLRv4Parser.ASSIGN);
-                this.state = 635;
-                this.errorHandler.sync(this);
-                switch (this.tokenStream.LA(1)) {
-                case ANTLRv4Parser.RULE_REF:
-                case ANTLRv4Parser.TOKEN_REF:
-                    {
-                    this.state = 632;
+                case 1: {
+                    this.enterOuterAlt(localContext, 1);
+                    this.state = 629;
                     this.qualifiedIdentifier();
-                    }
                     break;
-                case ANTLRv4Parser.STRING_LITERAL:
-                    {
-                    this.state = 633;
-                    this.match(ANTLRv4Parser.STRING_LITERAL);
-                    }
-                    break;
-                case ANTLRv4Parser.INT:
-                    {
-                    this.state = 634;
-                    this.match(ANTLRv4Parser.INT);
-                    }
-                    break;
-                default:
-                    throw new antlr.NoViableAltException(this);
                 }
+                case 2: {
+                    this.enterOuterAlt(localContext, 2);
+                    this.state = 630;
+                    this.identifier();
+                    this.state = 631;
+                    this.match(ANTLRv4Parser.ASSIGN);
+                    this.state = 635;
+                    this.errorHandler.sync(this);
+                    switch (this.tokenStream.LA(1)) {
+                        case ANTLRv4Parser.RULE_REF:
+                        case ANTLRv4Parser.TOKEN_REF: {
+                            this.state = 632;
+                            this.qualifiedIdentifier();
+                            break;
+                        }
+                        case ANTLRv4Parser.STRING_LITERAL: {
+                            this.state = 633;
+                            this.match(ANTLRv4Parser.STRING_LITERAL);
+                            break;
+                        }
+                        case ANTLRv4Parser.INT: {
+                            this.state = 634;
+                            this.match(ANTLRv4Parser.INT);
+                            break;
+                        }
+                        default:
+                            throw new antlr.NoViableAltException(this);
+                    }
+
+                    break;
                 }
-                break;
             }
-        }
-        catch (re) {
+
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public identifier(): IdentifierContext {
         let localContext = new IdentifierContext(this.context, this.state);
         this.enterRule(localContext, 130, ANTLRv4Parser.RULE_identifier);
         let _la: number;
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 639;
             _la = this.tokenStream.LA(1);
-            if(!(_la === 9 || _la === 12)) {
-            this.errorHandler.recoverInline(this);
-            }
-            else {
+            if (!(_la === 9 || _la === 12)) {
+                this.errorHandler.recoverInline(this);
+            } else {
                 this.errorHandler.reportMatch(this);
                 this.consume();
             }
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
     public qualifiedIdentifier(): QualifiedIdentifierContext {
         let localContext = new QualifiedIdentifierContext(this.context, this.state);
         this.enterRule(localContext, 132, ANTLRv4Parser.RULE_qualifiedIdentifier);
         let _la: number;
+
         try {
             this.enterOuterAlt(localContext, 1);
-            {
             this.state = 641;
             this.identifier();
             this.state = 646;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             while (_la === 70) {
-                {
-                {
                 this.state = 642;
                 this.match(ANTLRv4Parser.DOT);
                 this.state = 643;
                 this.identifier();
-                }
-                }
                 this.state = 648;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
             }
-            }
-        }
-        catch (re) {
+        } catch (re) {
             if (re instanceof antlr.RecognitionException) {
                 this.errorHandler.reportError(this, re);
                 this.errorHandler.recover(this, re);
             } else {
                 throw re;
             }
-        }
-        finally {
+        } finally {
             this.exitRule();
         }
+
         return localContext;
     }
+
 
     public static readonly _serializedATN: number[] = [
         4,1,78,650,2,0,7,0,2,1,7,1,2,2,7,2,2,3,7,3,2,4,7,4,2,5,7,5,2,6,7,
@@ -3483,26 +3257,27 @@ export class ANTLRv4Parser extends antlr.Parser {
         return ANTLRv4Parser.__ATN;
     }
 
-
     private static readonly vocabulary = new antlr.Vocabulary(ANTLRv4Parser.literalNames, ANTLRv4Parser.symbolicNames, []);
-
     public override get vocabulary(): antlr.Vocabulary {
         return ANTLRv4Parser.vocabulary;
     }
-
-    private static readonly decisionsToDFA = ANTLRv4Parser._ATN.decisionToState.map( (ds: antlr.DecisionState, index: number) => new antlr.DFA(ds, index) );
+    private static readonly decisionsToDFA = ANTLRv4Parser._ATN.decisionToState.map((ds: antlr.DecisionState, index: number) => { return new antlr.DFA(ds, index); });
 }
 
 export class GrammarSpecContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public grammarDecl(): GrammarDeclContext {
         return this.getRuleContext(0, GrammarDeclContext)!;
     }
+
     public rules(): RulesContext {
         return this.getRuleContext(0, RulesContext)!;
     }
+
     public EOF(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.EOF, 0)!;
     }
@@ -3527,16 +3302,15 @@ export class GrammarSpecContext extends antlr.ParserRuleContext {
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_grammarSpec;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterGrammarSpec) {
-             listener.enterGrammarSpec(this);
-        }
+        listener.enterGrammarSpec?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitGrammarSpec) {
-             listener.exitGrammarSpec(this);
-        }
+        listener.exitGrammarSpec?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitGrammarSpec) {
             return visitor.visitGrammarSpec(this);
@@ -3545,34 +3319,35 @@ export class GrammarSpecContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class GrammarDeclContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public grammarType(): GrammarTypeContext {
         return this.getRuleContext(0, GrammarTypeContext)!;
     }
+
     public identifier(): IdentifierContext {
         return this.getRuleContext(0, IdentifierContext)!;
     }
+
     public SEMI(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.SEMI, 0)!;
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_grammarDecl;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterGrammarDecl) {
-             listener.enterGrammarDecl(this);
-        }
+        listener.enterGrammarDecl?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitGrammarDecl) {
-             listener.exitGrammarDecl(this);
-        }
+        listener.exitGrammarDecl?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitGrammarDecl) {
             return visitor.visitGrammarDecl(this);
@@ -3581,34 +3356,35 @@ export class GrammarDeclContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class GrammarTypeContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public LEXER(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.LEXER, 0);
     }
+
     public GRAMMAR(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.GRAMMAR, 0)!;
     }
+
     public PARSER(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.PARSER, 0);
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_grammarType;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterGrammarType) {
-             listener.enterGrammarType(this);
-        }
+        listener.enterGrammarType?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitGrammarType) {
-             listener.exitGrammarType(this);
-        }
+        listener.exitGrammarType?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitGrammarType) {
             return visitor.visitGrammarType(this);
@@ -3617,40 +3393,43 @@ export class GrammarTypeContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class PrequelConstructContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
-    public optionsSpec(): OptionsSpecContext | null {
+
+    public optionsSpec(): OptionsSpecContext| null {
         return this.getRuleContext(0, OptionsSpecContext);
     }
-    public delegateGrammars(): DelegateGrammarsContext | null {
+
+    public delegateGrammars(): DelegateGrammarsContext| null {
         return this.getRuleContext(0, DelegateGrammarsContext);
     }
-    public tokensSpec(): TokensSpecContext | null {
+
+    public tokensSpec(): TokensSpecContext| null {
         return this.getRuleContext(0, TokensSpecContext);
     }
-    public channelsSpec(): ChannelsSpecContext | null {
+
+    public channelsSpec(): ChannelsSpecContext| null {
         return this.getRuleContext(0, ChannelsSpecContext);
     }
-    public action_(): Action_Context | null {
+
+    public action_(): Action_Context| null {
         return this.getRuleContext(0, Action_Context);
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_prequelConstruct;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterPrequelConstruct) {
-             listener.enterPrequelConstruct(this);
-        }
+        listener.enterPrequelConstruct?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitPrequelConstruct) {
-             listener.exitPrequelConstruct(this);
-        }
+        listener.exitPrequelConstruct?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitPrequelConstruct) {
             return visitor.visitPrequelConstruct(this);
@@ -3659,15 +3438,16 @@ export class PrequelConstructContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class OptionsSpecContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public OPTIONS(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.OPTIONS, 0)!;
     }
+
     public RBRACE(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.RBRACE, 0)!;
     }
@@ -3683,25 +3463,24 @@ export class OptionsSpecContext extends antlr.ParserRuleContext {
     public SEMI(): antlr.TerminalNode[];
     public SEMI(i: number): antlr.TerminalNode | null;
     public SEMI(i?: number): antlr.TerminalNode | null | antlr.TerminalNode[] {
-    	if (i === undefined) {
-    		return this.getTokens(ANTLRv4Parser.SEMI);
-    	} else {
-    		return this.getToken(ANTLRv4Parser.SEMI, i);
-    	}
+        if (i === undefined) {
+            return this.getTokens(ANTLRv4Parser.SEMI);
+        } else {
+            return this.getToken(ANTLRv4Parser.SEMI, i);
+        }
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_optionsSpec;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterOptionsSpec) {
-             listener.enterOptionsSpec(this);
-        }
+        listener.enterOptionsSpec?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitOptionsSpec) {
-             listener.exitOptionsSpec(this);
-        }
+        listener.exitOptionsSpec?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitOptionsSpec) {
             return visitor.visitOptionsSpec(this);
@@ -3710,34 +3489,35 @@ export class OptionsSpecContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class OptionContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public identifier(): IdentifierContext {
         return this.getRuleContext(0, IdentifierContext)!;
     }
+
     public ASSIGN(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.ASSIGN, 0)!;
     }
+
     public optionValue(): OptionValueContext {
         return this.getRuleContext(0, OptionValueContext)!;
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_option;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterOption) {
-             listener.enterOption(this);
-        }
+        listener.enterOption?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitOption) {
-             listener.exitOption(this);
-        }
+        listener.exitOption?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitOption) {
             return visitor.visitOption(this);
@@ -3746,9 +3526,8 @@ export class OptionContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class OptionValueContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
@@ -3764,34 +3543,36 @@ export class OptionValueContext extends antlr.ParserRuleContext {
     public DOT(): antlr.TerminalNode[];
     public DOT(i: number): antlr.TerminalNode | null;
     public DOT(i?: number): antlr.TerminalNode | null | antlr.TerminalNode[] {
-    	if (i === undefined) {
-    		return this.getTokens(ANTLRv4Parser.DOT);
-    	} else {
-    		return this.getToken(ANTLRv4Parser.DOT, i);
-    	}
+        if (i === undefined) {
+            return this.getTokens(ANTLRv4Parser.DOT);
+        } else {
+            return this.getToken(ANTLRv4Parser.DOT, i);
+        }
     }
+
     public STRING_LITERAL(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.STRING_LITERAL, 0);
     }
-    public actionBlock(): ActionBlockContext | null {
+
+    public actionBlock(): ActionBlockContext| null {
         return this.getRuleContext(0, ActionBlockContext);
     }
+
     public INT(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.INT, 0);
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_optionValue;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterOptionValue) {
-             listener.enterOptionValue(this);
-        }
+        listener.enterOptionValue?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitOptionValue) {
-             listener.exitOptionValue(this);
-        }
+        listener.exitOptionValue?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitOptionValue) {
             return visitor.visitOptionValue(this);
@@ -3800,12 +3581,12 @@ export class OptionValueContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class DelegateGrammarsContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public IMPORT(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.IMPORT, 0)!;
     }
@@ -3818,31 +3599,31 @@ export class DelegateGrammarsContext extends antlr.ParserRuleContext {
 
         return this.getRuleContext(i, DelegateGrammarContext);
     }
+
     public SEMI(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.SEMI, 0)!;
     }
     public COMMA(): antlr.TerminalNode[];
     public COMMA(i: number): antlr.TerminalNode | null;
     public COMMA(i?: number): antlr.TerminalNode | null | antlr.TerminalNode[] {
-    	if (i === undefined) {
-    		return this.getTokens(ANTLRv4Parser.COMMA);
-    	} else {
-    		return this.getToken(ANTLRv4Parser.COMMA, i);
-    	}
+        if (i === undefined) {
+            return this.getTokens(ANTLRv4Parser.COMMA);
+        } else {
+            return this.getToken(ANTLRv4Parser.COMMA, i);
+        }
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_delegateGrammars;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterDelegateGrammars) {
-             listener.enterDelegateGrammars(this);
-        }
+        listener.enterDelegateGrammars?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitDelegateGrammars) {
-             listener.exitDelegateGrammars(this);
-        }
+        listener.exitDelegateGrammars?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitDelegateGrammars) {
             return visitor.visitDelegateGrammars(this);
@@ -3851,9 +3632,8 @@ export class DelegateGrammarsContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class DelegateGrammarContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
@@ -3866,25 +3646,26 @@ export class DelegateGrammarContext extends antlr.ParserRuleContext {
 
         return this.getRuleContext(i, IdentifierContext);
     }
+
     public ASSIGN(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.ASSIGN, 0);
     }
+
     public STRING_LITERAL(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.STRING_LITERAL, 0);
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_delegateGrammar;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterDelegateGrammar) {
-             listener.enterDelegateGrammar(this);
-        }
+        listener.enterDelegateGrammar?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitDelegateGrammar) {
-             listener.exitDelegateGrammar(this);
-        }
+        listener.exitDelegateGrammar?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitDelegateGrammar) {
             return visitor.visitDelegateGrammar(this);
@@ -3893,34 +3674,35 @@ export class DelegateGrammarContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class TokensSpecContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public TOKENS(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.TOKENS, 0)!;
     }
+
     public RBRACE(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.RBRACE, 0)!;
     }
-    public idList(): IdListContext | null {
+
+    public idList(): IdListContext| null {
         return this.getRuleContext(0, IdListContext);
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_tokensSpec;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterTokensSpec) {
-             listener.enterTokensSpec(this);
-        }
+        listener.enterTokensSpec?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitTokensSpec) {
-             listener.exitTokensSpec(this);
-        }
+        listener.exitTokensSpec?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitTokensSpec) {
             return visitor.visitTokensSpec(this);
@@ -3929,34 +3711,35 @@ export class TokensSpecContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class ChannelsSpecContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public CHANNELS(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.CHANNELS, 0)!;
     }
+
     public RBRACE(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.RBRACE, 0)!;
     }
-    public idList(): IdListContext | null {
+
+    public idList(): IdListContext| null {
         return this.getRuleContext(0, IdListContext);
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_channelsSpec;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterChannelsSpec) {
-             listener.enterChannelsSpec(this);
-        }
+        listener.enterChannelsSpec?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitChannelsSpec) {
-             listener.exitChannelsSpec(this);
-        }
+        listener.exitChannelsSpec?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitChannelsSpec) {
             return visitor.visitChannelsSpec(this);
@@ -3965,9 +3748,8 @@ export class ChannelsSpecContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class IdListContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
@@ -3983,25 +3765,24 @@ export class IdListContext extends antlr.ParserRuleContext {
     public COMMA(): antlr.TerminalNode[];
     public COMMA(i: number): antlr.TerminalNode | null;
     public COMMA(i?: number): antlr.TerminalNode | null | antlr.TerminalNode[] {
-    	if (i === undefined) {
-    		return this.getTokens(ANTLRv4Parser.COMMA);
-    	} else {
-    		return this.getToken(ANTLRv4Parser.COMMA, i);
-    	}
+        if (i === undefined) {
+            return this.getTokens(ANTLRv4Parser.COMMA);
+        } else {
+            return this.getToken(ANTLRv4Parser.COMMA, i);
+        }
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_idList;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterIdList) {
-             listener.enterIdList(this);
-        }
+        listener.enterIdList?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitIdList) {
-             listener.exitIdList(this);
-        }
+        listener.exitIdList?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitIdList) {
             return visitor.visitIdList(this);
@@ -4010,40 +3791,43 @@ export class IdListContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class Action_Context extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public AT(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.AT, 0)!;
     }
+
     public identifier(): IdentifierContext {
         return this.getRuleContext(0, IdentifierContext)!;
     }
+
     public actionBlock(): ActionBlockContext {
         return this.getRuleContext(0, ActionBlockContext)!;
     }
-    public actionScopeName(): ActionScopeNameContext | null {
+
+    public actionScopeName(): ActionScopeNameContext| null {
         return this.getRuleContext(0, ActionScopeNameContext);
     }
+
     public COLONCOLON(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.COLONCOLON, 0);
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_action_;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterAction_) {
-             listener.enterAction_(this);
-        }
+        listener.enterAction_?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitAction_) {
-             listener.exitAction_(this);
-        }
+        listener.exitAction_?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitAction_) {
             return visitor.visitAction_(this);
@@ -4052,34 +3836,35 @@ export class Action_Context extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class ActionScopeNameContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
-    public identifier(): IdentifierContext | null {
+
+    public identifier(): IdentifierContext| null {
         return this.getRuleContext(0, IdentifierContext);
     }
+
     public LEXER(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.LEXER, 0);
     }
+
     public PARSER(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.PARSER, 0);
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_actionScopeName;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterActionScopeName) {
-             listener.enterActionScopeName(this);
-        }
+        listener.enterActionScopeName?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitActionScopeName) {
-             listener.exitActionScopeName(this);
-        }
+        listener.exitActionScopeName?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitActionScopeName) {
             return visitor.visitActionScopeName(this);
@@ -4088,28 +3873,27 @@ export class ActionScopeNameContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class ActionBlockContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public ACTION(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.ACTION, 0)!;
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_actionBlock;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterActionBlock) {
-             listener.enterActionBlock(this);
-        }
+        listener.enterActionBlock?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitActionBlock) {
-             listener.exitActionBlock(this);
-        }
+        listener.exitActionBlock?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitActionBlock) {
             return visitor.visitActionBlock(this);
@@ -4118,40 +3902,40 @@ export class ActionBlockContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class ArgActionBlockContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public BEGIN_ARGUMENT(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.BEGIN_ARGUMENT, 0)!;
     }
+
     public END_ARGUMENT(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.END_ARGUMENT, 0)!;
     }
     public ARGUMENT_CONTENT(): antlr.TerminalNode[];
     public ARGUMENT_CONTENT(i: number): antlr.TerminalNode | null;
     public ARGUMENT_CONTENT(i?: number): antlr.TerminalNode | null | antlr.TerminalNode[] {
-    	if (i === undefined) {
-    		return this.getTokens(ANTLRv4Parser.ARGUMENT_CONTENT);
-    	} else {
-    		return this.getToken(ANTLRv4Parser.ARGUMENT_CONTENT, i);
-    	}
+        if (i === undefined) {
+            return this.getTokens(ANTLRv4Parser.ARGUMENT_CONTENT);
+        } else {
+            return this.getToken(ANTLRv4Parser.ARGUMENT_CONTENT, i);
+        }
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_argActionBlock;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterArgActionBlock) {
-             listener.enterArgActionBlock(this);
-        }
+        listener.enterArgActionBlock?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitArgActionBlock) {
-             listener.exitArgActionBlock(this);
-        }
+        listener.exitArgActionBlock?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitArgActionBlock) {
             return visitor.visitArgActionBlock(this);
@@ -4160,18 +3944,20 @@ export class ArgActionBlockContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class ModeSpecContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public MODE(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.MODE, 0)!;
     }
+
     public identifier(): IdentifierContext {
         return this.getRuleContext(0, IdentifierContext)!;
     }
+
     public SEMI(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.SEMI, 0)!;
     }
@@ -4187,16 +3973,15 @@ export class ModeSpecContext extends antlr.ParserRuleContext {
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_modeSpec;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterModeSpec) {
-             listener.enterModeSpec(this);
-        }
+        listener.enterModeSpec?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitModeSpec) {
-             listener.exitModeSpec(this);
-        }
+        listener.exitModeSpec?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitModeSpec) {
             return visitor.visitModeSpec(this);
@@ -4205,9 +3990,8 @@ export class ModeSpecContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class RulesContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
@@ -4223,16 +4007,15 @@ export class RulesContext extends antlr.ParserRuleContext {
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_rules;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterRules) {
-             listener.enterRules(this);
-        }
+        listener.enterRules?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitRules) {
-             listener.exitRules(this);
-        }
+        listener.exitRules?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitRules) {
             return visitor.visitRules(this);
@@ -4241,31 +4024,31 @@ export class RulesContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class RuleSpecContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
-    public parserRuleSpec(): ParserRuleSpecContext | null {
+
+    public parserRuleSpec(): ParserRuleSpecContext| null {
         return this.getRuleContext(0, ParserRuleSpecContext);
     }
-    public lexerRuleSpec(): LexerRuleSpecContext | null {
+
+    public lexerRuleSpec(): LexerRuleSpecContext| null {
         return this.getRuleContext(0, LexerRuleSpecContext);
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_ruleSpec;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterRuleSpec) {
-             listener.enterRuleSpec(this);
-        }
+        listener.enterRuleSpec?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitRuleSpec) {
-             listener.exitRuleSpec(this);
-        }
+        listener.exitRuleSpec?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitRuleSpec) {
             return visitor.visitRuleSpec(this);
@@ -4274,40 +4057,49 @@ export class RuleSpecContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class ParserRuleSpecContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public RULE_REF(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.RULE_REF, 0)!;
     }
+
     public COLON(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.COLON, 0)!;
     }
+
     public ruleBlock(): RuleBlockContext {
         return this.getRuleContext(0, RuleBlockContext)!;
     }
+
     public SEMI(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.SEMI, 0)!;
     }
+
     public exceptionGroup(): ExceptionGroupContext {
         return this.getRuleContext(0, ExceptionGroupContext)!;
     }
-    public ruleModifiers(): RuleModifiersContext | null {
+
+    public ruleModifiers(): RuleModifiersContext| null {
         return this.getRuleContext(0, RuleModifiersContext);
     }
-    public argActionBlock(): ArgActionBlockContext | null {
+
+    public argActionBlock(): ArgActionBlockContext| null {
         return this.getRuleContext(0, ArgActionBlockContext);
     }
-    public ruleReturns(): RuleReturnsContext | null {
+
+    public ruleReturns(): RuleReturnsContext| null {
         return this.getRuleContext(0, RuleReturnsContext);
     }
-    public throwsSpec(): ThrowsSpecContext | null {
+
+    public throwsSpec(): ThrowsSpecContext| null {
         return this.getRuleContext(0, ThrowsSpecContext);
     }
-    public localsSpec(): LocalsSpecContext | null {
+
+    public localsSpec(): LocalsSpecContext| null {
         return this.getRuleContext(0, LocalsSpecContext);
     }
     public rulePrequel(): RulePrequelContext[];
@@ -4322,16 +4114,15 @@ export class ParserRuleSpecContext extends antlr.ParserRuleContext {
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_parserRuleSpec;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterParserRuleSpec) {
-             listener.enterParserRuleSpec(this);
-        }
+        listener.enterParserRuleSpec?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitParserRuleSpec) {
-             listener.exitParserRuleSpec(this);
-        }
+        listener.exitParserRuleSpec?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitParserRuleSpec) {
             return visitor.visitParserRuleSpec(this);
@@ -4340,9 +4131,8 @@ export class ParserRuleSpecContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class ExceptionGroupContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
@@ -4355,22 +4145,22 @@ export class ExceptionGroupContext extends antlr.ParserRuleContext {
 
         return this.getRuleContext(i, ExceptionHandlerContext);
     }
-    public finallyClause(): FinallyClauseContext | null {
+
+    public finallyClause(): FinallyClauseContext| null {
         return this.getRuleContext(0, FinallyClauseContext);
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_exceptionGroup;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterExceptionGroup) {
-             listener.enterExceptionGroup(this);
-        }
+        listener.enterExceptionGroup?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitExceptionGroup) {
-             listener.exitExceptionGroup(this);
-        }
+        listener.exitExceptionGroup?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitExceptionGroup) {
             return visitor.visitExceptionGroup(this);
@@ -4379,34 +4169,35 @@ export class ExceptionGroupContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class ExceptionHandlerContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public CATCH(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.CATCH, 0)!;
     }
+
     public argActionBlock(): ArgActionBlockContext {
         return this.getRuleContext(0, ArgActionBlockContext)!;
     }
+
     public actionBlock(): ActionBlockContext {
         return this.getRuleContext(0, ActionBlockContext)!;
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_exceptionHandler;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterExceptionHandler) {
-             listener.enterExceptionHandler(this);
-        }
+        listener.enterExceptionHandler?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitExceptionHandler) {
-             listener.exitExceptionHandler(this);
-        }
+        listener.exitExceptionHandler?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitExceptionHandler) {
             return visitor.visitExceptionHandler(this);
@@ -4415,31 +4206,31 @@ export class ExceptionHandlerContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class FinallyClauseContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public FINALLY(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.FINALLY, 0)!;
     }
+
     public actionBlock(): ActionBlockContext {
         return this.getRuleContext(0, ActionBlockContext)!;
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_finallyClause;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterFinallyClause) {
-             listener.enterFinallyClause(this);
-        }
+        listener.enterFinallyClause?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitFinallyClause) {
-             listener.exitFinallyClause(this);
-        }
+        listener.exitFinallyClause?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitFinallyClause) {
             return visitor.visitFinallyClause(this);
@@ -4448,31 +4239,31 @@ export class FinallyClauseContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class RulePrequelContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
-    public optionsSpec(): OptionsSpecContext | null {
+
+    public optionsSpec(): OptionsSpecContext| null {
         return this.getRuleContext(0, OptionsSpecContext);
     }
-    public ruleAction(): RuleActionContext | null {
+
+    public ruleAction(): RuleActionContext| null {
         return this.getRuleContext(0, RuleActionContext);
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_rulePrequel;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterRulePrequel) {
-             listener.enterRulePrequel(this);
-        }
+        listener.enterRulePrequel?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitRulePrequel) {
-             listener.exitRulePrequel(this);
-        }
+        listener.exitRulePrequel?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitRulePrequel) {
             return visitor.visitRulePrequel(this);
@@ -4481,31 +4272,31 @@ export class RulePrequelContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class RuleReturnsContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public RETURNS(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.RETURNS, 0)!;
     }
+
     public argActionBlock(): ArgActionBlockContext {
         return this.getRuleContext(0, ArgActionBlockContext)!;
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_ruleReturns;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterRuleReturns) {
-             listener.enterRuleReturns(this);
-        }
+        listener.enterRuleReturns?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitRuleReturns) {
-             listener.exitRuleReturns(this);
-        }
+        listener.exitRuleReturns?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitRuleReturns) {
             return visitor.visitRuleReturns(this);
@@ -4514,12 +4305,12 @@ export class RuleReturnsContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class ThrowsSpecContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public THROWS(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.THROWS, 0)!;
     }
@@ -4535,25 +4326,24 @@ export class ThrowsSpecContext extends antlr.ParserRuleContext {
     public COMMA(): antlr.TerminalNode[];
     public COMMA(i: number): antlr.TerminalNode | null;
     public COMMA(i?: number): antlr.TerminalNode | null | antlr.TerminalNode[] {
-    	if (i === undefined) {
-    		return this.getTokens(ANTLRv4Parser.COMMA);
-    	} else {
-    		return this.getToken(ANTLRv4Parser.COMMA, i);
-    	}
+        if (i === undefined) {
+            return this.getTokens(ANTLRv4Parser.COMMA);
+        } else {
+            return this.getToken(ANTLRv4Parser.COMMA, i);
+        }
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_throwsSpec;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterThrowsSpec) {
-             listener.enterThrowsSpec(this);
-        }
+        listener.enterThrowsSpec?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitThrowsSpec) {
-             listener.exitThrowsSpec(this);
-        }
+        listener.exitThrowsSpec?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitThrowsSpec) {
             return visitor.visitThrowsSpec(this);
@@ -4562,31 +4352,31 @@ export class ThrowsSpecContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class LocalsSpecContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public LOCALS(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.LOCALS, 0)!;
     }
+
     public argActionBlock(): ArgActionBlockContext {
         return this.getRuleContext(0, ArgActionBlockContext)!;
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_localsSpec;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterLocalsSpec) {
-             listener.enterLocalsSpec(this);
-        }
+        listener.enterLocalsSpec?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitLocalsSpec) {
-             listener.exitLocalsSpec(this);
-        }
+        listener.exitLocalsSpec?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitLocalsSpec) {
             return visitor.visitLocalsSpec(this);
@@ -4595,34 +4385,35 @@ export class LocalsSpecContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class RuleActionContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public AT(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.AT, 0)!;
     }
+
     public identifier(): IdentifierContext {
         return this.getRuleContext(0, IdentifierContext)!;
     }
+
     public actionBlock(): ActionBlockContext {
         return this.getRuleContext(0, ActionBlockContext)!;
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_ruleAction;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterRuleAction) {
-             listener.enterRuleAction(this);
-        }
+        listener.enterRuleAction?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitRuleAction) {
-             listener.exitRuleAction(this);
-        }
+        listener.exitRuleAction?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitRuleAction) {
             return visitor.visitRuleAction(this);
@@ -4631,9 +4422,8 @@ export class RuleActionContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class RuleModifiersContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
@@ -4649,16 +4439,15 @@ export class RuleModifiersContext extends antlr.ParserRuleContext {
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_ruleModifiers;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterRuleModifiers) {
-             listener.enterRuleModifiers(this);
-        }
+        listener.enterRuleModifiers?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitRuleModifiers) {
-             listener.exitRuleModifiers(this);
-        }
+        listener.exitRuleModifiers?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitRuleModifiers) {
             return visitor.visitRuleModifiers(this);
@@ -4667,37 +4456,39 @@ export class RuleModifiersContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class RuleModifierContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public PUBLIC(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.PUBLIC, 0);
     }
+
     public PRIVATE(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.PRIVATE, 0);
     }
+
     public PROTECTED(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.PROTECTED, 0);
     }
+
     public FRAGMENT(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.FRAGMENT, 0);
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_ruleModifier;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterRuleModifier) {
-             listener.enterRuleModifier(this);
-        }
+        listener.enterRuleModifier?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitRuleModifier) {
-             listener.exitRuleModifier(this);
-        }
+        listener.exitRuleModifier?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitRuleModifier) {
             return visitor.visitRuleModifier(this);
@@ -4706,28 +4497,27 @@ export class RuleModifierContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class RuleBlockContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public ruleAltList(): RuleAltListContext {
         return this.getRuleContext(0, RuleAltListContext)!;
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_ruleBlock;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterRuleBlock) {
-             listener.enterRuleBlock(this);
-        }
+        listener.enterRuleBlock?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitRuleBlock) {
-             listener.exitRuleBlock(this);
-        }
+        listener.exitRuleBlock?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitRuleBlock) {
             return visitor.visitRuleBlock(this);
@@ -4736,9 +4526,8 @@ export class RuleBlockContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class RuleAltListContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
@@ -4754,25 +4543,24 @@ export class RuleAltListContext extends antlr.ParserRuleContext {
     public OR(): antlr.TerminalNode[];
     public OR(i: number): antlr.TerminalNode | null;
     public OR(i?: number): antlr.TerminalNode | null | antlr.TerminalNode[] {
-    	if (i === undefined) {
-    		return this.getTokens(ANTLRv4Parser.OR);
-    	} else {
-    		return this.getToken(ANTLRv4Parser.OR, i);
-    	}
+        if (i === undefined) {
+            return this.getTokens(ANTLRv4Parser.OR);
+        } else {
+            return this.getToken(ANTLRv4Parser.OR, i);
+        }
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_ruleAltList;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterRuleAltList) {
-             listener.enterRuleAltList(this);
-        }
+        listener.enterRuleAltList?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitRuleAltList) {
-             listener.exitRuleAltList(this);
-        }
+        listener.exitRuleAltList?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitRuleAltList) {
             return visitor.visitRuleAltList(this);
@@ -4781,34 +4569,35 @@ export class RuleAltListContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class LabeledAltContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public alternative(): AlternativeContext {
         return this.getRuleContext(0, AlternativeContext)!;
     }
+
     public POUND(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.POUND, 0);
     }
-    public identifier(): IdentifierContext | null {
+
+    public identifier(): IdentifierContext| null {
         return this.getRuleContext(0, IdentifierContext);
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_labeledAlt;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterLabeledAlt) {
-             listener.enterLabeledAlt(this);
-        }
+        listener.enterLabeledAlt?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitLabeledAlt) {
-             listener.exitLabeledAlt(this);
-        }
+        listener.exitLabeledAlt?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitLabeledAlt) {
             return visitor.visitLabeledAlt(this);
@@ -4817,43 +4606,47 @@ export class LabeledAltContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class LexerRuleSpecContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public TOKEN_REF(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.TOKEN_REF, 0)!;
     }
+
     public COLON(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.COLON, 0)!;
     }
+
     public lexerRuleBlock(): LexerRuleBlockContext {
         return this.getRuleContext(0, LexerRuleBlockContext)!;
     }
+
     public SEMI(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.SEMI, 0)!;
     }
+
     public FRAGMENT(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.FRAGMENT, 0);
     }
-    public optionsSpec(): OptionsSpecContext | null {
+
+    public optionsSpec(): OptionsSpecContext| null {
         return this.getRuleContext(0, OptionsSpecContext);
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_lexerRuleSpec;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterLexerRuleSpec) {
-             listener.enterLexerRuleSpec(this);
-        }
+        listener.enterLexerRuleSpec?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitLexerRuleSpec) {
-             listener.exitLexerRuleSpec(this);
-        }
+        listener.exitLexerRuleSpec?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitLexerRuleSpec) {
             return visitor.visitLexerRuleSpec(this);
@@ -4862,28 +4655,27 @@ export class LexerRuleSpecContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class LexerRuleBlockContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public lexerAltList(): LexerAltListContext {
         return this.getRuleContext(0, LexerAltListContext)!;
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_lexerRuleBlock;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterLexerRuleBlock) {
-             listener.enterLexerRuleBlock(this);
-        }
+        listener.enterLexerRuleBlock?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitLexerRuleBlock) {
-             listener.exitLexerRuleBlock(this);
-        }
+        listener.exitLexerRuleBlock?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitLexerRuleBlock) {
             return visitor.visitLexerRuleBlock(this);
@@ -4892,9 +4684,8 @@ export class LexerRuleBlockContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class LexerAltListContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
@@ -4910,25 +4701,24 @@ export class LexerAltListContext extends antlr.ParserRuleContext {
     public OR(): antlr.TerminalNode[];
     public OR(i: number): antlr.TerminalNode | null;
     public OR(i?: number): antlr.TerminalNode | null | antlr.TerminalNode[] {
-    	if (i === undefined) {
-    		return this.getTokens(ANTLRv4Parser.OR);
-    	} else {
-    		return this.getToken(ANTLRv4Parser.OR, i);
-    	}
+        if (i === undefined) {
+            return this.getTokens(ANTLRv4Parser.OR);
+        } else {
+            return this.getToken(ANTLRv4Parser.OR, i);
+        }
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_lexerAltList;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterLexerAltList) {
-             listener.enterLexerAltList(this);
-        }
+        listener.enterLexerAltList?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitLexerAltList) {
-             listener.exitLexerAltList(this);
-        }
+        listener.exitLexerAltList?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitLexerAltList) {
             return visitor.visitLexerAltList(this);
@@ -4937,31 +4727,31 @@ export class LexerAltListContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class LexerAltContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
-    public lexerElements(): LexerElementsContext | null {
+
+    public lexerElements(): LexerElementsContext| null {
         return this.getRuleContext(0, LexerElementsContext);
     }
-    public lexerCommands(): LexerCommandsContext | null {
+
+    public lexerCommands(): LexerCommandsContext| null {
         return this.getRuleContext(0, LexerCommandsContext);
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_lexerAlt;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterLexerAlt) {
-             listener.enterLexerAlt(this);
-        }
+        listener.enterLexerAlt?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitLexerAlt) {
-             listener.exitLexerAlt(this);
-        }
+        listener.exitLexerAlt?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitLexerAlt) {
             return visitor.visitLexerAlt(this);
@@ -4970,9 +4760,8 @@ export class LexerAltContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class LexerElementsContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
@@ -4988,16 +4777,15 @@ export class LexerElementsContext extends antlr.ParserRuleContext {
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_lexerElements;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterLexerElements) {
-             listener.enterLexerElements(this);
-        }
+        listener.enterLexerElements?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitLexerElements) {
-             listener.exitLexerElements(this);
-        }
+        listener.exitLexerElements?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitLexerElements) {
             return visitor.visitLexerElements(this);
@@ -5006,40 +4794,43 @@ export class LexerElementsContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class LexerElementContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
-    public lexerAtom(): LexerAtomContext | null {
+
+    public lexerAtom(): LexerAtomContext| null {
         return this.getRuleContext(0, LexerAtomContext);
     }
-    public ebnfSuffix(): EbnfSuffixContext | null {
+
+    public ebnfSuffix(): EbnfSuffixContext| null {
         return this.getRuleContext(0, EbnfSuffixContext);
     }
-    public lexerBlock(): LexerBlockContext | null {
+
+    public lexerBlock(): LexerBlockContext| null {
         return this.getRuleContext(0, LexerBlockContext);
     }
-    public actionBlock(): ActionBlockContext | null {
+
+    public actionBlock(): ActionBlockContext| null {
         return this.getRuleContext(0, ActionBlockContext);
     }
+
     public QUESTION(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.QUESTION, 0);
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_lexerElement;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterLexerElement) {
-             listener.enterLexerElement(this);
-        }
+        listener.enterLexerElement?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitLexerElement) {
-             listener.exitLexerElement(this);
-        }
+        listener.exitLexerElement?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitLexerElement) {
             return visitor.visitLexerElement(this);
@@ -5048,34 +4839,35 @@ export class LexerElementContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class LexerBlockContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public LPAREN(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.LPAREN, 0)!;
     }
+
     public lexerAltList(): LexerAltListContext {
         return this.getRuleContext(0, LexerAltListContext)!;
     }
+
     public RPAREN(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.RPAREN, 0)!;
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_lexerBlock;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterLexerBlock) {
-             listener.enterLexerBlock(this);
-        }
+        listener.enterLexerBlock?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitLexerBlock) {
-             listener.exitLexerBlock(this);
-        }
+        listener.exitLexerBlock?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitLexerBlock) {
             return visitor.visitLexerBlock(this);
@@ -5084,12 +4876,12 @@ export class LexerBlockContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class LexerCommandsContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public RARROW(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.RARROW, 0)!;
     }
@@ -5105,25 +4897,24 @@ export class LexerCommandsContext extends antlr.ParserRuleContext {
     public COMMA(): antlr.TerminalNode[];
     public COMMA(i: number): antlr.TerminalNode | null;
     public COMMA(i?: number): antlr.TerminalNode | null | antlr.TerminalNode[] {
-    	if (i === undefined) {
-    		return this.getTokens(ANTLRv4Parser.COMMA);
-    	} else {
-    		return this.getToken(ANTLRv4Parser.COMMA, i);
-    	}
+        if (i === undefined) {
+            return this.getTokens(ANTLRv4Parser.COMMA);
+        } else {
+            return this.getToken(ANTLRv4Parser.COMMA, i);
+        }
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_lexerCommands;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterLexerCommands) {
-             listener.enterLexerCommands(this);
-        }
+        listener.enterLexerCommands?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitLexerCommands) {
-             listener.exitLexerCommands(this);
-        }
+        listener.exitLexerCommands?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitLexerCommands) {
             return visitor.visitLexerCommands(this);
@@ -5132,37 +4923,39 @@ export class LexerCommandsContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class LexerCommandContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public lexerCommandName(): LexerCommandNameContext {
         return this.getRuleContext(0, LexerCommandNameContext)!;
     }
+
     public LPAREN(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.LPAREN, 0);
     }
-    public lexerCommandExpr(): LexerCommandExprContext | null {
+
+    public lexerCommandExpr(): LexerCommandExprContext| null {
         return this.getRuleContext(0, LexerCommandExprContext);
     }
+
     public RPAREN(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.RPAREN, 0);
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_lexerCommand;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterLexerCommand) {
-             listener.enterLexerCommand(this);
-        }
+        listener.enterLexerCommand?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitLexerCommand) {
-             listener.exitLexerCommand(this);
-        }
+        listener.exitLexerCommand?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitLexerCommand) {
             return visitor.visitLexerCommand(this);
@@ -5171,31 +4964,31 @@ export class LexerCommandContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class LexerCommandNameContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
-    public identifier(): IdentifierContext | null {
+
+    public identifier(): IdentifierContext| null {
         return this.getRuleContext(0, IdentifierContext);
     }
+
     public MODE(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.MODE, 0);
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_lexerCommandName;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterLexerCommandName) {
-             listener.enterLexerCommandName(this);
-        }
+        listener.enterLexerCommandName?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitLexerCommandName) {
-             listener.exitLexerCommandName(this);
-        }
+        listener.exitLexerCommandName?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitLexerCommandName) {
             return visitor.visitLexerCommandName(this);
@@ -5204,31 +4997,31 @@ export class LexerCommandNameContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class LexerCommandExprContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
-    public identifier(): IdentifierContext | null {
+
+    public identifier(): IdentifierContext| null {
         return this.getRuleContext(0, IdentifierContext);
     }
+
     public INT(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.INT, 0);
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_lexerCommandExpr;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterLexerCommandExpr) {
-             listener.enterLexerCommandExpr(this);
-        }
+        listener.enterLexerCommandExpr?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitLexerCommandExpr) {
-             listener.exitLexerCommandExpr(this);
-        }
+        listener.exitLexerCommandExpr?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitLexerCommandExpr) {
             return visitor.visitLexerCommandExpr(this);
@@ -5237,9 +5030,8 @@ export class LexerCommandExprContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class AltListContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
@@ -5255,25 +5047,24 @@ export class AltListContext extends antlr.ParserRuleContext {
     public OR(): antlr.TerminalNode[];
     public OR(i: number): antlr.TerminalNode | null;
     public OR(i?: number): antlr.TerminalNode | null | antlr.TerminalNode[] {
-    	if (i === undefined) {
-    		return this.getTokens(ANTLRv4Parser.OR);
-    	} else {
-    		return this.getToken(ANTLRv4Parser.OR, i);
-    	}
+        if (i === undefined) {
+            return this.getTokens(ANTLRv4Parser.OR);
+        } else {
+            return this.getToken(ANTLRv4Parser.OR, i);
+        }
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_altList;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterAltList) {
-             listener.enterAltList(this);
-        }
+        listener.enterAltList?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitAltList) {
-             listener.exitAltList(this);
-        }
+        listener.exitAltList?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitAltList) {
             return visitor.visitAltList(this);
@@ -5282,13 +5073,13 @@ export class AltListContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class AlternativeContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
-    public elementOptions(): ElementOptionsContext | null {
+
+    public elementOptions(): ElementOptionsContext| null {
         return this.getRuleContext(0, ElementOptionsContext);
     }
     public element(): ElementContext[];
@@ -5303,16 +5094,15 @@ export class AlternativeContext extends antlr.ParserRuleContext {
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_alternative;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterAlternative) {
-             listener.enterAlternative(this);
-        }
+        listener.enterAlternative?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitAlternative) {
-             listener.exitAlternative(this);
-        }
+        listener.exitAlternative?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitAlternative) {
             return visitor.visitAlternative(this);
@@ -5321,46 +5111,51 @@ export class AlternativeContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class ElementContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
-    public labeledElement(): LabeledElementContext | null {
+
+    public labeledElement(): LabeledElementContext| null {
         return this.getRuleContext(0, LabeledElementContext);
     }
-    public ebnfSuffix(): EbnfSuffixContext | null {
+
+    public ebnfSuffix(): EbnfSuffixContext| null {
         return this.getRuleContext(0, EbnfSuffixContext);
     }
-    public atom(): AtomContext | null {
+
+    public atom(): AtomContext| null {
         return this.getRuleContext(0, AtomContext);
     }
-    public ebnf(): EbnfContext | null {
+
+    public ebnf(): EbnfContext| null {
         return this.getRuleContext(0, EbnfContext);
     }
-    public actionBlock(): ActionBlockContext | null {
+
+    public actionBlock(): ActionBlockContext| null {
         return this.getRuleContext(0, ActionBlockContext);
     }
+
     public QUESTION(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.QUESTION, 0);
     }
-    public predicateOptions(): PredicateOptionsContext | null {
+
+    public predicateOptions(): PredicateOptionsContext| null {
         return this.getRuleContext(0, PredicateOptionsContext);
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_element;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterElement) {
-             listener.enterElement(this);
-        }
+        listener.enterElement?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitElement) {
-             listener.exitElement(this);
-        }
+        listener.exitElement?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitElement) {
             return visitor.visitElement(this);
@@ -5369,12 +5164,12 @@ export class ElementContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class PredicateOptionsContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public LT(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.LT, 0)!;
     }
@@ -5387,31 +5182,31 @@ export class PredicateOptionsContext extends antlr.ParserRuleContext {
 
         return this.getRuleContext(i, PredicateOptionContext);
     }
+
     public GT(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.GT, 0)!;
     }
     public COMMA(): antlr.TerminalNode[];
     public COMMA(i: number): antlr.TerminalNode | null;
     public COMMA(i?: number): antlr.TerminalNode | null | antlr.TerminalNode[] {
-    	if (i === undefined) {
-    		return this.getTokens(ANTLRv4Parser.COMMA);
-    	} else {
-    		return this.getToken(ANTLRv4Parser.COMMA, i);
-    	}
+        if (i === undefined) {
+            return this.getTokens(ANTLRv4Parser.COMMA);
+        } else {
+            return this.getToken(ANTLRv4Parser.COMMA, i);
+        }
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_predicateOptions;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterPredicateOptions) {
-             listener.enterPredicateOptions(this);
-        }
+        listener.enterPredicateOptions?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitPredicateOptions) {
-             listener.exitPredicateOptions(this);
-        }
+        listener.exitPredicateOptions?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitPredicateOptions) {
             return visitor.visitPredicateOptions(this);
@@ -5420,43 +5215,47 @@ export class PredicateOptionsContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class PredicateOptionContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
-    public elementOption(): ElementOptionContext | null {
+
+    public elementOption(): ElementOptionContext| null {
         return this.getRuleContext(0, ElementOptionContext);
     }
-    public identifier(): IdentifierContext | null {
+
+    public identifier(): IdentifierContext| null {
         return this.getRuleContext(0, IdentifierContext);
     }
+
     public ASSIGN(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.ASSIGN, 0);
     }
-    public actionBlock(): ActionBlockContext | null {
+
+    public actionBlock(): ActionBlockContext| null {
         return this.getRuleContext(0, ActionBlockContext);
     }
+
     public INT(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.INT, 0);
     }
+
     public STRING_LITERAL(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.STRING_LITERAL, 0);
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_predicateOption;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterPredicateOption) {
-             listener.enterPredicateOption(this);
-        }
+        listener.enterPredicateOption?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitPredicateOption) {
-             listener.exitPredicateOption(this);
-        }
+        listener.exitPredicateOption?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitPredicateOption) {
             return visitor.visitPredicateOption(this);
@@ -5465,40 +5264,43 @@ export class PredicateOptionContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class LabeledElementContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public identifier(): IdentifierContext {
         return this.getRuleContext(0, IdentifierContext)!;
     }
+
     public ASSIGN(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.ASSIGN, 0);
     }
+
     public PLUS_ASSIGN(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.PLUS_ASSIGN, 0);
     }
-    public atom(): AtomContext | null {
+
+    public atom(): AtomContext| null {
         return this.getRuleContext(0, AtomContext);
     }
-    public block(): BlockContext | null {
+
+    public block(): BlockContext| null {
         return this.getRuleContext(0, BlockContext);
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_labeledElement;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterLabeledElement) {
-             listener.enterLabeledElement(this);
-        }
+        listener.enterLabeledElement?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitLabeledElement) {
-             listener.exitLabeledElement(this);
-        }
+        listener.exitLabeledElement?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitLabeledElement) {
             return visitor.visitLabeledElement(this);
@@ -5507,31 +5309,31 @@ export class LabeledElementContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class EbnfContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public block(): BlockContext {
         return this.getRuleContext(0, BlockContext)!;
     }
-    public blockSuffix(): BlockSuffixContext | null {
+
+    public blockSuffix(): BlockSuffixContext| null {
         return this.getRuleContext(0, BlockSuffixContext);
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_ebnf;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterEbnf) {
-             listener.enterEbnf(this);
-        }
+        listener.enterEbnf?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitEbnf) {
-             listener.exitEbnf(this);
-        }
+        listener.exitEbnf?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitEbnf) {
             return visitor.visitEbnf(this);
@@ -5540,28 +5342,27 @@ export class EbnfContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class BlockSuffixContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public ebnfSuffix(): EbnfSuffixContext {
         return this.getRuleContext(0, EbnfSuffixContext)!;
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_blockSuffix;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterBlockSuffix) {
-             listener.enterBlockSuffix(this);
-        }
+        listener.enterBlockSuffix?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitBlockSuffix) {
-             listener.exitBlockSuffix(this);
-        }
+        listener.exitBlockSuffix?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitBlockSuffix) {
             return visitor.visitBlockSuffix(this);
@@ -5570,40 +5371,40 @@ export class BlockSuffixContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class EbnfSuffixContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
     public QUESTION(): antlr.TerminalNode[];
     public QUESTION(i: number): antlr.TerminalNode | null;
     public QUESTION(i?: number): antlr.TerminalNode | null | antlr.TerminalNode[] {
-    	if (i === undefined) {
-    		return this.getTokens(ANTLRv4Parser.QUESTION);
-    	} else {
-    		return this.getToken(ANTLRv4Parser.QUESTION, i);
-    	}
+        if (i === undefined) {
+            return this.getTokens(ANTLRv4Parser.QUESTION);
+        } else {
+            return this.getToken(ANTLRv4Parser.QUESTION, i);
+        }
     }
+
     public STAR(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.STAR, 0);
     }
+
     public PLUS(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.PLUS, 0);
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_ebnfSuffix;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterEbnfSuffix) {
-             listener.enterEbnfSuffix(this);
-        }
+        listener.enterEbnfSuffix?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitEbnfSuffix) {
-             listener.exitEbnfSuffix(this);
-        }
+        listener.exitEbnfSuffix?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitEbnfSuffix) {
             return visitor.visitEbnfSuffix(this);
@@ -5612,40 +5413,43 @@ export class EbnfSuffixContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class LexerAtomContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
-    public characterRange(): CharacterRangeContext | null {
+
+    public characterRange(): CharacterRangeContext| null {
         return this.getRuleContext(0, CharacterRangeContext);
     }
-    public terminalDef(): TerminalDefContext | null {
+
+    public terminalDef(): TerminalDefContext| null {
         return this.getRuleContext(0, TerminalDefContext);
     }
-    public notSet(): NotSetContext | null {
+
+    public notSet(): NotSetContext| null {
         return this.getRuleContext(0, NotSetContext);
     }
+
     public LEXER_CHAR_SET(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.LEXER_CHAR_SET, 0);
     }
-    public wildcard(): WildcardContext | null {
+
+    public wildcard(): WildcardContext| null {
         return this.getRuleContext(0, WildcardContext);
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_lexerAtom;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterLexerAtom) {
-             listener.enterLexerAtom(this);
-        }
+        listener.enterLexerAtom?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitLexerAtom) {
-             listener.exitLexerAtom(this);
-        }
+        listener.exitLexerAtom?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitLexerAtom) {
             return visitor.visitLexerAtom(this);
@@ -5654,37 +5458,39 @@ export class LexerAtomContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class AtomContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
-    public terminalDef(): TerminalDefContext | null {
+
+    public terminalDef(): TerminalDefContext| null {
         return this.getRuleContext(0, TerminalDefContext);
     }
-    public ruleref(): RulerefContext | null {
+
+    public ruleref(): RulerefContext| null {
         return this.getRuleContext(0, RulerefContext);
     }
-    public notSet(): NotSetContext | null {
+
+    public notSet(): NotSetContext| null {
         return this.getRuleContext(0, NotSetContext);
     }
-    public wildcard(): WildcardContext | null {
+
+    public wildcard(): WildcardContext| null {
         return this.getRuleContext(0, WildcardContext);
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_atom;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterAtom) {
-             listener.enterAtom(this);
-        }
+        listener.enterAtom?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitAtom) {
-             listener.exitAtom(this);
-        }
+        listener.exitAtom?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitAtom) {
             return visitor.visitAtom(this);
@@ -5693,31 +5499,31 @@ export class AtomContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class WildcardContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public DOT(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.DOT, 0)!;
     }
-    public elementOptions(): ElementOptionsContext | null {
+
+    public elementOptions(): ElementOptionsContext| null {
         return this.getRuleContext(0, ElementOptionsContext);
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_wildcard;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterWildcard) {
-             listener.enterWildcard(this);
-        }
+        listener.enterWildcard?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitWildcard) {
-             listener.exitWildcard(this);
-        }
+        listener.exitWildcard?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitWildcard) {
             return visitor.visitWildcard(this);
@@ -5726,34 +5532,35 @@ export class WildcardContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class NotSetContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public NOT(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.NOT, 0)!;
     }
-    public setElement(): SetElementContext | null {
+
+    public setElement(): SetElementContext| null {
         return this.getRuleContext(0, SetElementContext);
     }
-    public blockSet(): BlockSetContext | null {
+
+    public blockSet(): BlockSetContext| null {
         return this.getRuleContext(0, BlockSetContext);
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_notSet;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterNotSet) {
-             listener.enterNotSet(this);
-        }
+        listener.enterNotSet?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitNotSet) {
-             listener.exitNotSet(this);
-        }
+        listener.exitNotSet?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitNotSet) {
             return visitor.visitNotSet(this);
@@ -5762,12 +5569,12 @@ export class NotSetContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class BlockSetContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public LPAREN(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.LPAREN, 0)!;
     }
@@ -5780,31 +5587,31 @@ export class BlockSetContext extends antlr.ParserRuleContext {
 
         return this.getRuleContext(i, SetElementContext);
     }
+
     public RPAREN(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.RPAREN, 0)!;
     }
     public OR(): antlr.TerminalNode[];
     public OR(i: number): antlr.TerminalNode | null;
     public OR(i?: number): antlr.TerminalNode | null | antlr.TerminalNode[] {
-    	if (i === undefined) {
-    		return this.getTokens(ANTLRv4Parser.OR);
-    	} else {
-    		return this.getToken(ANTLRv4Parser.OR, i);
-    	}
+        if (i === undefined) {
+            return this.getTokens(ANTLRv4Parser.OR);
+        } else {
+            return this.getToken(ANTLRv4Parser.OR, i);
+        }
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_blockSet;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterBlockSet) {
-             listener.enterBlockSet(this);
-        }
+        listener.enterBlockSet?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitBlockSet) {
-             listener.exitBlockSet(this);
-        }
+        listener.exitBlockSet?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitBlockSet) {
             return visitor.visitBlockSet(this);
@@ -5813,40 +5620,43 @@ export class BlockSetContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class SetElementContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public TOKEN_REF(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.TOKEN_REF, 0);
     }
-    public elementOptions(): ElementOptionsContext | null {
+
+    public elementOptions(): ElementOptionsContext| null {
         return this.getRuleContext(0, ElementOptionsContext);
     }
+
     public STRING_LITERAL(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.STRING_LITERAL, 0);
     }
-    public characterRange(): CharacterRangeContext | null {
+
+    public characterRange(): CharacterRangeContext| null {
         return this.getRuleContext(0, CharacterRangeContext);
     }
+
     public LEXER_CHAR_SET(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.LEXER_CHAR_SET, 0);
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_setElement;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterSetElement) {
-             listener.enterSetElement(this);
-        }
+        listener.enterSetElement?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitSetElement) {
-             listener.exitSetElement(this);
-        }
+        listener.exitSetElement?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitSetElement) {
             return visitor.visitSetElement(this);
@@ -5855,25 +5665,29 @@ export class SetElementContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class BlockContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public LPAREN(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.LPAREN, 0)!;
     }
+
     public altList(): AltListContext {
         return this.getRuleContext(0, AltListContext)!;
     }
+
     public RPAREN(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.RPAREN, 0)!;
     }
+
     public COLON(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.COLON, 0);
     }
-    public optionsSpec(): OptionsSpecContext | null {
+
+    public optionsSpec(): OptionsSpecContext| null {
         return this.getRuleContext(0, OptionsSpecContext);
     }
     public ruleAction(): RuleActionContext[];
@@ -5888,16 +5702,15 @@ export class BlockContext extends antlr.ParserRuleContext {
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_block;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterBlock) {
-             listener.enterBlock(this);
-        }
+        listener.enterBlock?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitBlock) {
-             listener.exitBlock(this);
-        }
+        listener.exitBlock?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitBlock) {
             return visitor.visitBlock(this);
@@ -5906,34 +5719,35 @@ export class BlockContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class RulerefContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public RULE_REF(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.RULE_REF, 0)!;
     }
-    public argActionBlock(): ArgActionBlockContext | null {
+
+    public argActionBlock(): ArgActionBlockContext| null {
         return this.getRuleContext(0, ArgActionBlockContext);
     }
-    public elementOptions(): ElementOptionsContext | null {
+
+    public elementOptions(): ElementOptionsContext| null {
         return this.getRuleContext(0, ElementOptionsContext);
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_ruleref;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterRuleref) {
-             listener.enterRuleref(this);
-        }
+        listener.enterRuleref?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitRuleref) {
-             listener.exitRuleref(this);
-        }
+        listener.exitRuleref?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitRuleref) {
             return visitor.visitRuleref(this);
@@ -5942,37 +5756,36 @@ export class RulerefContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class CharacterRangeContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
     public STRING_LITERAL(): antlr.TerminalNode[];
     public STRING_LITERAL(i: number): antlr.TerminalNode | null;
     public STRING_LITERAL(i?: number): antlr.TerminalNode | null | antlr.TerminalNode[] {
-    	if (i === undefined) {
-    		return this.getTokens(ANTLRv4Parser.STRING_LITERAL);
-    	} else {
-    		return this.getToken(ANTLRv4Parser.STRING_LITERAL, i);
-    	}
+        if (i === undefined) {
+            return this.getTokens(ANTLRv4Parser.STRING_LITERAL);
+        } else {
+            return this.getToken(ANTLRv4Parser.STRING_LITERAL, i);
+        }
     }
+
     public RANGE(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.RANGE, 0)!;
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_characterRange;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterCharacterRange) {
-             listener.enterCharacterRange(this);
-        }
+        listener.enterCharacterRange?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitCharacterRange) {
-             listener.exitCharacterRange(this);
-        }
+        listener.exitCharacterRange?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitCharacterRange) {
             return visitor.visitCharacterRange(this);
@@ -5981,34 +5794,35 @@ export class CharacterRangeContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class TerminalDefContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public TOKEN_REF(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.TOKEN_REF, 0);
     }
-    public elementOptions(): ElementOptionsContext | null {
+
+    public elementOptions(): ElementOptionsContext| null {
         return this.getRuleContext(0, ElementOptionsContext);
     }
+
     public STRING_LITERAL(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.STRING_LITERAL, 0);
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_terminalDef;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterTerminalDef) {
-             listener.enterTerminalDef(this);
-        }
+        listener.enterTerminalDef?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitTerminalDef) {
-             listener.exitTerminalDef(this);
-        }
+        listener.exitTerminalDef?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitTerminalDef) {
             return visitor.visitTerminalDef(this);
@@ -6017,12 +5831,12 @@ export class TerminalDefContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class ElementOptionsContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public LT(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.LT, 0)!;
     }
@@ -6035,31 +5849,31 @@ export class ElementOptionsContext extends antlr.ParserRuleContext {
 
         return this.getRuleContext(i, ElementOptionContext);
     }
+
     public GT(): antlr.TerminalNode {
         return this.getToken(ANTLRv4Parser.GT, 0)!;
     }
     public COMMA(): antlr.TerminalNode[];
     public COMMA(i: number): antlr.TerminalNode | null;
     public COMMA(i?: number): antlr.TerminalNode | null | antlr.TerminalNode[] {
-    	if (i === undefined) {
-    		return this.getTokens(ANTLRv4Parser.COMMA);
-    	} else {
-    		return this.getToken(ANTLRv4Parser.COMMA, i);
-    	}
+        if (i === undefined) {
+            return this.getTokens(ANTLRv4Parser.COMMA);
+        } else {
+            return this.getToken(ANTLRv4Parser.COMMA, i);
+        }
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_elementOptions;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterElementOptions) {
-             listener.enterElementOptions(this);
-        }
+        listener.enterElementOptions?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitElementOptions) {
-             listener.exitElementOptions(this);
-        }
+        listener.exitElementOptions?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitElementOptions) {
             return visitor.visitElementOptions(this);
@@ -6068,40 +5882,43 @@ export class ElementOptionsContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class ElementOptionContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
-    public qualifiedIdentifier(): QualifiedIdentifierContext | null {
+
+    public qualifiedIdentifier(): QualifiedIdentifierContext| null {
         return this.getRuleContext(0, QualifiedIdentifierContext);
     }
-    public identifier(): IdentifierContext | null {
+
+    public identifier(): IdentifierContext| null {
         return this.getRuleContext(0, IdentifierContext);
     }
+
     public ASSIGN(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.ASSIGN, 0);
     }
+
     public STRING_LITERAL(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.STRING_LITERAL, 0);
     }
+
     public INT(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.INT, 0);
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_elementOption;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterElementOption) {
-             listener.enterElementOption(this);
-        }
+        listener.enterElementOption?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitElementOption) {
-             listener.exitElementOption(this);
-        }
+        listener.exitElementOption?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitElementOption) {
             return visitor.visitElementOption(this);
@@ -6110,31 +5927,31 @@ export class ElementOptionContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class IdentifierContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
+
     public RULE_REF(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.RULE_REF, 0);
     }
+
     public TOKEN_REF(): antlr.TerminalNode | null {
         return this.getToken(ANTLRv4Parser.TOKEN_REF, 0);
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_identifier;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterIdentifier) {
-             listener.enterIdentifier(this);
-        }
+        listener.enterIdentifier?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitIdentifier) {
-             listener.exitIdentifier(this);
-        }
+        listener.exitIdentifier?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitIdentifier) {
             return visitor.visitIdentifier(this);
@@ -6143,9 +5960,8 @@ export class IdentifierContext extends antlr.ParserRuleContext {
         }
     }
 }
-
-
 export class QualifiedIdentifierContext extends antlr.ParserRuleContext {
+
     public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
         super(parent, invokingState);
     }
@@ -6161,25 +5977,24 @@ export class QualifiedIdentifierContext extends antlr.ParserRuleContext {
     public DOT(): antlr.TerminalNode[];
     public DOT(i: number): antlr.TerminalNode | null;
     public DOT(i?: number): antlr.TerminalNode | null | antlr.TerminalNode[] {
-    	if (i === undefined) {
-    		return this.getTokens(ANTLRv4Parser.DOT);
-    	} else {
-    		return this.getToken(ANTLRv4Parser.DOT, i);
-    	}
+        if (i === undefined) {
+            return this.getTokens(ANTLRv4Parser.DOT);
+        } else {
+            return this.getToken(ANTLRv4Parser.DOT, i);
+        }
     }
     public override get ruleIndex(): number {
         return ANTLRv4Parser.RULE_qualifiedIdentifier;
     }
+
     public override enterRule(listener: ANTLRv4ParserListener): void {
-        if(listener.enterQualifiedIdentifier) {
-             listener.enterQualifiedIdentifier(this);
-        }
+        listener.enterQualifiedIdentifier?.(this);
     }
+
     public override exitRule(listener: ANTLRv4ParserListener): void {
-        if(listener.exitQualifiedIdentifier) {
-             listener.exitQualifiedIdentifier(this);
-        }
+        listener.exitQualifiedIdentifier?.(this);
     }
+
     public override accept<Result>(visitor: ANTLRv4ParserVisitor<Result>): Result | null {
         if (visitor.visitQualifiedIdentifier) {
             return visitor.visitQualifiedIdentifier(this);

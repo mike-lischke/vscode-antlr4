@@ -15,6 +15,7 @@ of the outcome.
 | [0007](0007-webview-scripts-are-a-separate-browser-project.md) | Webview scripts are a separate browser project |
 | [0008](0008-esm-extension-entry-point.md) | The extension entry point is an ES module |
 | [0009](0009-webview-scripts-are-bundled-by-vite.md) | Webview scripts are bundled by Vite |
+| [0010](0010-target-code-generation-uses-antlr-ng.md) | Target code generation uses antlr-ng in-process |
 
 The operational rules for agents and contributors are in [../../AGENTS.md](../../AGENTS.md) and
 [../../.github/copilot-instructions.md](../../.github/copilot-instructions.md); the ADRs explain *why* those rules
