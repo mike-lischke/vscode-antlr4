@@ -25,7 +25,7 @@ suppressions, disabled rules, skipped tests or relaxed compiler options.
 
 - Runs `npm run tsc:native -- -b` (native TypeScript 7 CLI from `typescript-native`; type-checks the root project and
   compiles the referenced `src/webview-scripts` project into `out/src/webview-scripts`) and then bundles
-  `src/extension.ts` with Vite (`vite.config.ts`) into `out/main.cjs` as a CommonJS library build with `vscode` and
+  `src/extension.ts` with Vite (`vite.config.ts`) into `out/main.mjs` as an ES module library build with `vscode` and
   Node builtins external and `emptyOutDir: false`. Collect all errors and fix them.
 - Common causes: missing `.js` extension in relative imports, missing `import type` for type-only imports, nullable
   values used without a check, unused imports/variables, wrong types in generic helpers, duplicated types in

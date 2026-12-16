@@ -9,8 +9,8 @@ import { TreeItem, TreeItemCollapsibleState, Command, Uri } from "vscode";
 export class LexerSymbolItem extends TreeItem {
 
     public override iconPath = {
-        light: Uri.file(path.join(__dirname, "..", "misc", "token-light.svg")),
-        dark: Uri.file(path.join(__dirname, "..", "misc", "token-dark.svg")),
+        light: Uri.file(path.join(import.meta.dirname, "..", "misc", "token-light.svg")),
+        dark: Uri.file(path.join(import.meta.dirname, "..", "misc", "token-dark.svg")),
     };
 
     public override contextValue = "lexerSymbols";

@@ -19,13 +19,13 @@
     },
     "homepage": "http://www.soft-gems.net",
     "engines": {
-        "vscode": "^1.92.0"
+        "vscode": "^1.100.0"
     },
     "categories": [
         "Programming Languages",
         "Debuggers"
     ],
-    "main": "./out/main.cjs",
+    "main": "./out/main.mjs",
     "type": "module",
     "activationEvents": [
         "onLanguage:antlr-injection"

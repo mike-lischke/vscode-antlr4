@@ -11,7 +11,7 @@
             ],
             "sourceMaps": true,
             "outFiles": [
-                "${workspaceFolder}/out/main.cjs"
+                "${workspaceFolder}/out/main.mjs"
             ],
             "preLaunchTask": "build",
             "trace": false,

@@ -55,7 +55,7 @@ target parser generation), `antlr4-c3` (symbol tables and code completion) and `
 ## Quality gates
 
 - `npm run lint` (ESLint with `eslint.config.mjs` over `src/**/*.ts`), `npm run build` (`tsc -b` via the
-  `typescript-native` TypeScript 7 CLI, then `vite build` to `out/main.cjs`) and `npm run test` (Vitest over
+  `typescript-native` TypeScript 7 CLI, then `vite build` to `out/main.mjs`) and `npm run test` (Vitest over
   `tests/backend`) are the checks for a change. Run them after changes and keep them clean for the code you touch.
 - Keep the linter clean. Fix findings in the code instead of disabling rules; do not add new `eslint-disable`,
   `@ts-ignore`, `@ts-expect-error` or `any` without asking.

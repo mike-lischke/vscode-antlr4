@@ -12,14 +12,20 @@ export default defineConfig({
         sourcemap: false,
         lib: {
             entry: "src/extension.ts",
-            formats: ["cjs"],
+            formats: ["es"],
             fileName: () => {
-                return "main.cjs";
+                return "main.mjs";
             },
         },
         rollupOptions: {
             external: (id) => {
                 return id === "vscode" || isBuiltin(id);
+            },
+            output: {
+                // Bundled CommonJS dependencies still call require() for Node builtins. The extension itself is an
+                // ES module, which has no require, so provide one for those calls.
+                banner: "import { createRequire } from \"node:module\";\n"
+                    + "const require = createRequire(import.meta.url);",
             },
         },
     },

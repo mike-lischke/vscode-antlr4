@@ -13,6 +13,7 @@ of the outcome.
 | [0005](0005-antlr-parser-is-generated-and-checked-in.md) | The ANTLRv4 parser is generated and checked in |
 | [0006](0006-tests-target-the-vscode-independent-backend.md) | Tests target the VS Code-independent backend |
 | [0007](0007-webview-scripts-are-a-separate-browser-project.md) | Webview scripts are a separate browser project |
+| [0008](0008-esm-extension-entry-point.md) | The extension entry point is an ES module |
 
 The operational rules for agents and contributors are in [../../AGENTS.md](../../AGENTS.md) and
 [../../.github/copilot-instructions.md](../../.github/copilot-instructions.md); the ADRs explain *why* those rules

@@ -6,11 +6,11 @@
 ## Context
 
 The extension renders ATN graphs, call graphs, parse trees and the graph export helpers inside VS Code webviews.
-Those scripts run in a browser iframe: no Node.js builtins, no CommonJS and no `vscode` module at runtime. D3 is
+Those scripts run in a browser iframe: no Node.js builtins or module loading and no `vscode` module at runtime. D3 is
 loaded into the webview as a global script from `node_modules/d3/dist/d3.js`, and the only VS Code bridge is
 `acquireVsCodeApi()` (typed as `IVSCode` in `src/webview-scripts/types.ts`). At the same time the scripts share data
 shapes with the backend and frontend (`SymbolKind`, ATN state types, message payloads). They cannot be part of the
-CommonJS bundle of the extension entry point.
+extension bundle that runs in the extension host.
 
 ## Decision
 
@@ -44,4 +44,4 @@ CommonJS bundle of the extension entry point.
   extra Vite configuration and different script loading in the webview HTML; not needed while D3 is the only
   third-party global besides the vendored railroad library.
 - **Keep the webview scripts inside the extension bundle.** Not possible: the webview iframe has no access to the
-  extension's CommonJS module context.
+  extension's module context.

@@ -38,8 +38,8 @@ export class ActionChildEntry extends TreeItem implements IRangeHolder {
         if (baseName) {
             this.contextValue = baseName;
             this.iconPath = {
-                light: Uri.file(path.join(__dirname, "..", "misc", baseName + "-light.svg")),
-                dark: Uri.file(path.join(__dirname, "..", "misc", baseName + "-dark.svg")),
+                light: Uri.file(path.join(import.meta.dirname, "..", "misc", baseName + "-light.svg")),
+                dark: Uri.file(path.join(import.meta.dirname, "..", "misc", baseName + "-dark.svg")),
             };
         }
     }

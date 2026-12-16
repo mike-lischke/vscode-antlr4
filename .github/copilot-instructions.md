@@ -4,9 +4,9 @@ description: Project-wide engineering guidelines for the vscode-antlr4 VS Code e
 
 # vscode-antlr4 — Project Instructions
 
-`vscode-antlr4` is the VS Code extension for ANTLR4 grammar files (`.g`, `.g4`). It targets VS Code `^1.92.0` and is
-written in TypeScript as an ESM package (`"type": "module"`) whose extension entry point is bundled by Vite into
-CommonJS `out/main.cjs`. It builds on `antlr4ng` (ANTLR4 runtime), the `antlr4ng-cli` ANTLR4 tool jar (grammar parsing
+`vscode-antlr4` is the VS Code extension for ANTLR4 grammar files (`.g`, `.g4`). It targets VS Code `^1.100.0` and is
+written in TypeScript as an ESM package (`"type": "module"`) whose extension entry point is bundled by Vite into the
+ES module `out/main.mjs`. It builds on `antlr4ng` (ANTLR4 runtime), the `antlr4ng-cli` ANTLR4 tool jar (grammar parsing
 and target parser generation), `antlr4-c3` (symbol tables and code completion), `antlr-format` (grammar formatting),
 `@unicode/unicode-15.1.0` (character sets for sentence generation), `d3` (visualizations) and the VS Code debug
 adapter packages.
@@ -202,14 +202,15 @@ Follow `eslint.config.mjs` and `tsconfig.json`; the rules below capture what the
 
 `npm run build` runs `npm run tsc:native -- -b` (the native TypeScript 7 CLI from the `typescript-native` alias, which
 type-checks the root project and compiles the referenced `src/webview-scripts` project into `out/src/webview-scripts`)
-and then bundles `src/extension.ts` with Vite (`vite.config.ts`) into `out/main.cjs` as a CommonJS library build with
+and then bundles `src/extension.ts` with Vite (`vite.config.ts`) into `out/main.mjs` as an ES module library build with
 `vscode` and Node builtins external and `emptyOutDir: false`, so the emitted webview scripts survive. The extension
-package entry is `./out/main.cjs` in `package.json`. The `typescript` 6.0.3 package remains installed because
-`typescript-eslint` uses its API.
+package entry is `./out/main.mjs` in `package.json`; the ESM entry point requires VS Code 1.100 or newer (see
+[doc/adr/0008](../doc/adr/0008-esm-extension-entry-point.md)) and the code therefore uses `import.meta.dirname` instead
+of `__dirname`. The `typescript` 6.0.3 package remains installed because `typescript-eslint` uses its API.
 
-CI (`.github/workflows/nodejs.yml`) runs on push/pull request to `master` with Node 24.x and 26.x: `npm ci`,
-`npm run build --if-present` and `npm test`. The generated ANTLRv4 parser is checked in, so a clean checkout needs no
-generation step; the runner's JDK is used by the target-generation tests.
+CI (`.github/workflows/nodejs.yml`) runs on push/pull request to `main` with Node 24.x and 26.x: `npm ci`,
+`npm run lint`, `npm run build --if-present` and `npm test`. The generated ANTLRv4 parser is checked in, so a clean
+checkout needs no generation step; the runner's JDK is used by the target-generation tests.
 
 ---
 

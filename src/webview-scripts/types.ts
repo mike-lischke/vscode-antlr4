@@ -64,7 +64,7 @@ export interface IIndexRange {
 
 /**
  * This interface is a duplicate of the same named interface in src/types.ts. We need the duplication
- * because it's used both, in the (CommonJS) extension code and the (ESM) webview code.
+ * because it's used both, in the extension code and in the webview code.
  */
 export interface IParseTreeNode {
     type: "rule" | "terminal" | "error";
