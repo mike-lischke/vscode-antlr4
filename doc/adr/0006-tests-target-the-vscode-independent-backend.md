@@ -1,0 +1,53 @@
+# 0006 — Tests target the VS Code-independent backend
+
+- **Status:** Accepted
+- **Date:** 2026-12-16
+
+## Context
+
+The extension separates a VS Code-independent backend (`src/backend/`) from the VS Code glue (`src/frontend/`,
+`src/ExtensionHost.ts`, `src/extension.ts`). The backend owns grammar parsing, symbol tables, diagnostics, completion,
+formatting, parser generation, debugging and the data for the webviews. The `vscode` module can only be loaded inside
+an extension host, and an extension-host test harness is heavy and slow. The existing suite in `tests/backend/`
+already drives the backend directly with real grammar files.
+
+## Decision
+
+- Tests live in `tests/backend/*.spec.ts` and run in plain Node with Vitest (node environment, `isolate: false`, pooled
+  threads, 30 s timeout; see [0003](0003-vitest-vite-and-tsx-tooling.md)). Specs import
+  `describe`/`it`/`expect`/hooks from `"vitest"`.
+- Tests instantiate `new AntlrFacade(".", process.cwd())`, use paths relative to the repository root (for example
+  `tests/backend/test-data/TParser.g4`) and call `AntlrFacade.initialize()` in `beforeAll` when the test relies on the
+  static symbol/sentence initialization.
+- Fixture grammars and inputs live under `tests/backend/test-data/`. Tests that generate target code write into
+  temporary folders in the repository root (`generated-general`, `generated-atn`, `generated-debugger`), release the
+  grammars with `backend.releaseGrammar(...)` and remove the folder again in `afterEach`/`finally`
+  (`fs.rmSync(..., { recursive: true, force: true })`).
+- Because `isolate: false` shares modules and static caches between spec files, tests reset their own state and must
+  not depend on execution order.
+- Assertions check concrete values: symbol names and kinds, definition ranges, diagnostics, generated files, ATN
+  nodes/links, RRD scripts and parse trees. The repository does not use snapshot tests. Sentence generation is random;
+  its spec is currently skipped with `describe.skip` (inherited from the Jest suite) and is not part of the gate.
+- `src/backend/` never imports `vscode`. That boundary is what keeps the suite runnable without a VS Code instance and
+  is enforced in review.
+- `npm run test` is the CI gate and runs without coverage. `npm run local-test` uses the V8 coverage provider with the
+  thresholds inherited from the former Jest configuration; they are currently not met and not enforced in CI.
+
+## Consequences
+
+- The suite runs in a few seconds on every change and needs no VS Code, display or Electron. The generation specs
+  need a JDK ([0005](0005-antlr-parser-is-generated-and-checked-in.md)).
+- The frontend providers, the debug adapter and the webview scripts have no automated tests; they are verified manually
+  or by review. The only frontend-adjacent coverage is the implicit one through the backend contract.
+- The legacy coverage thresholds need a deliberate decision (raise coverage or lower thresholds) before they can become
+  a gate.
+- Cleanup discipline is mandatory: leaked grammars or generated folders in one spec affect later specs.
+
+## Alternatives
+
+- **Run tests in the VS Code extension host (`@vscode/test-electron`).** Enables provider tests, but requires Electron,
+  a display and a much slower loop; not suitable as the default unit suite.
+- **Mock the `vscode` module.** The backend avoids the import; mocking would hide boundary violations instead of
+  exposing them.
+- **Snapshot tests for graphs and parse trees.** Rejected; snapshots churn with unrelated output changes and hide
+  semantic differences. Concrete assertions are used instead.
