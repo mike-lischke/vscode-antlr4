@@ -1,6 +1,6 @@
 # 0007 — Webview scripts are a separate browser project
 
-- **Status:** Accepted
+- **Status:** Superseded by [0009](0009-webview-scripts-are-bundled-by-vite.md)
 - **Date:** 2026-12-16
 
 ## Context

@@ -475,7 +475,7 @@ export class GrammarParserInterpreter extends ParserInterpreter {
         }
 
         // Implicit literals don't have a symbolic name.
-        // Therefor we do another search run here for the literal "name".
+        // Therefore we do another search run here for the literal "name".
         for (let i = 0; i <= vocab.maxTokenType; ++i) {
             if (vocab.getLiteralName(i) === tokenName) {
                 return i;

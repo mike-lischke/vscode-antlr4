@@ -32,7 +32,7 @@ For every change, check:
    `GrammarDebugger` must keep error messages, diagnostic types and result shapes compatible with existing behavior.
    Temporary output folders and loaded grammar references must be cleaned up/released.
 6. **Shared types** — `src/types.ts` and `src/webview-scripts/types.ts` keep duplicated interfaces in sync, and
-   webview scripts stay browser-compatible (no Node APIs; separate `src/webview-scripts/tsconfig.json`).
+   webview scripts stay browser-compatible (no Node APIs; only type imports from `vscode`/`d3`).
 7. **Conventions** — follow `.github/copilot-instructions.md`: 4 spaces, 120 columns, double quotes, semicolons,
    braces on every block, explicit accessibility, fields before constructors before methods, no `any`, no underscores
    in new identifiers, relative imports with `.js`, JSDoc on public API without types.

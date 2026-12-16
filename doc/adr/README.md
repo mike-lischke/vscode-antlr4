@@ -14,6 +14,7 @@ of the outcome.
 | [0006](0006-tests-target-the-vscode-independent-backend.md) | Tests target the VS Code-independent backend |
 | [0007](0007-webview-scripts-are-a-separate-browser-project.md) | Webview scripts are a separate browser project |
 | [0008](0008-esm-extension-entry-point.md) | The extension entry point is an ES module |
+| [0009](0009-webview-scripts-are-bundled-by-vite.md) | Webview scripts are bundled by Vite |
 
 The operational rules for agents and contributors are in [../../AGENTS.md](../../AGENTS.md) and
 [../../.github/copilot-instructions.md](../../.github/copilot-instructions.md); the ADRs explain *why* those rules

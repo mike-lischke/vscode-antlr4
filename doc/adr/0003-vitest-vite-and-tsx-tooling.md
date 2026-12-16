@@ -1,6 +1,6 @@
 # 0003 — Vitest, Vite and tsx replace the Jest/esbuild toolchain
 
-- **Status:** Accepted; the CommonJS bundling format is superseded by [0008](0008-esm-extension-entry-point.md)
+- **Status:** Accepted; the CommonJS bundling format is superseded by [0008](0008-esm-extension-entry-point.md); the separate webview output and `emptyOutDir: false` are superseded by [0009](0009-webview-scripts-are-bundled-by-vite.md)
 - **Date:** 2026-12-16
 
 ## Context

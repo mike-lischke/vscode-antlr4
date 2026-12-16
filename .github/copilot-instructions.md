@@ -42,9 +42,9 @@ redirection or heredocs. Shell commands run the project's tooling only. The rule
   debug adapter (`AntlrDebugAdapter`), `FrontendUtils`, `Log`, `Signal`, `ProgressIndicator` and `webviews/` panel
   providers.
 - `src/webview-scripts/` is the browser-side TypeScript for the webviews: ATN graph renderer, call graph renderer,
-  parse tree renderer, graph export and shared webview types. The providers load the emitted scripts from
-  `out/src/webview-scripts/*.js` via `FrontendUtils.getOutPath`. The project has its own
-  `src/webview-scripts/tsconfig.json` (referenced from the root `tsconfig.json`).
+  parse tree renderer, graph export and shared webview types. The providers load the Vite-bundled scripts from
+  `out/webview-scripts/*.mjs` via `FrontendUtils.getOutPath`. Webview scripts are included in the root `tsconfig.json`
+  and bundled as separate ES module entries by Vite (`vite.config.ts`).
 - `src/parser/` holds the checked-in generated ANTLRv4 lexer/parser/listener/visitor (`ANTLRv4Lexer.ts`,
   `ANTLRv4Parser.ts`, `ANTLRv4ParserListener.ts`, `ANTLRv4ParserVisitor.ts`, `LexBasic.ts`, matching `.interp`/`.tokens`
   files) and the hand-written `LexerAdaptor.ts` base class of the generated lexer. The generated files are produced by
@@ -54,8 +54,7 @@ redirection or heredocs. Shell commands run the project's tooling only. The rule
 - `misc/` (repository root) holds CSS, SVG/PNG assets and the vendored `railroad-diagrams.js` copied with the extension
   (not bundled by Vite).
 - `src/types.ts` holds shared backend/frontend types, enums and option interfaces. `src/webview-scripts/types.ts`
-  duplicates several data-shape interfaces for the webview context (the extension bundle and webview scripts use
-  different module formats); keep duplicated interfaces in sync.
+  duplicates several data-shape interfaces for the browser-side webview context; keep duplicated interfaces in sync.
 - `grammars/` holds the active ANTLR4 grammar of the ANTLR4 language itself: `ANTLRv4Lexer.g4`, `ANTLRv4Parser.g4` and
   `LexBasic.g4`.
 - `tests/backend/` holds the Vitest specs (`*.spec.ts`), test grammars and inputs in `test-data/`, and `test-helpers.ts`.
@@ -140,8 +139,8 @@ Follow `eslint.config.mjs` and `tsconfig.json`; the rules below capture what the
   introduce path aliases.
 - Keep nullability explicit. `strictNullChecks` is on and the lint config rejects unnecessary conditionals
   (`no-unnecessary-condition`); don't paper over real bugs with `??` or wrong type assertions.
-- `src/webview-scripts/` runs in the browser: import only types from `vscode`/`d3`, use `import type` where possible,
-  and do not pull Node.js APIs into that project.
+- `src/webview-scripts/` runs in the browser: import only types from `vscode`/`d3` using `import type`, and do not
+  pull Node.js APIs or runtime `vscode`/`d3` imports into those scripts.
 - When a shared shape changes, update both `src/types.ts` and the matching duplicate in
   `src/webview-scripts/types.ts`.
 
@@ -201,10 +200,9 @@ Follow `eslint.config.mjs` and `tsconfig.json`; the rules below capture what the
 | Publish to the Marketplace | `npm run publish` |
 
 `npm run build` runs `npm run tsc:native -- -b` (the native TypeScript 7 CLI from the `typescript-native` alias, which
-type-checks the root project and compiles the referenced `src/webview-scripts` project into `out/src/webview-scripts`)
-and then bundles `src/extension.ts` with Vite (`vite.config.ts`) into `out/main.mjs` as an ES module library build with
-`vscode` and Node builtins external and `emptyOutDir: false`, so the emitted webview scripts survive. The extension
-package entry is `./out/main.mjs` in `package.json`; the ESM entry point requires VS Code 1.100 or newer, and
+type-checks the root project without emitting files) and then bundles `src/extension.ts` and the webview scripts with
+Vite (`vite.config.ts`) into `out/main.mjs` and `out/webview-scripts/*.mjs` as ES module builds with `vscode` and Node
+builtins external. The extension package entry is `./out/main.mjs` in `package.json`; the ESM entry point requires VS Code 1.100 or newer, and
 `engines.vscode` is currently `^1.150.0` to match `@types/vscode` (see
 [doc/adr/0008](../doc/adr/0008-esm-extension-entry-point.md)). The code uses `import.meta.dirname` instead of
 `__dirname`. The `typescript` 6.0.3 package remains installed because `typescript-eslint` uses its API.

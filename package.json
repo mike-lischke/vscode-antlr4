@@ -592,14 +592,15 @@
     "scripts": {
         "publish": "vsce publish",
         "package": "vsce package",
-        "vscode:prepublish": "npm run build",
+        "vscode:prepublish": "npm run build:package",
         "test": "vitest run --no-watch --no-coverage",
         "test-coverage": "vitest run --no-watch --coverage",
         "generate": "antlr4ng -Dlanguage=TypeScript -visitor -Xexact-output-dir grammars/LexBasic.g4 grammars/ANTLRv4Lexer.g4 grammars/ANTLRv4Parser.g4 -o src/parser",
         "lint": "eslint \"./src/**/*.ts\"",
         "tsc:native": "node ./node_modules/typescript-native/bin/tsc",
-        "build": "npm run tsc:native -- -b && vite build",
-        "build-watch": "npm run tsc:native -- -b && vite build --watch"
+        "build": "npm run tsc:native -- -b && vite build --mode debug",
+        "build:package": "npm run tsc:native -- -b && vite build --mode production",
+        "build-watch": "npm run tsc:native -- -b && vite build --watch --mode debug"
     },
     "dependencies": {
         "@unicode/unicode-15.1.0": "2.1.1",

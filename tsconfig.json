@@ -17,17 +17,13 @@
             "node",
         ],
     },
-    "references": [
-        { // Webview scripts need a different module type (esm), so they are handled as a separate (sub) project.
-            "path": "src/webview-scripts"
-        }
-    ],
     "compileOnSave": true,
     "include": [
         "src/*.ts",
         "src/backend/**/*.ts",
         "src/frontend/**/*.ts",
         "src/parser/*.ts",
+        "src/webview-scripts/**/*.ts",
         "tests/**/*.ts"
     ],
     "exclude": [

@@ -5,10 +5,10 @@
 
 // Types for use in webview modules.
 
-import { Uri } from "vscode";
+import type { Uri } from "vscode";
 
-import { SimulationLinkDatum, SimulationNodeDatum } from "d3";
-import { SymbolKind } from "../types.js";
+import type { SimulationLinkDatum, SimulationNodeDatum } from "d3";
+import type { SymbolKind } from "../types.js";
 
 export type IWebviewMessage = Record<string, unknown>;
 

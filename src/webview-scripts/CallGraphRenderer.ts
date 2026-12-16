@@ -3,7 +3,7 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
-import { ICallGraphEntry, IVSCode } from "./types.js";
+import type { ICallGraphEntry, IVSCode } from "./types.js";
 import { SymbolKind } from "../types.js";
 
 interface ICallGraphRenderNode extends ICallGraphEntry {

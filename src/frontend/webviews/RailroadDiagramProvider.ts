@@ -22,7 +22,7 @@ export class RailroadDiagramProvider extends WebviewProvider {
         const diagramScriptPath = FrontendUtils.getMiscPath("railroad-diagrams.js", this.context, webview);
         const diagramImports = `import { Start, Choice, ComplexDiagram, Diagram, Sequence, Stack, ` +
             `Comment, Terminal, NonTerminal, Optional, ZeroOrMore, OneOrMore, Options } from "${diagramScriptPath}";\n`;
-        const exportScriptPath = FrontendUtils.getOutPath("src/webview-scripts/GraphExport.js", this.context,
+        const exportScriptPath = FrontendUtils.getOutPath("webview-scripts/GraphExport.mjs", this.context,
             webview);
         const stripPattern = new RegExp(workspace.getConfiguration("antlr4.rrd").get<string>("stripNamePart") ?? "");
         const wrapAfter = workspace.getConfiguration("antlr4.rrd").get<number>("wrapAfter") ?? 0;

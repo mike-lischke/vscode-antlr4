@@ -18,16 +18,16 @@ Install both compilers as dev dependencies:
 "typescript-native": "npm:typescript@7.0.2", // the tsc used by the npm scripts
 ```
 
-The `tsc:native` script calls the native compiler explicitly, and `build` runs it with `-b` for the root project and the
-referenced `src/webview-scripts` project before Vite bundles the extension.
+The `tsc:native` script calls the native compiler explicitly, and `build` runs it with `-b` for the root project,
+including the webview scripts, before Vite bundles the extension and webview entries.
 
 ## Consequences
 
 - `npm run build` and `npm run tsc:native -- -b` use TypeScript 7 and stay fast enough to run before every change.
 - `npx tsc --version` reports the 6.x compiler, because that is the `typescript` package. The native one is reached
   through `typescript-native`; `npm run tsc:native -- --version` is the reliable check.
-- `tsconfig.json` sets `strict: true`, explicit `types` and a `references` entry for the webview project, so both
-  compilers see the same configuration.
+- `tsconfig.json` sets `strict: true`, explicit `types` and includes all projects, so both compilers see the same
+  configuration.
 - The alias is upgraded deliberately: bumping one compiler without the other is a two-line change, not an accident of
   `npm update`.
 

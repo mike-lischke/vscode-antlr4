@@ -3,12 +3,13 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
-import { Uri } from "vscode";
+import type { Uri } from "vscode";
 
-import {
+import type {
     IATNGraphData, IATNNode, IATNGraphLayoutNode, IATNLink, IATNGraphLayoutLink, IATNGraphRendererData, IVSCode,
-    IATNGraphUpdateMessageData, IATNStateSaveMessage, ATNStateType,
+    IATNGraphUpdateMessageData, IATNStateSaveMessage,
 } from "./types.js";
+import { ATNStateType } from "./types.js";
 
 const stateType = [
     {  // Pretend that this state type is a rule. It's normally the INVALID state type.

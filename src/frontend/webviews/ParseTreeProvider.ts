@@ -23,9 +23,9 @@ export class ParseTreeProvider extends WebviewProvider implements IDebuggerConsu
     public override generateContent(webview: Webview, uri: Uri, _options: IWebviewShowOptions): string {
         const graph = this.debugger.currentParseTree;
 
-        const rendererScriptPath = FrontendUtils.getOutPath("src/webview-scripts/ParseTreeRenderer.js", this.context,
+        const rendererScriptPath = FrontendUtils.getOutPath("webview-scripts/ParseTreeRenderer.mjs", this.context,
             webview);
-        const exportScriptPath = FrontendUtils.getOutPath("src/webview-scripts/GraphExport.js", this.context,
+        const exportScriptPath = FrontendUtils.getOutPath("webview-scripts/GraphExport.mjs", this.context,
             webview);
         const graphLibPath = FrontendUtils.getNodeModulesPath(webview, "d3/dist/d3.js", this.context);
 

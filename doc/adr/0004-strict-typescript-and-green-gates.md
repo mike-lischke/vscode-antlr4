@@ -12,8 +12,8 @@ new regressions indistinguishable from old findings, so nobody fixes either.
 
 ## Decision
 
-- `strict: true` (plus `noImplicitOverride`) in both TypeScript projects: the root `tsconfig.json` (backend, frontend,
-  parser, tests) and `src/webview-scripts/tsconfig.json`.
+- `strict: true` (plus `noImplicitOverride`) in the root `tsconfig.json` (backend, frontend, parser, webview scripts,
+  tests).
 - `eslint.config.mjs` is taken over from the `antlr4ng` reference repository: flat config for ESLint 10 with
   `recommended`, typescript-eslint `strictTypeChecked` and `stylisticTypeChecked`, `eslint-plugin-jsdoc`, stylistic
   rules (120 columns, 4-space indentation, double quotes, braces, padding around returns, naming convention,

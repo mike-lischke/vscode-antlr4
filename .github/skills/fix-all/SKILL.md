@@ -23,15 +23,14 @@ suppressions, disabled rules, skipped tests or relaxed compiler options.
 
 ## Stage 1: Build and type check (`npm run build`)
 
-- Runs `npm run tsc:native -- -b` (native TypeScript 7 CLI from `typescript-native`; type-checks the root project and
-  compiles the referenced `src/webview-scripts` project into `out/src/webview-scripts`) and then bundles
-  `src/extension.ts` with Vite (`vite.config.ts`) into `out/main.mjs` as an ES module library build with `vscode` and
-  Node builtins external and `emptyOutDir: false`. Collect all errors and fix them.
+- Runs `npm run tsc:native -- -b` (native TypeScript 7 CLI from `typescript-native`; type-checks the root project,
+  including `src/webview-scripts`, without emitting files) and then bundles `src/extension.ts` and the webview scripts
+  with Vite (`vite.config.ts`) into `out/main.mjs` and `out/webview-scripts/*.mjs` as ES module builds with `vscode`
+  and Node builtins external. Collect all errors and fix them.
 - Common causes: missing `.js` extension in relative imports, missing `import type` for type-only imports, nullable
   values used without a check, unused imports/variables, wrong types in generic helpers, duplicated types in
-  `src/types.ts` versus `src/webview-scripts/types.ts` drifting apart, and changes that compile in the root project but
-  not in the separate `src/webview-scripts/tsconfig.json` (webview scripts are browser code; only type imports from
-  `vscode`/`d3` are available there).
+  `src/types.ts` versus `src/webview-scripts/types.ts` drifting apart, and Node.js APIs or runtime `vscode`/`d3`
+  imports in webview scripts (they are browser code).
 - Do not "fix" errors by widening types to `any`, weakening strict options (`strict`, `noImplicitOverride`), or adding
   `@ts-ignore`/`@ts-expect-error`. If a suppression seems necessary, stop and ask the user.
 - Re-run until the build succeeds.

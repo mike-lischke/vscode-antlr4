@@ -27,9 +27,9 @@ export class CallGraphProvider extends WebviewProvider {
             });
         }
 
-        const rendererScriptPath = FrontendUtils.getOutPath("src/webview-scripts/CallGraphRenderer.js", this.context,
+        const rendererScriptPath = FrontendUtils.getOutPath("webview-scripts/CallGraphRenderer.mjs", this.context,
             webview);
-        const exportScriptPath = FrontendUtils.getOutPath("src/webview-scripts/GraphExport.js", this.context,
+        const exportScriptPath = FrontendUtils.getOutPath("webview-scripts/GraphExport.mjs", this.context,
             webview);
         const graphLibPath = FrontendUtils.getNodeModulesPath(webview, "d3/dist/d3.js", this.context);
         const nonce = this.generateNonce();

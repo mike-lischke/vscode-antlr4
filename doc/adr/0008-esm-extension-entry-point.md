@@ -24,8 +24,8 @@ CommonJS-only globals (`__dirname`) in the code.
   a `createRequire(import.meta.url)` banner at the top of the bundle; the entry point itself is a pure ES module.
 - The extension stays Node-only: it uses `fs`, `child_process` and Java for parser generation and has no `browser`
   entry, so the missing ESM support of the web worker extension host does not affect it.
-- The webview scripts remain separate unbundled ESM emitted by `tsc`
-  ([0007](0007-webview-scripts-are-a-separate-browser-project.md)); the extension bundle does not contain them.
+- The webview scripts are built by Vite as additional browser ESM entries
+  ([0009](0009-webview-scripts-are-bundled-by-vite.md)); the extension bundle does not contain them.
 
 ## Consequences
 

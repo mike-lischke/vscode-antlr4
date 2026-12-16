@@ -55,9 +55,9 @@ export class ATNGraphProvider extends WebviewProvider {
         const graphData = this.prepareRenderData(uri);
 
         const basePath = FrontendUtils.getOutPath("", this.context, webview) + "/";
-        const rendererScriptPath = FrontendUtils.getOutPath("src/webview-scripts/ATNGraphRenderer.js", this.context,
+        const rendererScriptPath = FrontendUtils.getOutPath("webview-scripts/ATNGraphRenderer.mjs", this.context,
             webview);
-        const exportScriptPath = FrontendUtils.getOutPath("src/webview-scripts/GraphExport.js", this.context,
+        const exportScriptPath = FrontendUtils.getOutPath("webview-scripts/GraphExport.mjs", this.context,
             webview);
         const graphLibPath = FrontendUtils.getNodeModulesPath(webview, "d3/dist/d3.js", this.context);
 
