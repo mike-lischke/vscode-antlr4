@@ -16,8 +16,8 @@ CommonJS-only globals (`__dirname`) in the code.
 
 - `main` is `./out/main.mjs`; `vite.config.ts` emits a single ES module library build (`formats: ["es"]`) of
   `src/extension.ts`. No CommonJS build artifact of the extension is produced any more.
-- `engines.vscode` is raised from `^1.92.0` to `^1.100.0`, the first VS Code version that can load an ESM extension
-  entry point.
+- `engines.vscode` is raised to `^1.150.0`, matching `@types/vscode`. ESM extension entry points exist since VS Code
+  1.100, so the minimum version is well above the ESM requirement.
 - CommonJS globals are gone from the source: the tree item icon paths use `import.meta.dirname` instead of
   `__dirname` (Node.js 20.11+, which VS Code 1.100 ships). `vscode` and Node builtins remain external imports. Because
   bundled CommonJS dependencies (`fs-extra`, `graceful-fs`, ...) still call `require()` for Node builtins, Vite adds
@@ -29,7 +29,8 @@ CommonJS-only globals (`__dirname`) in the code.
 
 ## Consequences
 
-- The extension requires VS Code 1.100 or newer; older versions reject it through the `engines.vscode` check.
+- The extension requires the VS Code version named in `engines.vscode` (currently `^1.150.0`); older versions reject
+  it through the engine check.
 - One module format throughout: sources, tests, webview scripts and the extension bundle are ESM, and
   `"type": "module"` describes reality.
 - Code running in the extension host has no `__dirname`, `__filename` or `require`; it uses `import.meta.dirname` or

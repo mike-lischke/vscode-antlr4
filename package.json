@@ -19,7 +19,7 @@
     },
     "homepage": "http://www.soft-gems.net",
     "engines": {
-        "vscode": "^1.100.0"
+        "vscode": "^1.150.0"
     },
     "categories": [
         "Programming Languages",
@@ -484,31 +484,37 @@
                 {
                     "id": "antlr4.lexerSymbols",
                     "name": "Lexer Tokens",
+                    "icon": "misc/token-light.svg",
                     "when": "antlr4.isLexer || antlr4.isCombined"
                 },
                 {
                     "id": "antlr4.parserSymbols",
                     "name": "Parser Rules",
+                    "icon": "misc/rule-light.svg",
                     "when": "antlr4.isParser || antlr4.isCombined"
                 },
                 {
                     "id": "antlr4.imports",
                     "name": "Grammar Dependencies",
+                    "icon": "misc/dependency-light.svg",
                     "when": "antlr4.hasImports"
                 },
                 {
                     "id": "antlr4.channels",
                     "name": "Token Channels",
+                    "icon": "misc/channel-light.svg",
                     "when": "antlr4.isLexer || antlr4.isCombined"
                 },
                 {
                     "id": "antlr4.modes",
                     "name": "Lexer Modes",
+                    "icon": "misc/mode-light.svg",
                     "when": "antlr4.isLexer || antlr4.isCombined"
                 },
                 {
                     "id": "antlr4.actions",
                     "name": "Actions & Predicates",
+                    "icon": "misc/parser-action-light.svg",
                     "when": "antlr4.isLexer || antlr4.isParser || antlr4.isCombined"
                 }
             ]
