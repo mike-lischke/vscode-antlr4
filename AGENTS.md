@@ -41,10 +41,10 @@ target parser generation), `antlr4-c3` (symbol tables and code completion) and `
 ## Generated code
 
 - `src/parser/` contains the ANTLRv4 parser used by the backend: `ANTLRv4Lexer.ts`, `ANTLRv4Parser.ts`,
-  `ANTLRv4ParserListener.ts`, `ANTLRv4ParserVisitor.ts`, `LexBasic.ts` and their `.interp`/`.tokens` files are generated
-  from `grammars/LexBasic.g4`, `grammars/ANTLRv4Lexer.g4` and `grammars/ANTLRv4Parser.g4` with `npm run generate`. They
-  are checked in; never edit generated output by hand. Change the grammar and regenerate (`npm run generate` needs
-  Java).
+  `ANTLRv4ParserListener.ts`, `ANTLRv4ParserVisitor.ts` and their `.interp`/`.tokens` files are generated from
+  `grammars/ANTLRv4Lexer.g4` and `grammars/ANTLRv4Parser.g4` (using `grammars/predefined.tokens`) with
+  `npm run generate`. They are checked in; never edit generated output by hand. Change the grammar and regenerate
+  (`npm run generate` needs Java).
 - `src/parser/LexerAdaptor.ts` is the hand-written base class of the generated lexer. Put lexer behavior there or in the
   grammar, not in generated output.
 - `src/generated/` is a gitignored folder left over from an earlier setup; the current build and tests do not import

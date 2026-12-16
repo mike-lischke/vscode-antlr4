@@ -412,7 +412,6 @@ export class DetailsListener extends ANTLRv4ParserListener {
             case ANTLRv4Lexer.SEMI:
             case ANTLRv4Lexer.LPAREN:
             case ANTLRv4Lexer.RPAREN:
-            case ANTLRv4Lexer.LBRACE:
             case ANTLRv4Lexer.RBRACE:
             case ANTLRv4Lexer.RARROW:
             case ANTLRv4Lexer.LT:

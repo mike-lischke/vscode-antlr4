@@ -6,28 +6,30 @@
 ## Context
 
 The backend parses ANTLR4 grammar files (`*.g`, `*.g4`) with a parser for the ANTLR4 grammar language itself. The
-parser is generated from the grammar definitions in `grammars/`: `LexBasic.g4`, `ANTLRv4Lexer.g4` and
-`ANTLRv4Parser.g4`. Target code generation for user grammars also needs the ANTLR4 tool, which the extension runs as
+parser is generated from the grammar definitions in `grammars/`: `ANTLRv4Lexer.g4` and `ANTLRv4Parser.g4` with the
+`predefined.tokens` vocabulary from the antlr-ng repository. Target code generation for user grammars also needs the
+ANTLR4 tool, which the extension runs as
 a Java process with the jar shipped by `antlr4ng-cli`. An earlier in-flight migration to `antlr-ng` generated the
 parser into a gitignored `src/generated/`; that migration was dropped.
 
 ## Decision
 
 - The generated backend parser lives in `src/parser/` and is checked in: `ANTLRv4Lexer.ts`, `ANTLRv4Parser.ts`,
-  `ANTLRv4ParserListener.ts`, `ANTLRv4ParserVisitor.ts`, `LexBasic.ts` and the matching `.interp`/`.tokens` files.
+  `ANTLRv4ParserListener.ts`, `ANTLRv4ParserVisitor.ts` and the matching `.interp`/`.tokens` files.
 - It is regenerated with `npm run generate`, which calls the `antlr4ng-cli` 2.0.0 CLI. This requires a JDK on `PATH`
   or `JAVA_HOME`:
 
   ```shell
-  antlr4ng -Dlanguage=TypeScript -visitor -Xexact-output-dir grammars/LexBasic.g4 grammars/ANTLRv4Lexer.g4 \
+  antlr4ng -Dlanguage=TypeScript -visitor -Xexact-output-dir grammars/ANTLRv4Lexer.g4 \
       grammars/ANTLRv4Parser.g4 -o src/parser
   ```
 - `src/parser/LexerAdaptor.ts` is hand-written. `ANTLRv4Lexer.g4` declares `superClass = LexerAdaptor` and imports the
   class from `./LexerAdaptor.js`; lexer behavior belongs in the grammar or in `LexerAdaptor`, never in generated files.
-- Generated files are never edited by hand. They are excluded from ESLint by name (`src/parser/ANTLRv4*.ts`,
-  `src/parser/LexBasic.ts`). A grammar change means editing the `.g4` file, regenerating with `npm run generate`,
-  rebuilding and fixing type errors in the backend consumers (`SourceContext`, `DetailsListener`, `SemanticListener`,
-  `helpers.ts`, `SVGGenerator`).
+- Generated files are never edited by hand. They are excluded from ESLint by name (`src/parser/ANTLRv4*.ts`). A
+  grammar change means editing the `.g4` file, regenerating with `npm run generate`, rebuilding and fixing type errors
+  in the backend consumers (`SourceContext`, `DetailsListener`, `SemanticListener`, `helpers.ts`, `SVGGenerator`).
+- The `ANTLRv4Lexer.g4` and `ANTLRv4Parser.g4` definitions mirror the ANTLR4 grammar from the antlr-ng repository,
+  using `tokenVocab = predefined` and the local `LexerAdaptor` import path.
 - Because the generated parser is checked in, a clean checkout builds and tests without Java. Java (the `antlr4ng-cli`
   jar in `node_modules/antlr4ng-cli/antlr4-4.13.2-SNAPSHOT-complete.jar`) is only needed for target code generation,
   for interpreter data (`.interp`) created during an internal generation run, and for the tests that exercise these

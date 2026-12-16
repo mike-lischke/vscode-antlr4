@@ -4,7 +4,7 @@
  */
 
 import type { BaseSymbol } from "antlr4-c3";
-import { ParserRuleContext, TerminalNode, type ParseTree } from "antlr4ng";
+import { ParserRuleContext, TerminalNode, type ParseTree, type Token } from "antlr4ng";
 
 import { GrammarSpecContext, ModeSpecContext } from "../parser/ANTLRv4Parser.js";
 import { SymbolKind, type IDefinition } from "../types.js";
@@ -108,8 +108,9 @@ export const definitionForContext = (ctx: ParseTree | undefined, keepQuotes: boo
 
         result.range.start.column = ctx.start!.column;
         result.range.start.row = ctx.start!.line;
-        result.range.end.column = ctx.stop!.column;
-        result.range.end.row = ctx.stop!.line;
+        const end = tokenEndPosition(ctx.stop!);
+        result.range.end.column = end.column;
+        result.range.end.row = end.row;
 
         // For mode definitions we only need the init line, not all the lexer rules following it.
         if (ctx instanceof ModeSpecContext) {
@@ -160,4 +161,23 @@ export const definitionForContext = (ctx: ParseTree | undefined, keepQuotes: boo
     }
 
     return result;
+};
+
+const tokenEndPosition = (token: Token): { row: number; column: number; } => {
+    const text = token.text ?? "";
+    let row = token.line;
+    let column = token.column;
+
+    // Determine the position of the last character in the token, which can span multiple lines.
+    for (let i = 0; i < text.length - 1; ++i) {
+        const code = text.charCodeAt(i);
+        if (code === 10) {
+            row++;
+            column = 0;
+        } else if (code !== 13) {
+            column++;
+        }
+    }
+
+    return { row, column };
 };

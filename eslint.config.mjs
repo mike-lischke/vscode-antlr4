@@ -17,12 +17,11 @@ export default tslint.config(
     {
         // This must be in its own object to avoid a bug in the ESLint parser.
         // Generated sources live in folders named `generated` or `.antlr` and are excluded from linting. The ANTLRv4
-        // parser/lexer and LexBasic are checked in under `src/parser`, and `railroad-diagrams.js` is vendored.
+        // parser/lexer is checked in under `src/parser`, and `railroad-diagrams.js` is vendored.
         ignores: [
             "**/generated/**",
             "**/.antlr/**",
             "src/parser/ANTLRv4*.ts",
-            "src/parser/LexBasic.ts",
             "misc/railroad-diagrams.js",
             "out/**",
         ],

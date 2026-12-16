@@ -58,6 +58,7 @@ import { BlockSuffixContext } from "./ANTLRv4Parser.js";
 import { EbnfSuffixContext } from "./ANTLRv4Parser.js";
 import { LexerAtomContext } from "./ANTLRv4Parser.js";
 import { AtomContext } from "./ANTLRv4Parser.js";
+import { WildcardContext } from "./ANTLRv4Parser.js";
 import { NotSetContext } from "./ANTLRv4Parser.js";
 import { BlockSetContext } from "./ANTLRv4Parser.js";
 import { SetElementContext } from "./ANTLRv4Parser.js";
@@ -68,6 +69,7 @@ import { TerminalDefContext } from "./ANTLRv4Parser.js";
 import { ElementOptionsContext } from "./ANTLRv4Parser.js";
 import { ElementOptionContext } from "./ANTLRv4Parser.js";
 import { IdentifierContext } from "./ANTLRv4Parser.js";
+import { QualifiedIdentifierContext } from "./ANTLRv4Parser.js";
 
 
 /**
@@ -626,6 +628,16 @@ export class ANTLRv4ParserListener implements ParseTreeListener {
      */
     exitAtom?: (ctx: AtomContext) => void;
     /**
+     * Enter a parse tree produced by `ANTLRv4Parser.wildcard`.
+     * @param ctx the parse tree
+     */
+    enterWildcard?: (ctx: WildcardContext) => void;
+    /**
+     * Exit a parse tree produced by `ANTLRv4Parser.wildcard`.
+     * @param ctx the parse tree
+     */
+    exitWildcard?: (ctx: WildcardContext) => void;
+    /**
      * Enter a parse tree produced by `ANTLRv4Parser.notSet`.
      * @param ctx the parse tree
      */
@@ -725,6 +737,16 @@ export class ANTLRv4ParserListener implements ParseTreeListener {
      * @param ctx the parse tree
      */
     exitIdentifier?: (ctx: IdentifierContext) => void;
+    /**
+     * Enter a parse tree produced by `ANTLRv4Parser.qualifiedIdentifier`.
+     * @param ctx the parse tree
+     */
+    enterQualifiedIdentifier?: (ctx: QualifiedIdentifierContext) => void;
+    /**
+     * Exit a parse tree produced by `ANTLRv4Parser.qualifiedIdentifier`.
+     * @param ctx the parse tree
+     */
+    exitQualifiedIdentifier?: (ctx: QualifiedIdentifierContext) => void;
 
     visitTerminal(node: TerminalNode): void {}
     visitErrorNode(node: ErrorNode): void {}

@@ -294,7 +294,7 @@ export class SVGGenerator extends ANTLRv4ParserVisitor<string> {
             return this.visitTerminal(ctx.LEXER_CHAR_SET()!);
         }
 
-        const options = ctx.elementOptions();
+        const options = ctx.wildcard()?.elementOptions();
         if (options) {
             const text = this.visitElementOptions(options);
             if (text !== "") {
@@ -314,7 +314,7 @@ export class SVGGenerator extends ANTLRv4ParserVisitor<string> {
             return this.visitNotSet(ctx.notSet()!);
         }
 
-        const options = ctx.elementOptions();
+        const options = ctx.wildcard()?.elementOptions();
         if (options) {
             const text = this.visitElementOptions(options);
             if (text !== "") {

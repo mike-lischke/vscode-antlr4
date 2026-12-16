@@ -15,8 +15,8 @@ suppressions, disabled rules, skipped tests or relaxed compiler options.
 ## Stage 0: Generated backend parser
 
 - The backend imports the checked-in ANTLRv4 parser from `src/parser/` (`ANTLRv4Lexer.ts`, `ANTLRv4Parser.ts`, …).
-  Those files are generated from `grammars/ANTLRv4Lexer.g4`, `grammars/ANTLRv4Parser.g4` and `grammars/LexBasic.g4` by
-  `npm run generate` and are committed.
+  Those files are generated from `grammars/ANTLRv4Lexer.g4` and `grammars/ANTLRv4Parser.g4` (with
+  `grammars/predefined.tokens`) by `npm run generate` and are committed.
 - Regenerate only when a grammar file changed or a generated file is missing. `npm run generate` needs Java and changes
   tracked files; tell the user which files changed. Never edit generated files under `src/parser/` by hand.
 - `src/generated/` is an unused gitignored leftover; do not build on it or regenerate into it.
@@ -38,8 +38,7 @@ suppressions, disabled rules, skipped tests or relaxed compiler options.
 ## Stage 2: Lint (`npm run lint`)
 
 - `npm run lint` runs ESLint (flat config `eslint.config.mjs`, ESLint 10) over `src/**/*.ts`; generated files
-  (`**/generated/**`, `**/.antlr/**`, `src/parser/ANTLRv4*.ts`, `src/parser/LexBasic.ts`, `misc/railroad-diagrams.js`,
-  `out/**`) are ignored.
+  (`**/generated/**`, `**/.antlr/**`, `src/parser/ANTLRv4*.ts`, `misc/railroad-diagrams.js`, `out/**`) are ignored.
 - The config enables `strictTypeChecked` and `stylisticTypeChecked`. ESLint is the convention gate: 120 columns,
   4-space indentation, double quotes, semicolons, braces on every block, member ordering, explicit accessibility, JSDoc
   rules, no `any`, no unnecessary conditions, no unsafe enum comparisons/assignments, no unsafe class-instance

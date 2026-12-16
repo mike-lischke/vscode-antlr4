@@ -59,10 +59,8 @@ describe.skip("Sentence Generation", () => {
             expect(diagnostics).toHaveLength(0);
         }
 
-        // The ANTLR4 grammar is a split grammar, so we have to explicitly load the other parts we need here.
+        // The ANTLR4 grammar is a split grammar, so we have to explicitly load the other part we need here.
         await backend.generate("grammars/ANTLRv4Lexer.g4",
-            { outputDir: "generated-sentence", loadOnly: true });
-        await backend.generate("grammars/LexBasic.g4",
             { outputDir: "generated-sentence", loadOnly: true });
         result = await backend.generate("tests/backend/test-data/sentences.g4",
             { outputDir: "generated-sentence", language: "Java" });

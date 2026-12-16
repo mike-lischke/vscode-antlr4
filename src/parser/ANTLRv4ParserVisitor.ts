@@ -58,6 +58,7 @@ import { BlockSuffixContext } from "./ANTLRv4Parser.js";
 import { EbnfSuffixContext } from "./ANTLRv4Parser.js";
 import { LexerAtomContext } from "./ANTLRv4Parser.js";
 import { AtomContext } from "./ANTLRv4Parser.js";
+import { WildcardContext } from "./ANTLRv4Parser.js";
 import { NotSetContext } from "./ANTLRv4Parser.js";
 import { BlockSetContext } from "./ANTLRv4Parser.js";
 import { SetElementContext } from "./ANTLRv4Parser.js";
@@ -68,6 +69,7 @@ import { TerminalDefContext } from "./ANTLRv4Parser.js";
 import { ElementOptionsContext } from "./ANTLRv4Parser.js";
 import { ElementOptionContext } from "./ANTLRv4Parser.js";
 import { IdentifierContext } from "./ANTLRv4Parser.js";
+import { QualifiedIdentifierContext } from "./ANTLRv4Parser.js";
 
 
 /**
@@ -409,6 +411,12 @@ export class ANTLRv4ParserVisitor<Result> extends AbstractParseTreeVisitor<Resul
      */
     visitAtom?: (ctx: AtomContext) => Result;
     /**
+     * Visit a parse tree produced by `ANTLRv4Parser.wildcard`.
+     * @param ctx the parse tree
+     * @return the visitor result
+     */
+    visitWildcard?: (ctx: WildcardContext) => Result;
+    /**
      * Visit a parse tree produced by `ANTLRv4Parser.notSet`.
      * @param ctx the parse tree
      * @return the visitor result
@@ -468,5 +476,11 @@ export class ANTLRv4ParserVisitor<Result> extends AbstractParseTreeVisitor<Resul
      * @return the visitor result
      */
     visitIdentifier?: (ctx: IdentifierContext) => Result;
+    /**
+     * Visit a parse tree produced by `ANTLRv4Parser.qualifiedIdentifier`.
+     * @param ctx the parse tree
+     * @return the visitor result
+     */
+    visitQualifiedIdentifier?: (ctx: QualifiedIdentifierContext) => Result;
 }
 

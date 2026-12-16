@@ -3,7 +3,7 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
-import { ParseTree, ParserRuleContext, TerminalNode } from "antlr4ng";
+import { ParseTree, ParserRuleContext, TerminalNode, Token } from "antlr4ng";
 
 export class BackendUtils {
     /**
@@ -18,18 +18,17 @@ export class BackendUtils {
     public static parseTreeFromPosition = (root: ParseTree, column: number, row: number): ParseTree | null => {
         // Does the root node actually contain the position? If not we don't need to look further.
         if (root instanceof TerminalNode) {
-            const terminal = (root);
-            const token = terminal.symbol;
-            if (token.line !== row) {
+            const token = root.symbol;
+            const end = BackendUtils.tokenEndPosition(token);
+            if (token.line > row || (token.line === row && column < token.column)) {
                 return null;
             }
 
-            const tokenStop = token.column + (token.stop - token.start + 1);
-            if (token.column <= column && tokenStop >= column) {
-                return terminal;
+            if (end.line < row || (end.line === row && column > end.column)) {
+                return null;
             }
 
-            return null;
+            return root;
         } else {
             if (!(root instanceof ParserRuleContext)) {
                 return null;
@@ -44,8 +43,8 @@ export class BackendUtils {
                 return null;
             }
 
-            const tokenStop = context.stop.column + (context.stop.stop - context.stop.start + 1);
-            if (context.stop.line < row || (context.stop.line === row && tokenStop < column)) {
+            const end = BackendUtils.tokenEndPosition(context.stop);
+            if (end.line < row || (end.line === row && column > end.column)) {
                 return null;
             }
 
@@ -60,5 +59,29 @@ export class BackendUtils {
 
         }
     };
+
+    /**
+     * Determines the end position of a token, accounting for tokens that span multiple lines (e.g. action blocks).
+     *
+     * @param token The token to inspect.
+     *
+     * @returns The line and column of the token's end.
+     */
+    private static tokenEndPosition(token: Token): { line: number; column: number; } {
+        const text = token.text ?? "";
+        let line = token.line;
+        let column = token.column;
+        for (let i = 0; i < text.length; ++i) {
+            const code = text.charCodeAt(i);
+            if (code === 10) {
+                line++;
+                column = 0;
+            } else if (code !== 13) {
+                column++;
+            }
+        }
+
+        return { line, column };
+    }
 
 }

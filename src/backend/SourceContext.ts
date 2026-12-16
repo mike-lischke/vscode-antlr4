@@ -105,6 +105,7 @@ export class SourceContext implements ISourceContext {
     private grammarParserRuleMap = new Map<string, number>(); // A mapping from parser rule names to their index.
 
     private tree: GrammarSpecContext | undefined; // The root context from the last parse run.
+    private source = "";
 
     private svgGenerator = new SVGGenerator();
 
@@ -426,7 +427,6 @@ export class SourceContext implements ISourceContext {
             ANTLRv4Lexer.SEMI,
             ANTLRv4Lexer.LPAREN,
             ANTLRv4Lexer.RPAREN,
-            ANTLRv4Lexer.LBRACE,
             ANTLRv4Lexer.RBRACE,
             ANTLRv4Lexer.GT,
             ANTLRv4Lexer.DOLLAR,
@@ -440,9 +440,7 @@ export class SourceContext implements ISourceContext {
             ANTLRv4Lexer.END_ARGUMENT,
             ANTLRv4Lexer.UNTERMINATED_ARGUMENT,
             ANTLRv4Lexer.ARGUMENT_CONTENT,
-            ANTLRv4Lexer.END_ACTION,
-            ANTLRv4Lexer.UNTERMINATED_ACTION,
-            ANTLRv4Lexer.ACTION_CONTENT,
+            ANTLRv4Lexer.ACTION,
             ANTLRv4Lexer.UNTERMINATED_CHAR_SET,
             Token.EOF,
         ]);
@@ -738,6 +736,7 @@ export class SourceContext implements ISourceContext {
      * @param source The new content of the editor.
      */
     public setText(source: string): void {
+        this.source = source;
         this.lexer.inputStream = CharStream.fromString(source);
     }
 
@@ -1563,12 +1562,7 @@ export class SourceContext implements ISourceContext {
     }
 
     public formatGrammar(options: IFormattingOptions, start: number, stop: number): [string, number, number] {
-        this.lexer.reset();
-        this.tokenStream.setTokenSource(this.lexer);
-
-        this.tokenStream.fill();
-        const tokens = this.tokenStream.getTokens();
-        const formatter = new GrammarFormatter(tokens);
+        const formatter = new GrammarFormatter(this.source);
 
         return formatter.formatGrammar(options, start, stop);
     }

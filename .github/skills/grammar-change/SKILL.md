@@ -18,19 +18,19 @@ generated files live in `src/parser/` and are checked in; after a grammar change
 |---|---|---|
 | `grammars/ANTLRv4Lexer.g4` | `npm run generate` | `src/parser/` |
 | `grammars/ANTLRv4Parser.g4` | `npm run generate` | `src/parser/` |
-| `grammars/LexBasic.g4` | `npm run generate` | `src/parser/` |
+| `grammars/predefined.tokens` | source: antlr-ng `predefined.tokens`, not generated | input for `tokenVocab = predefined` |
 | `tests/backend/test-data/*.g4` | test fixtures, not generated | used directly by tests |
 
 `src/parser/LexerAdaptor.ts` is hand-written (the base class of the generated lexer); `src/parser/ANTLRv4Lexer.ts`,
-`src/parser/ANTLRv4Parser.ts`, `ANTLRv4ParserListener.ts`, `ANTLRv4ParserVisitor.ts` and `LexBasic.ts` are generated.
+`src/parser/ANTLRv4Parser.ts`, `ANTLRv4ParserListener.ts` and `ANTLRv4ParserVisitor.ts` are generated.
 `src/generated/` is an unused gitignored leftover — do not regenerate into it or rely on it.
 
 ## 2. Regenerate
 
 - Run `npm run generate`. It runs the `antlr4ng` CLI with
-  `-Dlanguage=TypeScript -visitor -Xexact-output-dir grammars/LexBasic.g4 grammars/ANTLRv4Lexer.g4
-  grammars/ANTLRv4Parser.g4 -o src/parser`, producing `ANTLRv4Lexer.ts`, `ANTLRv4Parser.ts`,
-  `ANTLRv4ParserListener.ts`, `ANTLRv4ParserVisitor.ts`, `LexBasic.ts` and the matching `.interp`/`.tokens` files.
+  `-Dlanguage=TypeScript -visitor -Xexact-output-dir grammars/ANTLRv4Lexer.g4 grammars/ANTLRv4Parser.g4 -o src/parser`,
+  producing `ANTLRv4Lexer.ts`, `ANTLRv4Parser.ts`, `ANTLRv4ParserListener.ts`, `ANTLRv4ParserVisitor.ts` and the
+  matching `.interp`/`.tokens` files.
 - The generated parser files are checked in, so the changed files show up in `git status`; report them to the user.
 - Never edit generated files under `src/parser/` to adapt them. If the grammar needs different code, change the grammar
   or the hand-written `src/parser/LexerAdaptor.ts` (the lexer superclass declared via `superClass = LexerAdaptor` and
@@ -46,7 +46,7 @@ generated files live in `src/parser/` and are checked in; after a grammar change
 - `npm run test` — Vitest suite in `tests/backend`, especially `atn.spec.ts`, `bugs.spec.ts`, `symbol-info.spec.ts`,
   `advanced-symbol-info.spec.ts`, `code-generation.spec.ts` and `debugger.spec.ts`, which parse or generate from the
   active grammar.
-- `npm run lint` — ESLint over `src/**/*.ts`; generated parser/lexer files and `src/parser/LexBasic.ts` are ignored.
+- `npm run lint` — ESLint over `src/**/*.ts`; generated parser/lexer files are ignored.
 
 ## 4. Judge changed expectations carefully
 
