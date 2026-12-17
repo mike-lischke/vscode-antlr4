@@ -21,7 +21,7 @@ export class GraphExport {
      */
     public exportToSVG(type: GraphType, name: string): void {
         // Saving the SVG is delegated to the extension to allow asking the user for a target file.
-        const svg = document.querySelectorAll("svg")[0];
+        const svg = document.querySelector("svg.graphSvg") ?? document.querySelectorAll("svg")[0];
         const args = {
             command: "saveSVG",
             name,

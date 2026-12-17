@@ -80,6 +80,148 @@ input:focus {
     margin-left: auto;
 }
 
+.atnHeader {
+    gap: 16px;
+    padding: 0 16px;
+    box-sizing: border-box;
+    border-bottom: 1px solid var(--vscode-panel-border, #555);
+    font-size: 12px;
+}
+
+.atnHeaderGroup {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.atnHeaderGroup.atnHeaderRight {
+    margin-left: auto;
+}
+
+.headerStatusBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+    padding: 4px 8px;
+    border: 1px solid var(--vscode-focusBorder, #007ACC);
+    border-radius: 4px;
+    background: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
+    color: var(--vscode-foreground);
+    font-family: var(--vscode-editor-font-family, monospace);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+}
+
+.headerStatusDot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--vscode-focusBorder, #007ACC);
+}
+
+.headerGrammar {
+    overflow: hidden;
+    color: var(--vscode-descriptionForeground, var(--vscode-foreground));
+    font-family: var(--vscode-editor-font-family, monospace);
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.headerDivider {
+    flex: 0 0 auto;
+    width: 1px;
+    height: 20px;
+    background: var(--vscode-panel-border, #555);
+}
+
+.headerButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex: 0 0 auto;
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--vscode-panel-border, #555);
+    border-radius: 4px;
+    background: var(--vscode-button-secondaryBackground, transparent);
+    color: var(--vscode-foreground);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.headerButton:hover {
+    background: var(--vscode-toolbar-hoverBackground, #3f3f3f);
+}
+
+.headerButton:focus-visible {
+    outline: 1px solid var(--vscode-focusBorder, #007ACC);
+    outline-offset: 1px;
+}
+
+.headerButton svg {
+    flex: 0 0 auto;
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.headerRulePill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--vscode-panel-border, #555);
+    border-radius: 4px;
+    background: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
+}
+
+.headerRuleIcon {
+    flex: 0 0 auto;
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: var(--vscode-focusBorder, #007ACC);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.headerRulePill .ruleLabel {
+    margin: 0;
+    overflow: hidden;
+    color: var(--vscode-foreground);
+    font-family: var(--vscode-editor-font-family, monospace);
+    font-size: 12px;
+    font-weight: 500;
+    font-style: normal;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.headerRulePill .badge {
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 1px 6px;
+    border: 1px solid var(--vscode-panel-border, #555);
+    border-radius: 3px;
+    background: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
+    color: var(--vscode-descriptionForeground, var(--vscode-foreground));
+    font-family: var(--vscode-editor-font-family, monospace);
+    font-size: 12px;
+}
+
 .header > label {
     margin: 0 4px 0 8px;
 }

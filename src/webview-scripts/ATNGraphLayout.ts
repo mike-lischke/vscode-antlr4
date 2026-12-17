@@ -676,52 +676,71 @@ const createEdgeRoutes = (graph: IATNGraphData, positions: IATNLayoutPosition[],
             { x: targetPosition.x, y: sourcePosition.y },
             { x: targetPosition.x, y: elbowTargetAnchorY },
         ];
-        if (!polylineCollides(positions, sizes, edge, elbowPoints)) {
-            const horizontalLength = Math.abs(targetPosition.x - sourcePosition.x);
-            const verticalLength = Math.abs(elbowTargetAnchorY - sourcePosition.y);
-
-            routes.push({
-                linkIndex: edge.index,
-                style: "elbow",
-                points: elbowPoints,
-                label: horizontalLength >= verticalLength
-                    ? {
-                        x: (sourcePosition.x + targetPosition.x) / 2,
-                        y: sourcePosition.y,
-                    }
-                    : {
-                        x: targetPosition.x,
-                        y: (sourcePosition.y + elbowTargetAnchorY) / 2,
-                    },
-            });
-
-            continue;
-        }
+        const elbowHorizontalLength = Math.abs(targetPosition.x - sourcePosition.x);
+        const elbowVerticalLength = Math.abs(elbowTargetAnchorY - sourcePosition.y);
+        const elbowCandidate = {
+            style: "elbow" as const,
+            points: elbowPoints,
+            label: elbowHorizontalLength >= elbowVerticalLength
+                ? {
+                    x: (sourcePosition.x + targetPosition.x) / 2,
+                    y: sourcePosition.y,
+                }
+                : {
+                    x: targetPosition.x,
+                    y: (sourcePosition.y + elbowTargetAnchorY) / 2,
+                },
+        };
 
         const elbowVerticalPoints = [
             { x: sourcePosition.x, y: sourcePosition.y },
             { x: sourcePosition.x, y: targetPosition.y },
             { x: targetAnchorX, y: targetPosition.y },
         ];
-        if (!polylineCollides(positions, sizes, edge, elbowVerticalPoints)) {
-            const horizontalLength = Math.abs(targetAnchorX - sourcePosition.x);
-            const verticalLength = Math.abs(targetPosition.y - sourcePosition.y);
+        const elbowVerticalHorizontalLength = Math.abs(targetAnchorX - sourcePosition.x);
+        const elbowVerticalVerticalLength = Math.abs(targetPosition.y - sourcePosition.y);
+        const elbowVerticalCandidate = {
+            style: "elbowVertical" as const,
+            points: elbowVerticalPoints,
+            label: elbowVerticalVerticalLength >= elbowVerticalHorizontalLength
+                ? {
+                    x: sourcePosition.x,
+                    y: (sourcePosition.y + targetPosition.y) / 2,
+                }
+                : {
+                    x: (sourcePosition.x + targetAnchorX) / 2,
+                    y: targetPosition.y,
+                },
+        };
 
-            routes.push({
-                linkIndex: edge.index,
-                style: "elbowVertical",
-                points: elbowVerticalPoints,
-                label: verticalLength >= horizontalLength
-                    ? {
-                        x: sourcePosition.x,
-                        y: (sourcePosition.y + targetPosition.y) / 2,
-                    }
-                    : {
-                        x: (sourcePosition.x + targetAnchorX) / 2,
-                        y: targetPosition.y,
-                    },
-            });
+        const hasHorizontalSibling = forwardEdges.some((other) => {
+            if (other.index === edge.index || other.source !== edge.source) {
+                return false;
+            }
 
+            const otherTarget = positions[other.target];
+
+            return Math.abs(sourcePosition.y - otherTarget.y) < 0.5 && otherTarget.x > sourcePosition.x;
+        });
+        const elbowCandidates = hasHorizontalSibling
+            ? [elbowVerticalCandidate, elbowCandidate]
+            : [elbowCandidate, elbowVerticalCandidate];
+        let elbowRouteCreated = false;
+        for (const candidate of elbowCandidates) {
+            if (!polylineCollides(positions, sizes, edge, candidate.points)) {
+                routes.push({
+                    linkIndex: edge.index,
+                    style: candidate.style,
+                    points: candidate.points,
+                    label: candidate.label,
+                });
+                elbowRouteCreated = true;
+
+                break;
+            }
+        }
+
+        if (elbowRouteCreated) {
             continue;
         }
 

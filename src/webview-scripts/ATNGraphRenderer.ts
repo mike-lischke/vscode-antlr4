@@ -50,6 +50,56 @@ type ATNGraphDragEvent = d3.D3DragEvent<SVGElement, IATNGraphLayoutNode, IATNGra
 type ATNRouteDragEvent = d3.D3DragEvent<SVGPathElement, IATNEdgeRoute, IATNEdgeRoute>;
 type ATNEdgeFilter = "all" | "epsilon" | "atom" | "rule";
 
+export interface IATNPushDragState {
+    anchorX: number;
+    maxDeltaX: number;
+    nodes: Array<{ node: IATNGraphLayoutNode; startX: number; }>;
+}
+
+/**
+ * Captures all nodes to the right of the dragged node so a modifier drag can push them along.
+ *
+ * @param nodes All nodes in the graph.
+ * @param anchor The node being dragged.
+ *
+ * @returns The initial state for a push-right drag.
+ */
+export const createPushDragState = (nodes: IATNGraphLayoutNode[], anchor: IATNGraphLayoutNode): IATNPushDragState => {
+    const anchorX = anchor.x ?? 0;
+    const pushedNodes = nodes.filter((node) => {
+        return node !== anchor && (node.x ?? 0) > anchorX;
+    }).map((node) => {
+        return { node, startX: node.x ?? 0 };
+    });
+
+    return { anchorX, maxDeltaX: 0, nodes: pushedNodes };
+};
+
+/**
+ * Pushes the captured nodes to the right up to the current drag position. The maximum displacement is
+ * remembered, so moving the anchor back to the left does not pull the pushed nodes back.
+ *
+ * @param state The push drag state.
+ * @param targetX The snapped horizontal position of the dragged node.
+ *
+ * @returns True if the pushed nodes moved.
+ */
+export const applyPushDrag = (state: IATNPushDragState, targetX: number): boolean => {
+    const deltaX = targetX - state.anchorX;
+    if (deltaX <= state.maxDeltaX) {
+        return false;
+    }
+
+    state.maxDeltaX = deltaX;
+    for (const { node, startX } of state.nodes) {
+        node.x = startX + deltaX;
+        node.fx = node.x;
+        node.fy = node.y ?? 0;
+    }
+
+    return true;
+};
+
 export class ATNGraphRenderer {
 
     private static readonly gridSize = atnGridSize;
@@ -83,9 +133,10 @@ export class ATNGraphRenderer {
     private maxLabelCount!: number;
     private activeFilter: ATNEdgeFilter = "all";
     private backgroundMouseDownPosition?: { x: number; y: number; };
+    private pushDragState?: IATNPushDragState;
 
     public constructor(private vscode: IVSCode) {
-        this.svg = d3.select<SVGElement, IATNGraphData>("svg")
+        this.svg = d3.select<SVGElement, IATNGraphData>("svg.graphSvg")
             .attr("xmlns", "http://www.w3.org/2000/svg")
             .attr("version", "1.1")
             .attr("width", "100%")
@@ -111,7 +162,7 @@ export class ATNGraphRenderer {
                 const ruleIndex = data.ruleIndex;
                 const badge = document.querySelector<HTMLDivElement>(".badge")!;
                 if (ruleIndex !== undefined) {
-                    badge.textContent = ruleIndex.toString();
+                    badge.textContent = `#${ruleIndex}`;
                     badge.style.opacity = "1";
                 } else {
                     badge.style.opacity = "0";
@@ -157,6 +208,7 @@ export class ATNGraphRenderer {
         this.layoutPositions = undefined;
         this.selectionOutlines = undefined;
         this.selectedNode = undefined;
+        this.pushDragState = undefined;
         this.routeHandles = undefined;
         this.backEdges.clear();
         this.edgeRoutes.clear();
@@ -254,7 +306,8 @@ export class ATNGraphRenderer {
                     .on("dblclick", this.doubleClicked)
                     .call(d3.drag<SVGElement, IATNGraphLayoutNode>()
                         .on("start", this.dragStarted)
-                        .on("drag", this.dragged),
+                        .on("drag", this.dragged)
+                        .on("end", this.dragEnded),
                     );
             } else {
                 element = document.createElementNS("http://www.w3.org/2000/svg", "circle");
@@ -265,7 +318,8 @@ export class ATNGraphRenderer {
                     .on("dblclick", this.doubleClicked)
                     .call(d3.drag<SVGElement, IATNGraphLayoutNode>()
                         .on("start", this.dragStarted)
-                        .on("drag", this.dragged),
+                        .on("drag", this.dragged)
+                        .on("end", this.dragEnded),
                     );
             }
 
@@ -1246,18 +1300,41 @@ export class ATNGraphRenderer {
     private dragStarted = (e: ATNGraphDragEvent) => {
         e.subject.fx = e.x;
         e.subject.fy = e.y;
+        this.pushDragState = undefined;
+        if (this.isMetaPressed(e) && this.currentNodes) {
+            this.pushDragState = createPushDragState(this.currentNodes, e.subject);
+        }
     };
 
     private dragged = (e: ATNGraphDragEvent) => {
+        const metaPressed = this.isMetaPressed(e);
         const x = this.snapToGrid(e.x);
         const y = this.snapToGrid(e.y);
+        if (metaPressed && !this.pushDragState && this.currentNodes) {
+            this.pushDragState = createPushDragState(this.currentNodes, e.subject);
+        }
+
         e.subject.x = x;
         e.subject.y = y;
         e.subject.fx = x;
         e.subject.fy = y;
+        if (metaPressed && this.pushDragState) {
+            applyPushDrag(this.pushDragState, x);
+        }
+
         this.recomputeEdgeRoutes();
         this.updateVisuals();
     };
+
+    private dragEnded = (): void => {
+        this.pushDragState = undefined;
+    };
+
+    private isMetaPressed(event: ATNGraphDragEvent): boolean {
+        const sourceEvent = event.sourceEvent as { metaKey?: boolean; } | undefined;
+
+        return sourceEvent?.metaKey === true;
+    }
 
     private doubleClicked = (_event: MouseEvent, data: unknown) => {
         const node = data as IATNGraphLayoutNode;

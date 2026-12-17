@@ -218,7 +218,7 @@ describe("ATN Graph Layout", () => {
         const verticalRoute = verticalRoutes.find((entry) => {
             return entry.linkIndex === 1;
         });
-        expect(verticalRoute?.style).toBe("elbow");
+        expect(verticalRoute?.style).toBe("elbowVertical");
         expect(verticalRoute?.label.x).toBe(movedPositions[0].x);
         expect(verticalRoute?.label.y).toBe((movedPositions[0].y + movedPositions[2].y) / 2);
     });

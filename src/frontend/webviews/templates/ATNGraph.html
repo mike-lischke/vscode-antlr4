@@ -18,24 +18,48 @@
 </head>
 
 <body>
-    <div class="header">
-        <span class="graphTitle atn-graph-color">ATN</span>
-        <div class="saveSVGButton" data-name="__ruleName__" onClick="graphExport.exportToSVG('atn', this.dataset.name);"
-            title="Save this diagram to an SVG file"></div>
-        <div onClick="atnGraphRenderer.resetTransformation();" title="Restore the initial graph transformation" style="font-size: 150%; font-weight: 800; cursor: pointer;
-                    vertical-align: middle; margin-left: 8px;">↺</div>
+    <div class="header atnHeader">
+        <div class="atnHeaderGroup">
+            <span class="headerStatusBadge">
+                <span class="headerStatusDot" aria-hidden="true"></span>
+                <span>ATN</span>
+            </span>
+            <span class="headerGrammar">__grammarName__</span>
+            <span class="headerDivider" aria-hidden="true"></span>
+            <button class="headerButton" type="button" data-name="__ruleName__"
+                onClick="graphExport.exportToSVG('atn', this.dataset.name);" title="Save this diagram to an SVG file">
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M8 2v8m0 0 3-3m-3 3L5 7M3 12.5h10" />
+                </svg>
+                <span>Save SVG</span>
+            </button>
+            <button class="headerButton" type="button" onClick="atnGraphRenderer.resetTransformation();"
+                title="Restore the initial graph transformation">
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M3 6a5.5 5.5 0 1 1 .8 5M3 3v3h3" />
+                </svg>
+                <span>Reset Layout</span>
+            </button>
+        </div>
 
-        <label class="ruleLabel">__ruleName__</label>
-        <div class="badge" title="The index of this rule in the grammar">__ruleIndex__</div>
-        <button id="toggleInspectorButton" class="inspectorToggleButton" type="button"
-            aria-label="Toggle state inspector panel" aria-expanded="true" title="Toggle state inspector">
-            <span class="panelIcon" aria-hidden="true"></span>
-        </button>
+        <div class="atnHeaderGroup atnHeaderRight">
+            <div class="headerRulePill">
+                <svg class="headerRuleIcon" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M2.5 3.5h4m3 0h4M4.5 3.5v4m0 0h-2m2 0h2m4-4v4m0 0h-2m2 0h2M4.5 11.5h7" />
+                </svg>
+                <label class="ruleLabel">__ruleName__</label>
+                <span class="badge" title="The index of this rule in the grammar">__ruleIndex__</span>
+            </div>
+            <button id="toggleInspectorButton" class="inspectorToggleButton" type="button"
+                aria-label="Toggle state inspector panel" aria-expanded="true" title="Toggle state inspector">
+                <span class="panelIcon" aria-hidden="true"></span>
+            </button>
+        </div>
     </div>
 
     <div class="workspace">
         <main class="graphCanvas">
-            <svg>
+            <svg class="graphSvg">
                 <defs>
                     <filter id="white-glow" x="-150%" y="-150%" width="300%" height="300%">
                         <feFlood result="flood" flood-color="#ffffff" flood-opacity="0.15" />
