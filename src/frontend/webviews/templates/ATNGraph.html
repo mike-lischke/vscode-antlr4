@@ -27,42 +27,121 @@
 
         <label class="ruleLabel">__ruleName__</label>
         <div class="badge" title="The index of this rule in the grammar">__ruleIndex__</div>
+        <button id="toggleInspectorButton" class="inspectorToggleButton" type="button"
+            aria-label="Toggle state inspector panel" aria-expanded="true" title="Toggle state inspector">
+            <span class="panelIcon" aria-hidden="true"></span>
+        </button>
     </div>
 
-    <svg style="height: 100vh;">
-        <defs>
-            <filter id="white-glow" x="-150%" y="-150%" width="300%" height="300%">
-                <feFlood result="flood" flood-color="#ffffff" flood-opacity="0.15" />
-                <feComposite in="flood" result="mask" in2="SourceGraphic" operator="in" />
-                <feMorphology in="mask" result="dilated" operator="dilate" radius="5" />
-                <feGaussianBlur in="dilated" result="blurred" stdDeviation="5" />
-                <feMerge>
-                    <feMergeNode in="blurred" />
-                    <feMergeNode in="SourceGraphic" />
-                </feMerge>
-            </filter>
+    <div class="workspace">
+        <main class="graphCanvas">
+            <svg>
+                <defs>
+                    <filter id="white-glow" x="-150%" y="-150%" width="300%" height="300%">
+                        <feFlood result="flood" flood-color="#ffffff" flood-opacity="0.15" />
+                        <feComposite in="flood" result="mask" in2="SourceGraphic" operator="in" />
+                        <feMorphology in="mask" result="dilated" operator="dilate" radius="5" />
+                        <feGaussianBlur in="dilated" result="blurred" stdDeviation="5" />
+                        <feMerge>
+                            <feMergeNode in="blurred" />
+                            <feMergeNode in="SourceGraphic" />
+                        </feMerge>
+                    </filter>
 
-            <filter id="black-glow" x="-1000%" y="-1000%" width="2000%" height="2000%">
-                <feFlood result="flood" flood-color="#000000" flood-opacity="0.15" />
-                <feComposite in="flood" result="mask" in2="SourceGraphic" operator="in" />
-                <feMorphology in="mask" result="dilated" operator="dilate" radius="4" />
-                <feGaussianBlur in="dilated" result="blurred" stdDeviation="5" />
-                <feMerge>
-                    <feMergeNode in="blurred" />
-                    <feMergeNode in="SourceGraphic" />
-                </feMerge>
-            </filter>
+                    <filter id="black-glow" x="-1000%" y="-1000%" width="2000%" height="2000%">
+                        <feFlood result="flood" flood-color="#000000" flood-opacity="0.15" />
+                        <feComposite in="flood" result="mask" in2="SourceGraphic" operator="in" />
+                        <feMorphology in="mask" result="dilated" operator="dilate" radius="4" />
+                        <feGaussianBlur in="dilated" result="blurred" stdDeviation="5" />
+                        <feMerge>
+                            <feMergeNode in="blurred" />
+                            <feMergeNode in="SourceGraphic" />
+                        </feMerge>
+                    </filter>
 
-            <marker id="transitionEndCircle" viewBox="0 -5 10 10" refX="31" refY="0" markerWidth="7" markerHeight="7"
-                orient="auto" class="marker">
-                <path d="M0,-4L10,0L0,4" />
-            </marker>
-            <marker id="transitionEndRect" viewBox="0 -5 10 10" refX="10" refY="0" markerWidth="7" markerHeight="7"
-                orient="auto" class="marker">
-                <path d="M0,-4L10,0L0,4" />
-            </marker>
-        </defs>
-    </svg>
+                    <marker id="transitionEndCircle" viewBox="0 -5 10 10" refX="31" refY="0"
+                        markerWidth="7" markerHeight="7" orient="auto" class="marker">
+                        <path d="M0,-4L10,0L0,4" />
+                    </marker>
+                    <marker id="transitionEndRect" viewBox="0 -5 10 10" refX="10" refY="0"
+                        markerWidth="7" markerHeight="7" orient="auto" class="marker">
+                        <path d="M0,-4L10,0L0,4" />
+                    </marker>
+                    <marker id="transitionEndCircleConnected" viewBox="0 -5 10 10" refX="31" refY="0"
+                        markerWidth="7" markerHeight="7" orient="auto" class="markerConnected">
+                        <path d="M0,-4L10,0L0,4" />
+                    </marker>
+                    <marker id="transitionEndRectConnected" viewBox="0 -5 10 10" refX="10" refY="0"
+                        markerWidth="7" markerHeight="7" orient="auto" class="markerConnected">
+                        <path d="M0,-4L10,0L0,4" />
+                    </marker>
+                </defs>
+            </svg>
+        </main>
+
+        <aside id="inspectorPanel" class="inspectorPanel">
+            <article class="inspectorCard">
+                <header class="inspectorCardHeader">
+                    <div class="inspectorTitleGroup">
+                        <span id="inspectorDot" class="inspectorDot"></span>
+                        <h2 id="inspectorTitle">No state selected</h2>
+                    </div>
+                    <span id="inspectorId" class="inspectorId">—</span>
+                </header>
+                <p id="inspectorDescription" class="inspectorDescription">Select a state to inspect it.</p>
+                <div class="inspectorStats">
+                    <div class="inspectorStat">
+                        <span class="inspectorStatLabel">Incoming</span>
+                        <span id="inspectorIncoming" class="inspectorStatValue">—</span>
+                    </div>
+                    <div class="inspectorStat">
+                        <span class="inspectorStatLabel">Outgoing</span>
+                        <span id="inspectorOutgoing" class="inspectorStatValue">—</span>
+                    </div>
+                </div>
+            </article>
+
+            <section class="sidebarSection">
+                <div class="sidebarSectionHeader">
+                    <h3 class="sidebarTitle">Transitions</h3>
+                    <span id="transitionCount" class="sidebarMeta">0 edges</span>
+                </div>
+                <div class="filterGrid" role="group" aria-label="Filter transition types">
+                    <button type="button" class="filterButton active" data-filter="all" aria-pressed="true">
+                        <span>All</span>
+                        <span class="filterCount">0</span>
+                    </button>
+                    <button type="button" class="filterButton" data-filter="epsilon" aria-pressed="false">
+                        <span>Epsilon (ε)</span>
+                        <span class="filterCount">0</span>
+                    </button>
+                    <button type="button" class="filterButton" data-filter="atom" aria-pressed="false">
+                        <span>Atom</span>
+                        <span class="filterCount">0</span>
+                    </button>
+                    <button type="button" class="filterButton" data-filter="rule" aria-pressed="false">
+                        <span>Rule</span>
+                        <span class="filterCount">0</span>
+                    </button>
+                </div>
+            </section>
+
+            <section class="sidebarSection legendSection">
+                <h3 class="sidebarTitle">State Legend</h3>
+                <div class="legendGrid">
+                    <div class="legendItem"><span class="legendDot START"></span><span>START</span></div>
+                    <div class="legendItem"><span class="legendDot STOP"></span><span>STOP</span></div>
+                    <div class="legendItem"><span class="legendDot RULE"></span><span>RULE</span></div>
+                    <div class="legendItem"><span class="legendDot SLENTRY"></span><span>SLENTRY</span></div>
+                    <div class="legendItem"><span class="legendDot SBSTART"></span><span>SBSTART</span></div>
+                    <div class="legendItem"><span class="legendDot BEND"></span><span>BEND</span></div>
+                    <div class="legendItem"><span class="legendDot SLBACK"></span><span>SLBACK</span></div>
+                    <div class="legendItem"><span class="legendDot LEND"></span><span>LEND</span></div>
+                    <div class="legendItem"><span class="legendDot BASIC"></span><span>BASIC</span></div>
+                </div>
+            </section>
+        </aside>
+    </div>
 
     <script nonce="__nonce__" type="module">
         import { ATNGraphRenderer } from "__rendererScriptPath__";

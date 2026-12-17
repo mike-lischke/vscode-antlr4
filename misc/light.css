@@ -19,8 +19,21 @@
     stroke-width: 2px;
 }
 
+.transition.filteredOut {
+    opacity: 0.16;
+}
+
+.transition.connectedEdge {
+    stroke: var(--vscode-focusBorder, #007ACC);
+}
+
 .marker {
-    fill: #999;
+    fill: #AAA;
+    stroke: none;
+}
+
+.markerConnected {
+    fill: var(--vscode-focusBorder, #007ACC);
     stroke: none;
 }
 
@@ -67,59 +80,82 @@
     pointer-events: all;
 }
 
-.state.BASIC {
+.state.BASIC,
+.inspectorDot.BASIC,
+.legendDot.BASIC {
     --state-color: #AAA;
 }
 
-.state.START {
+.state.START,
+.inspectorDot.START,
+.legendDot.START {
     --state-color: #36bde0;
 }
 
-.state.BSTART {
+.state.BSTART,
+.inspectorDot.BSTART {
     --state-color: #f39900;
 }
 
-.state.PBSTART {
+.state.PBSTART,
+.inspectorDot.PBSTART {
     --state-color: #98c000;
 }
 
-.state.SBSTART {
+.state.SBSTART,
+.inspectorDot.SBSTART,
+.legendDot.SBSTART {
     --state-color: #607dbd;
 }
 
-.state.TSTART {
+.state.TSTART,
+.inspectorDot.TSTART {
     --state-color: #ffd300;
 }
 
-.state.STOP {
+.state.STOP,
+.inspectorDot.STOP,
+.legendDot.STOP {
     --state-color: #2baa5b;
 }
 
-.state.BEND {
+.state.BEND,
+.inspectorDot.BEND,
+.legendDot.BEND {
     --state-color: #c2c269;
 }
 
-.state.SLBACK {
+.state.SLBACK,
+.inspectorDot.SLBACK,
+.legendDot.SLBACK {
     --state-color: #608b4e;
 }
 
-.state.SLENTRY {
+.state.SLENTRY,
+.inspectorDot.SLENTRY,
+.legendDot.SLENTRY {
     --state-color: #a260cb;
 }
 
-.state.PLBACK {
+.state.PLBACK,
+.inspectorDot.PLBACK {
     --state-color: #517979;
 }
 
-.state.LEND {
+.state.LEND,
+.inspectorDot.LEND,
+.legendDot.LEND {
     --state-color: #9b90c3;
 }
 
-.state.RULE {
+.state.RULE,
+.inspectorDot.RULE,
+.legendDot.RULE {
     --state-color: #b73645;
 }
 
-.state.RULE.recursive {
+.state.RULE.recursive,
+.inspectorDot.RULE.recursive {
     --state-color: #36bde0;
 }
 

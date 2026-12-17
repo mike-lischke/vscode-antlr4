@@ -189,6 +189,291 @@ input:focus {
     cursor: ns-resize;
 }
 
+.workspace {
+    position: absolute;
+    top: 60px;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    min-height: 0;
+}
+
+.graphCanvas {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.graphCanvas > svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.inspectorToggleButton {
+    width: 28px;
+    height: 28px;
+    margin-left: 12px;
+    padding: 0;
+    border: 1px solid var(--vscode-panel-border, #555);
+    border-radius: 4px;
+    background: var(--vscode-button-secondaryBackground, transparent);
+    color: var(--vscode-foreground);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.inspectorToggleButton:hover {
+    background: var(--vscode-toolbar-hoverBackground, #3f3f3f);
+}
+
+.inspectorToggleButton:focus-visible {
+    outline: 1px solid var(--vscode-focusBorder, #007ACC);
+    outline-offset: 1px;
+}
+
+.panelIcon {
+    position: relative;
+    display: inline-block;
+    width: 15px;
+    height: 13px;
+    border: 1.5px solid currentColor;
+    border-radius: 2px;
+    box-sizing: border-box;
+}
+
+.panelIcon::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    width: 4px;
+    border-left: 1.5px solid currentColor;
+}
+
+.inspectorToggleButton.collapsed .panelIcon::after {
+    right: auto;
+    left: 0;
+    border-left: none;
+    border-right: 1.5px solid currentColor;
+}
+
+.inspectorPanel {
+    flex: 0 0 288px;
+    width: 288px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 16px;
+    overflow-y: auto;
+    background: var(--vscode-sideBar-background, var(--vscode-editor-background));
+    border-left: 1px solid var(--vscode-panel-border, #555);
+    color: var(--vscode-foreground);
+    font-family: var(--vscode-font-family);
+    font-size: 12px;
+}
+
+.inspectorPanel.collapsed {
+    display: none;
+}
+
+.inspectorCard {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid var(--vscode-panel-border, #555);
+    border-radius: 6px;
+    background: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
+}
+
+.inspectorCardHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.inspectorTitleGroup {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.inspectorTitleGroup h2 {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--vscode-foreground);
+}
+
+.inspectorDot {
+    --state-color: #AAA;
+
+    flex: 0 0 auto;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--state-color);
+    border: 1px solid var(--state-color);
+}
+
+.inspectorId {
+    flex: 0 0 auto;
+    padding: 1px 6px;
+    border-radius: 3px;
+    background: var(--vscode-badge-background, #444);
+    color: var(--vscode-badge-foreground, #fff);
+    font-family: var(--vscode-editor-font-family, monospace);
+    font-size: 12px;
+}
+
+.inspectorDescription {
+    margin: 0;
+    color: var(--vscode-descriptionForeground, var(--vscode-foreground));
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+.inspectorStats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--vscode-panel-border, #555);
+}
+
+.inspectorStat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.inspectorStatLabel {
+    font-size: 12px;
+    color: var(--vscode-descriptionForeground, var(--vscode-foreground));
+}
+
+.inspectorStatValue {
+    font-family: var(--vscode-editor-font-family, monospace);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--vscode-foreground);
+}
+
+.sidebarSection {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.sidebarSectionHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.sidebarTitle {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--vscode-foreground);
+}
+
+.sidebarMeta {
+    font-family: var(--vscode-editor-font-family, monospace);
+    font-size: 12px;
+    color: var(--vscode-descriptionForeground, var(--vscode-foreground));
+}
+
+.filterGrid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+}
+
+.filterButton {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 5px 8px;
+    border: 1px solid var(--vscode-panel-border, #555);
+    border-radius: 4px;
+    background: var(--vscode-sideBar-background, var(--vscode-editor-background));
+    color: var(--vscode-foreground);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    text-align: left;
+}
+
+.filterButton:hover {
+    background: var(--vscode-list-hoverBackground, #3f3f3f);
+}
+
+.filterButton.active {
+    border-color: var(--vscode-focusBorder, #007ACC);
+    background: var(--vscode-list-activeSelectionBackground, #094771);
+}
+
+.filterButton:focus-visible {
+    outline: 1px solid var(--vscode-focusBorder, #007ACC);
+    outline-offset: 1px;
+}
+
+.filterCount {
+    font-family: var(--vscode-editor-font-family, monospace);
+    font-size: 12px;
+    opacity: 0.85;
+}
+
+.legendSection {
+    padding-top: 12px;
+    border-top: 1px solid var(--vscode-panel-border, #555);
+}
+
+.legendGrid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 12px;
+    row-gap: 6px;
+}
+
+.legendItem {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--vscode-editor-font-family, monospace);
+    font-size: 12px;
+    color: var(--vscode-descriptionForeground, var(--vscode-foreground));
+}
+
+.legendDot {
+    --state-color: #AAA;
+
+    flex: 0 0 auto;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--state-color);
+    border: 1px solid var(--state-color);
+}
+
+.legendDot.RULE {
+    border-radius: 3px;
+}
+
 .glass {
     background: color-mix(in srgb, var(--vscode-editor-background) 90%, white transparent);
     border-radius: 0;

@@ -48,6 +48,7 @@ type ATNLinkTextSelection = d3.Selection<SVGTextElement, IATNLink, SVGGElement, 
 
 type ATNGraphDragEvent = d3.D3DragEvent<SVGElement, IATNGraphLayoutNode, IATNGraphLayoutNode>;
 type ATNRouteDragEvent = d3.D3DragEvent<SVGPathElement, IATNEdgeRoute, IATNEdgeRoute>;
+type ATNEdgeFilter = "all" | "epsilon" | "atom" | "rule";
 
 export class ATNGraphRenderer {
 
@@ -58,7 +59,7 @@ export class ATNGraphRenderer {
 
     private zoom: d3.ZoomBehavior<SVGElement, IATNGraphData>;
     private figures!: ATNNodeSelection;
-    private lines!: ATNLinkSelection;
+    private lines?: ATNLinkSelection;
     private textSelection!: ATNTextSelection;
     private descriptions!: ATNTextSelection;
     private linkLabels!: ATNLinkTextSelection;
@@ -80,6 +81,8 @@ export class ATNGraphRenderer {
     private graphWidth = 0;
     private graphHeight = 0;
     private maxLabelCount!: number;
+    private activeFilter: ATNEdgeFilter = "all";
+    private backgroundMouseDownPosition?: { x: number; y: number; };
 
     public constructor(private vscode: IVSCode) {
         this.svg = d3.select<SVGElement, IATNGraphData>("svg")
@@ -95,6 +98,8 @@ export class ATNGraphRenderer {
             });
 
         this.svg.on("mousedown", this.backgroundMouseDown);
+        this.svg.on("click", this.backgroundClicked);
+        this.initializeSidebar();
 
         // Register a listener for data changes.
         window.addEventListener("message", (event: MessageEvent<unknown>) => {
@@ -162,8 +167,8 @@ export class ATNGraphRenderer {
 
         if (!data.ruleName) {
             this.topGroup?.remove();
-
             this.svg.style("display", "none");
+            this.updateSidebar();
 
             return;
         }
@@ -174,9 +179,9 @@ export class ATNGraphRenderer {
             label.innerText = "No ATN data found (code generation must run at least once in internal or external mode)";
 
             this.topGroup?.remove();
-
             document.body.appendChild(label);
             this.svg.style("display", "none");
+            this.updateSidebar();
 
             return;
         }
@@ -382,6 +387,7 @@ export class ATNGraphRenderer {
 
         this.applyInitialTransformation(data);
         this.updateVisuals();
+        this.updateSidebar();
     }
 
     public resetTransformation = (x?: number, y?: number, scale?: number): void => {
@@ -635,6 +641,170 @@ export class ATNGraphRenderer {
             });
     }
 
+    private initializeSidebar(): void {
+        const toggleButton = document.getElementById("toggleInspectorButton");
+        if (toggleButton) {
+            toggleButton.addEventListener("click", () => {
+                const panel = document.getElementById("inspectorPanel");
+                if (!panel) {
+                    return;
+                }
+
+                const collapsed = panel.classList.toggle("collapsed");
+                toggleButton.classList.toggle("collapsed", collapsed);
+                toggleButton.setAttribute("aria-expanded", String(!collapsed));
+            });
+        }
+
+        document.querySelectorAll<HTMLButtonElement>(".filterButton").forEach((button) => {
+            button.addEventListener("click", () => {
+                const filter = button.dataset.filter;
+                if (filter !== "all" && filter !== "epsilon" && filter !== "atom" && filter !== "rule") {
+                    return;
+                }
+
+                this.activeFilter = filter;
+                this.updateFilterButtons();
+                this.updateEdgeFilter();
+            });
+        });
+
+        this.updateFilterButtons();
+    }
+
+    private updateSidebar(): void {
+        this.updateInspector();
+        this.updateTransitionCounts();
+        this.updateFilterButtons();
+        this.updateEdgeFilter();
+    }
+
+    private updateInspector(): void {
+        const title = document.getElementById("inspectorTitle");
+        const id = document.getElementById("inspectorId");
+        const description = document.getElementById("inspectorDescription");
+        const dot = document.getElementById("inspectorDot");
+        const incoming = document.getElementById("inspectorIncoming");
+        const outgoing = document.getElementById("inspectorOutgoing");
+        if (!title || !id || !description || !dot || !incoming || !outgoing) {
+            return;
+        }
+
+        const node = this.selectedNode;
+        if (!node) {
+            dot.style.visibility = "hidden";
+            title.textContent = "No state selected";
+            id.textContent = "—";
+            description.textContent = "Select a state to inspect it.";
+            incoming.textContent = "—";
+            outgoing.textContent = "—";
+
+            return;
+        }
+
+        const typeInfo = stateType[node.type];
+        dot.style.visibility = "visible";
+        const recursive = node.type === ATNStateType.INVALID_TYPE && node.name === this.ruleName;
+        dot.className = `inspectorDot ${typeInfo.short}${recursive ? " recursive" : ""}`;
+        title.textContent = typeInfo.short;
+        id.textContent = node.type === ATNStateType.INVALID_TYPE ? node.name : `#${node.id}`;
+        description.textContent = typeInfo.long.replace(/\n/g, " — ");
+
+        const nodeIndex = this.currentNodes?.indexOf(node) ?? -1;
+        let incomingCount = 0;
+        let outgoingCount = 0;
+        for (const link of this.currentLinks) {
+            if (link.target === nodeIndex) {
+                ++incomingCount;
+            }
+
+            if (link.source === nodeIndex) {
+                ++outgoingCount;
+            }
+        }
+
+        incoming.textContent = String(incomingCount);
+        outgoing.textContent = String(outgoingCount);
+    }
+
+    private updateTransitionCounts(): void {
+        const counts: Record<ATNEdgeFilter, number> = {
+            all: this.currentLinks.length,
+            epsilon: 0,
+            atom: 0,
+            rule: 0,
+        };
+        for (const link of this.currentLinks) {
+            ++counts[this.classifyLink(link)];
+        }
+
+        const total = document.getElementById("transitionCount");
+        if (total) {
+            total.textContent = `${counts.all} ${counts.all === 1 ? "edge" : "edges"}`;
+        }
+
+        document.querySelectorAll<HTMLButtonElement>(".filterButton").forEach((button) => {
+            const filter = button.dataset.filter;
+            if (filter !== "all" && filter !== "epsilon" && filter !== "atom" && filter !== "rule") {
+                return;
+            }
+
+            const count = button.querySelector(".filterCount");
+            if (count) {
+                count.textContent = String(counts[filter]);
+            }
+        });
+    }
+
+    private updateFilterButtons(): void {
+        document.querySelectorAll<HTMLButtonElement>(".filterButton").forEach((button) => {
+            const active = button.dataset.filter === this.activeFilter;
+            button.classList.toggle("active", active);
+            button.setAttribute("aria-pressed", String(active));
+        });
+    }
+
+    private updateEdgeFilter(): void {
+        if (!this.lines) {
+            return;
+        }
+
+        const selectedIndex = this.selectedNode && this.currentNodes
+            ? this.currentNodes.indexOf(this.selectedNode)
+            : -1;
+        this.lines
+            .classed("filteredOut", (link) => {
+                return this.activeFilter !== "all" && this.classifyLink(link) !== this.activeFilter;
+            })
+            .classed("connectedEdge", (link) => {
+                return selectedIndex >= 0 && (link.source === selectedIndex || link.target === selectedIndex);
+            })
+            .attr("marker-end", (link) => {
+                const connected = selectedIndex >= 0
+                    && (link.source === selectedIndex || link.target === selectedIndex);
+                const marker = this.currentNodes?.[link.target].type === ATNStateType.INVALID_TYPE
+                    ? "transitionEndRect"
+                    : "transitionEndCircle";
+
+                return `url(#${marker}${connected ? "Connected" : ""})`;
+            });
+    }
+
+    private classifyLink(link: IATNLink): Exclude<ATNEdgeFilter, "all"> {
+        const headings = link.labels.filter((label) => {
+            return label.class === "heading";
+        }).map((label) => {
+            return label.content;
+        });
+        if (headings.some((content) => {
+            return content.toLowerCase().includes("rule transition");
+        })) {
+            return "rule";
+        }
+
+        return headings.length > 0 ? "atom" : "epsilon";
+    }
+
     private updateRouteHandles(): void {
         this.routeHandles?.attr("d", (route) => {
             const link = this.currentLinks[route.linkIndex];
@@ -836,7 +1006,12 @@ export class ATNGraphRenderer {
     }
 
     private transformLines(): void {
-        this.lines.attr("d", (link, index) => {
+        const lines = this.lines;
+        if (!lines) {
+            return;
+        }
+
+        lines.attr("d", (link, index) => {
             const source = this.currentNodes?.[link.source];
             const target = this.currentNodes?.[link.target];
             if (!source || !target) {
@@ -1033,15 +1208,39 @@ export class ATNGraphRenderer {
         event.stopPropagation();
         this.selectedNode = node;
         this.updateSelection();
+        this.updateInspector();
+        this.updateEdgeFilter();
     };
 
     private backgroundMouseDown = (event: MouseEvent): void => {
-        if (event.target !== this.svg.node() || !this.selectedNode) {
+        if (event.target !== this.svg.node()) {
+            this.backgroundMouseDownPosition = undefined;
+
+            return;
+        }
+
+        this.backgroundMouseDownPosition = { x: event.clientX, y: event.clientY };
+    };
+
+    private backgroundClicked = (event: MouseEvent): void => {
+        if (event.target !== this.svg.node()) {
+            return;
+        }
+
+        const start = this.backgroundMouseDownPosition;
+        this.backgroundMouseDownPosition = undefined;
+        if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 4) {
+            return;
+        }
+
+        if (!this.selectedNode) {
             return;
         }
 
         this.selectedNode = undefined;
         this.updateSelection();
+        this.updateInspector();
+        this.updateEdgeFilter();
     };
 
     private dragStarted = (e: ATNGraphDragEvent) => {
