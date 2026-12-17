@@ -22,7 +22,7 @@ the configuration provider.
   server created per debug session. `AntlrDebugConfigurationProvider` only resolves the configuration and no longer
   writes `debugServer` into it.
 - The configuration provider resumes and completes the launch configuration: it uses the active grammar editor when
-  `grammar` is omitted, fills missing `type`, `request`, `name`, `input` and `printParseTree`, and rejects sessions
+  `grammar` is omitted, fills missing `type`, `request`, `name` and `printParseTree`, and rejects sessions
   when no grammar can be determined.
 
 ## Consequences

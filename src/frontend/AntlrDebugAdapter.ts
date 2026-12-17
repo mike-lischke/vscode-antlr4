@@ -17,6 +17,7 @@ import { CommonToken } from "antlr4ng";
 
 import { GrammarDebugger, IGrammarBreakPoint } from "../backend/GrammarDebugger.js";
 import { ParseTreeProvider } from "./webviews/ParseTreeProvider.js";
+import { DebugInputProvider } from "./webviews/DebugInputProvider.js";
 import { AntlrFacade } from "../backend/facade.js";
 import { IParseTreeNode } from "../types.js";
 import { Semaphore } from "./Semaphore.js";
@@ -25,7 +26,6 @@ import { Semaphore } from "./Semaphore.js";
  * Interface that reflects the arguments as specified in package.json.
  */
 export interface ILaunchRequestArguments extends DebugProtocol.LaunchRequestArguments {
-    input: string;
     startRule: string;
     grammar: string;
     actionFile: string;
@@ -68,11 +68,13 @@ export class AntlrDebugSession extends DebugSession {
      *
      * @param folder The current workspace folder for resolving file paths.
      * @param backend Our extension backend.
+     * @param inputProvider The provider for the test input in the debug view.
      * @param consumers A list of consumers that need a notification on certain events during debug.
      */
     public constructor(
         private folder: WorkspaceFolder | undefined,
         private backend: AntlrFacade,
+        private inputProvider: DebugInputProvider,
         private consumers: IDebuggerConsumer[]) {
         super();
 
@@ -85,16 +87,19 @@ export class AntlrDebugSession extends DebugSession {
     }
 
     public override shutdown(): void {
+        this.inputProvider.cancelInputRequest();
         this.releaseGrammar();
     }
 
     public override dispose(): void {
+        this.inputProvider.cancelInputRequest();
         this.releaseGrammar();
         super.dispose();
     }
 
     protected override disconnectRequest(response: DebugProtocol.DisconnectResponse,
         args: DebugProtocol.DisconnectArguments): void {
+        this.inputProvider.cancelInputRequest();
         this.releaseGrammar();
         super.disconnectRequest(response, args);
     }
@@ -119,28 +124,6 @@ export class AntlrDebugSession extends DebugSession {
     }
 
     protected override launchRequest(response: DebugProtocol.LaunchResponse, args: ILaunchRequestArguments): void {
-        if (!args.input) {
-            this.sendErrorResponse(response, {
-                id: 1,
-                format: "Could not launch debug session: no test input file specified",
-            });
-
-            return;
-        }
-
-        if (!path.isAbsolute(args.input) && this.folder) {
-            args.input = path.join(this.folder.uri.fsPath, args.input);
-        }
-
-        if (!fs.existsSync(args.input)) {
-            this.sendErrorResponse(response, {
-                id: 1,
-                format: "Could not launch debug session: test input file not found.",
-            });
-
-            return;
-        }
-
         if (args.actionFile) {
             if (!workspace.isTrusted) {
                 void window.showWarningMessage(
@@ -224,40 +207,52 @@ export class AntlrDebugSession extends DebugSession {
 
         // Need to wait here for the configuration to be done, which happens after break points are set.
         // This in turn is triggered by sending the InitializedEvent above.
-        void this.configurationDone.wait(1000).then((inTime: boolean) => {
-            if (inTime) {
-                this.showTextualParseTree = args.printParseTree ?? false;
-                this.showGraphicalParseTree = args.visualParseTree ?? false;
-                this.testInput = args.input;
+        void this.configurationDone.wait(1000).then(async (inTime: boolean) => {
+            if (!inTime) {
+                this.releaseGrammar();
+                this.sendResponse(response);
 
-                try {
-                    const testInput = fs.readFileSync(args.input, { encoding: "utf8" });
+                return;
+            }
 
-                    const startRuleIndex = args.startRule ? this.debugger!.ruleIndexFromName(args.startRule) : 0;
+            this.showTextualParseTree = args.printParseTree ?? false;
+            this.showGraphicalParseTree = args.visualParseTree ?? false;
 
-                    if (startRuleIndex < 0) {
-                        this.releaseGrammar();
-                        this.sendErrorResponse(response, {
-                            id: 2,
-                            format: `Error while launching debug session: start rule "${args.startRule}" not found`,
-                        });
+            try {
+                const startRuleIndex = args.startRule ? this.debugger!.ruleIndexFromName(args.startRule) : 0;
 
-                        return;
-                    }
-
-                    this.debugger!.start(startRuleIndex, testInput, args.noDebug ? true : false);
-                } catch (e) {
+                if (startRuleIndex < 0) {
                     this.releaseGrammar();
-                    const message = e instanceof Error ? e.message : String(e);
                     this.sendErrorResponse(response, {
-                        id: 3,
-                        format: `Could not launch debug session:\n\n${message}`,
+                        id: 2,
+                        format: `Error while launching debug session: start rule "${args.startRule}" not found`,
                     });
 
                     return;
                 }
-            } else {
+
+                const testInput = await this.inputProvider.requestInput();
+                if (testInput === undefined) {
+                    this.releaseGrammar();
+                    this.sendErrorResponse(response, {
+                        id: 3,
+                        format: "Debug session cancelled: no test input provided.",
+                    });
+
+                    return;
+                }
+
+                this.testInput = testInput;
+                this.debugger!.start(startRuleIndex, testInput, args.noDebug ? true : false);
+            } catch (e) {
                 this.releaseGrammar();
+                const message = e instanceof Error ? e.message : String(e);
+                this.sendErrorResponse(response, {
+                    id: 3,
+                    format: `Could not launch debug session:\n\n${message}`,
+                });
+
+                return;
             }
 
             this.sendResponse(response);

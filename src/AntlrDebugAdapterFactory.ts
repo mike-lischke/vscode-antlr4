@@ -12,12 +12,14 @@ import {
 import { AntlrFacade } from "./backend/facade.js";
 import { AntlrDebugSession } from "./frontend/AntlrDebugAdapter.js";
 import { ParseTreeProvider } from "./frontend/webviews/ParseTreeProvider.js";
+import { DebugInputProvider } from "./frontend/webviews/DebugInputProvider.js";
 
 /**
  * Creates a debug adapter server for each ANTLR debug session.
  */
 export class AntlrDebugAdapterFactory implements DebugAdapterDescriptorFactory {
-    public constructor(private backend: AntlrFacade, private parseTreeProvider: ParseTreeProvider) { }
+    public constructor(private backend: AntlrFacade, private parseTreeProvider: ParseTreeProvider,
+        private inputProvider: DebugInputProvider) { }
 
     public createDebugAdapterDescriptor(session: DebugSession): ProviderResult<DebugAdapterDescriptor> {
         return new Promise<DebugAdapterDescriptor>((resolve, reject) => {
@@ -25,7 +27,7 @@ export class AntlrDebugAdapterFactory implements DebugAdapterDescriptorFactory {
                 server.close();
 
                 const debugSession = new AntlrDebugSession(session.workspaceFolder, this.backend,
-                    [this.parseTreeProvider]);
+                    this.inputProvider, [this.parseTreeProvider]);
                 debugSession.setRunAsServer(true);
                 debugSession.start(socket, socket);
             });

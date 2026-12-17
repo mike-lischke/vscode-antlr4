@@ -46,7 +46,6 @@ export class AntlrDebugConfigurationProvider implements DebugConfigurationProvid
         if (!config.name) {
             config.name = "Debug Current Grammar";
         }
-        config.input ??= "input.txt";
         config.printParseTree ??= true;
 
         return config;

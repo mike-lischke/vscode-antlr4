@@ -503,6 +503,15 @@
                     "icon": "misc/parser-action-light.svg",
                     "when": "antlr4.isLexer || antlr4.isParser || antlr4.isCombined"
                 }
+            ],
+            "debug": [
+                {
+                    "id": "antlr4.debugInput",
+                    "name": "Input",
+                    "type": "webview",
+                    "icon": "misc/rule-light.svg",
+                    "visibility": "visible"
+                }
             ]
         },
         "breakpoints": [
@@ -519,15 +528,7 @@
                 ],
                 "configurationAttributes": {
                     "launch": {
-                        "required": [
-                            "input"
-                        ],
                         "properties": {
-                            "input": {
-                                "type": "string",
-                                "description": "Path to a text file containing test input to parse.",
-                                "default": "input.txt"
-                            },
                             "startRule": {
                                 "type": "string",
                                 "description": "The name of the rule to be used as entry point. If omitted the first parser rule in the grammar is used instead.",
@@ -566,7 +567,6 @@
                         "type": "antlr-debug",
                         "request": "launch",
                         "name": "Debug Current Grammar",
-                        "input": "input.txt",
                         "visualParseTree": true
                     }
                 ],
@@ -578,7 +578,6 @@
                             "type": "antlr-debug",
                             "request": "launch",
                             "name": "Debug Current Grammar",
-                            "input": "input.txt",
                             "visualParseTree": true
                         }
                     }

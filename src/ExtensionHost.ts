@@ -24,6 +24,7 @@ import { ATNGraphProvider } from "./frontend/webviews/ATNGraphProvider.js";
 import { CallGraphProvider } from "./frontend/webviews/CallGraphProvider.js";
 import { RailroadDiagramProvider } from "./frontend/webviews/RailroadDiagramProvider.js";
 import { ParseTreeProvider } from "./frontend/webviews/ParseTreeProvider.js";
+import { DebugInputProvider } from "./frontend/webviews/DebugInputProvider.js";
 
 import { ChannelsProvider } from "./frontend/ChannelsProvider.js";
 import { AntlrCodeLensProvider } from "./frontend/CodeLensProvider.js";
@@ -68,6 +69,7 @@ export class ExtensionHost {
     private actionsProvider: ActionsProvider;
 
     private parseTreeProvider: ParseTreeProvider;
+    private debugInputProvider: DebugInputProvider;
     private codeLensProvider!: AntlrCodeLensProvider;
     private diagramProvider: RailroadDiagramProvider;
     private atnGraphProvider: ATNGraphProvider;
@@ -102,6 +104,10 @@ export class ExtensionHost {
             { treeDataProvider: this.actionsProvider });
 
         this.parseTreeProvider = new ParseTreeProvider(this.backend, context);
+
+        this.debugInputProvider = new DebugInputProvider(context);
+        context.subscriptions.push(window.registerWebviewViewProvider("antlr4.debugInput",
+            this.debugInputProvider));
 
         this.diagramProvider = new RailroadDiagramProvider(this.backend, context);
         this.atnGraphProvider = new ATNGraphProvider(this.backend, context);
@@ -238,7 +244,7 @@ export class ExtensionHost {
             debug.registerDebugConfigurationProvider("antlr-debug",
                 new AntlrDebugConfigurationProvider()),
             debug.registerDebugAdapterDescriptorFactory("antlr-debug",
-                new AntlrDebugAdapterFactory(this.backend, this.parseTreeProvider)),
+                new AntlrDebugAdapterFactory(this.backend, this.parseTreeProvider, this.debugInputProvider)),
         );
 
         // Helper commands.

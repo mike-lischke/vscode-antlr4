@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<!--
+ * Copyright (c) Mike Lischke. All rights reserved.
+ * Licensed under the MIT License. See License.txt in the project root for license information.
+ -->
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    __contentSecurityPolicy__
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            color: var(--vscode-foreground);
+            font-family: var(--vscode-font-family);
+            font-size: var(--vscode-font-size);
+            margin: 0;
+            padding: 8px;
+        }
+
+        .hint {
+            color: var(--vscode-descriptionForeground);
+            margin-top: 6px;
+        }
+
+        textarea {
+            background-color: var(--vscode-input-background);
+            border: 1px solid var(--vscode-input-border, transparent);
+            color: var(--vscode-input-foreground);
+            font-family: var(--vscode-editor-font-family);
+            font-size: var(--vscode-editor-font-size);
+            min-height: 90px;
+            padding: 4px;
+            margin-top: 12px;
+            resize: vertical;
+            width: 100%;
+        }
+
+        textarea:focus {
+            outline: 1px solid var(--vscode-focusBorder);
+        }
+
+        #actions {
+            display: flex;
+            gap: 6px;
+            margin-top: 6px;
+        }
+
+        #actions.hidden {
+            display: none;
+        }
+
+        button {
+            background-color: var(--vscode-button-background);
+            border: none;
+            color: var(--vscode-button-foreground);
+            cursor: pointer;
+            padding: 4px 10px;
+        }
+
+        button:hover {
+            background-color: var(--vscode-button-hoverBackground);
+        }
+
+        button:disabled {
+            cursor: default;
+            opacity: 0.5;
+        }
+
+        button.secondary {
+            background-color: var(--vscode-button-secondaryBackground);
+            color: var(--vscode-button-secondaryForeground);
+        }
+
+        button.secondary:hover {
+            background-color: var(--vscode-button-secondaryHoverBackground);
+        }
+    </style>
+</head>
+
+<body>
+    <div>Enter the input text to parse when debugging a grammar.</div>
+    <textarea id="input" placeholder="Test input..."></textarea>
+    <div id="actions" class="hidden">
+        <button id="submit" type="button" disabled>Start Debugging</button>
+        <button id="cancel" type="button" class="secondary">Cancel</button>
+    </div>
+    <div id="status" class="hint"></div>
+    <script nonce="__nonce__">
+        const vscode = acquireVsCodeApi();
+        const input = document.getElementById("input");
+        const actions = document.getElementById("actions");
+        const submit = document.getElementById("submit");
+        const cancel = document.getElementById("cancel");
+        const status = document.getElementById("status");
+
+        const updateButtonState = () => {
+            submit.disabled = input.value.length === 0;
+        };
+
+        const submitInput = () => {
+            if (input.value.length > 0) {
+                vscode.postMessage({ command: "submitInput", value: input.value });
+                actions.classList.add("hidden");
+                status.textContent = "";
+            }
+        };
+
+        window.addEventListener("message", (event) => {
+            const message = event.data;
+            switch (message.command) {
+                case "setInput": {
+                    input.value = message.value ?? "";
+                    updateButtonState();
+                    break;
+                }
+
+                case "requestInput": {
+                    actions.classList.remove("hidden");
+                    status.textContent = "Enter test input and start debugging.";
+                    updateButtonState();
+                    input.focus();
+                    break;
+                }
+
+                case "cancelInput": {
+                    actions.classList.add("hidden");
+                    status.textContent = "";
+                    break;
+                }
+
+                default:
+            }
+        });
+
+        input.addEventListener("input", () => {
+            updateButtonState();
+            vscode.postMessage({ command: "inputChanged", value: input.value });
+        });
+
+        submit.addEventListener("click", submitInput);
+        cancel.addEventListener("click", () => {
+            vscode.postMessage({ command: "cancelInput" });
+        });
+
+        input.addEventListener("keydown", (event) => {
+            if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+                submitInput();
+            }
+        });
+
+        vscode.postMessage({ command: "ready" });
+    </script>
+</body>
+
+</html>

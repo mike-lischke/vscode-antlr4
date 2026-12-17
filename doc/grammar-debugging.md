@@ -55,7 +55,7 @@ What is needed to debug a grammar?
 * The grammar obviously, either as combined grammar (with parser and lexer rules in a single file) or separate grammars. Note: grammars which require a special setup (e.g. a different base class than the standard `Lexer` and `Parser` classes) could be a problem. It depends on what code is used from such base classes. Maybe you can emulate that also using the mentioned action/predicate JS file.
 * Code generation must be enabled in the vscode-antlr4 settings or no interpreter data is generated. In the user preferences set ['antlr4.generation']['mode'] to either 'internal' or 'external' (default is 'internal').
 * The interpreter data must be generated and current. Simply save your grammar in vscode to accomplish that.
-* A test input file. This can be any file provided it can be read by the lexer interpreter to generate tokens from and can be located anywhere. You can specify a relative or absolute path for it in the launch configuration. Paths are resolved relative to your workspace.
+* Test input entered in the **Input** view in the Run and Debug sidebar. If no input is available when a debug session starts, the view opens and waits for the test input before parsing begins. The input is saved per workspace. The view is always shown in the Run and Debug sidebar and can be moved to the desired position by dragging it.
 * Optionally an action file for semantic predicates. Action files are only evaluated when the workspace is trusted.
 * A launch config in vscode to configure your debug sessions.
 
@@ -69,7 +69,6 @@ A typical launch config looks like this:
             "name": "Debug antlr-ng grammar",
             "type": "antlr-debug",
             "request": "launch",
-            "input": "input.txt",
             "grammar": "grammars/Example.g4",
             "actionFile": "grammars/exampleActions.js",
             "startRule": "start",
@@ -80,7 +79,7 @@ A typical launch config looks like this:
 }
 ```
 
-The value for `type` must be "antlr-debug" to denote a debug configuration for antlr-ng grammars. For `request` "launch" must be set (attach is not supported and doesn't make sense, since we have no process to attach to). A name for the config is also mandatory, as is the name of the test input. The grammar file can be omitted to debug the antlr-ng grammar in the active editor. The rest of the options is optional. The `actionFile` parameter refers to a file that must be structured as described in the [Actions and Semantic Predicates](#actions-and-semantic-predicates) section. All file entries can [use variables](https://code.visualstudio.com/docs/editor/variables-reference) to specify the file loaded in the current editor or specific folders etc.
+The value for `type` must be "antlr-debug" to denote a debug configuration for antlr-ng grammars. For `request` "launch" must be set (attach is not supported and doesn't make sense, since we have no process to attach to). A name for the config is also mandatory. The test input is entered in the **Input** view instead of a launch configuration property. The grammar file can be omitted to debug the antlr-ng grammar in the active editor. The rest of the options is optional. The `actionFile` parameter refers to a file that must be structured as described in the [Actions and Semantic Predicates](#actions-and-semantic-predicates) section. All file entries can [use variables](https://code.visualstudio.com/docs/editor/variables-reference) to specify the file loaded in the current editor or specific folders etc.
 If the variables provided by visual studio are not sufficient, the project [Command Variable](https://marketplace.visualstudio.com/items?itemName=rioj7.command-variable) can help.
 
 Example:
@@ -92,7 +91,6 @@ Example:
             "name": "Debug antlr-ng grammar",
             "type": "antlr-debug",
             "request": "launch",
-            "input": "${fileDirname}/${fileBasenameNoExtension}.input.txt",
             "grammar": "${file}",
             "startRule": "grammar",
             "printParseTree": true,
@@ -112,7 +110,6 @@ Example of the use of Command Variable:
             "name": "Debug antlr-ng grammar",
             "type": "antlr-debug",
             "request": "launch",
-            "input": "${fileDirname}/${fileBasenameNoExtension}.test.txt",
             "grammar": "${file}",
             "startRule": "${input:fileBasenameNoExtensionLowerCase}",
             "printParseTree": true,
