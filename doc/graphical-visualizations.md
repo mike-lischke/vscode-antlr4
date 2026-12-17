@@ -1,12 +1,12 @@
 # Graphical Visualizations
 
-This extension can create a number of graphical visualizations for you. All of them (except of the railroad/syntax diagram) share the same look and feel (they are all based on [D3.js](https://github.com/d3/d3)). You can press and hold the left mouse button in a free area in the graph and drag the mouse, to move the graph's view port. The mouse wheel or track pad can be used to zoom in and out. Certain graphs allow for additional actions, see below.
+This extension can create a number of graphical visualizations for you. Most of them share the same look and feel (they are based on [D3.js](https://github.com/d3/d3)). All graphs, including railroad diagrams, support zooming with the mouse wheel or track pad and panning by pressing and holding the left mouse button and dragging. Certain graphs allow for additional actions, see below.
 
 All graphs also allow to export them to an SVG file (and in the case of the full RRD list, also to an HTML file). The export will add the internal CSS file, as well as all custom CSS files you have specified for a graph type (in the settings) to the exported SVG. SVG files always use the light theme style colors, while the HTML output follows the currently set vscode theme.
 
 ## Railroad (aka. Syntax) Diagrams
 
-Available from the editor context menu is a function to generate railroad diagrams for all types of rules (parser, lexer, fragment lexer), provided by the [railroad-diagrams script from Tab Atkins Jr.](http://github.com/tabatkins/railroad-diagrams). You can either do that for the rule under the caret (and the display changes as you move the caret) or for the entire grammar file. An export function allows to generate an SVG file of the graph on disk. Colors + fonts can be adjusted by using custom CSS file(s). See also the [available options](extension-settings.md#general).
+Available from the editor context menu is a function to generate railroad diagrams for all types of rules (parser, lexer, fragment lexer). The diagrams are laid out and rendered by the extension's own deterministic layout engine and support zooming and panning. In the full grammar view each diagram reserves space according to its rendered height and zoom level and has a reset button next to its rule name to restore the default zoom and position. You can either view the rule under the caret (and the display changes as you move the caret) or the entire grammar file. An export function allows to generate an SVG file of the graph on disk. Colors + fonts can be adjusted by using custom CSS file(s). See also the [available options](extension-settings.md#general).
 
 ![](https://raw.githubusercontent.com/mike-lischke/vscode-antlr4/master/images/antlr4-3.png)
 

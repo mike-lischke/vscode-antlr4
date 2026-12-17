@@ -38,15 +38,14 @@ export class GraphExport {
      * @param type The type of the graph.
      */
     public exportToSVGFiles(type: GraphType): void {
-        // The graphs are organized in a list with 2 elements each: a heading and the graph itself (as siblings).
         const container = document.querySelectorAll("#container")[0];
-        const h3List = container.querySelectorAll("h3");
+        const entries = container.querySelectorAll<HTMLElement>(".rrdEntry");
 
         const data: Record<string, string> = {};
-        h3List.forEach((element) => {
-            const name = element.textContent;
-            if (name && element.style.display !== "none") {
-                const svg = element.nextElementSibling!;
+        entries.forEach((element) => {
+            const name = element.querySelector("h3")?.textContent;
+            const svg = element.querySelector("svg.graphSvg");
+            if (name && svg && element.style.display !== "none") {
                 data[name] = svg.outerHTML;
             }
         });
@@ -76,6 +75,10 @@ export class GraphExport {
             });
 
             workDocument.querySelectorAll(".header").forEach((e) => {
+                e.parentNode?.removeChild(e);
+            });
+
+            workDocument.querySelectorAll(".rrdResetButton").forEach((e) => {
                 e.parentNode?.removeChild(e);
             });
 

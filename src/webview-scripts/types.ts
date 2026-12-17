@@ -138,6 +138,38 @@ export interface ICallGraphEntry {
     tokens: string[];
 }
 
+export type RRDDiagramAlignment = "left" | "center";
+
+export interface IRRDTextNode {
+    kind: "terminal" | "nonTerminal" | "comment";
+    text: string;
+    cls?: string;
+}
+
+export interface IRRDContainerNode {
+    kind: "sequence" | "stack";
+    items: IRRDNode[];
+}
+
+export interface IRRDChoiceNode {
+    kind: "choice";
+    normal: number;
+    items: IRRDNode[];
+}
+
+export interface IRRDLoopNode {
+    kind: "optional" | "zeroOrMore" | "oneOrMore";
+    item: IRRDNode;
+}
+
+export interface IRRDDiagramNode {
+    kind: "diagram";
+    complex: boolean;
+    item: IRRDNode;
+}
+
+export type IRRDNode = IRRDTextNode | IRRDContainerNode | IRRDChoiceNode | IRRDLoopNode | IRRDDiagramNode;
+
 /* eslint-disable @typescript-eslint/naming-convention */
 
 // Temporary definitions for the ATN state types, because the current definition in antlr4ng requires an import of that

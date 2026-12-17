@@ -18,6 +18,7 @@ export default defineConfig(({ mode }) => {
                     "webview-scripts/CallGraphRenderer": "src/webview-scripts/CallGraphRenderer.ts",
                     "webview-scripts/GraphExport": "src/webview-scripts/GraphExport.ts",
                     "webview-scripts/ParseTreeRenderer": "src/webview-scripts/ParseTreeRenderer.ts",
+                    "webview-scripts/RailroadDiagramRenderer": "src/webview-scripts/RailroadDiagramRenderer.ts",
                 },
                 formats: ["es"],
                 fileName: (_format, entryName) => {

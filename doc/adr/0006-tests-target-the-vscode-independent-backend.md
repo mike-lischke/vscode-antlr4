@@ -26,7 +26,7 @@ already drives the backend directly with real grammar files.
 - Because `isolate: false` shares modules and static caches between spec files, tests reset their own state and must
   not depend on execution order.
 - Assertions check concrete values: symbol names and kinds, definition ranges, diagnostics, generated files, ATN
-  nodes/links, RRD scripts and parse trees. The repository does not use snapshot tests. Sentence generation is random;
+  nodes/links, RRD models/layouts and parse trees. The repository does not use snapshot tests. Sentence generation is random;
   its spec is currently skipped with `describe.skip` (inherited from the Jest suite) and is not part of the gate.
 - `src/backend/` never imports `vscode`. That boundary is what keeps the suite runnable without a VS Code instance and
   is enforced in review.

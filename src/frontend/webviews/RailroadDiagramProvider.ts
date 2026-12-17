@@ -8,6 +8,7 @@ import { basename, extname } from "path";
 import { TextEditor, Uri, Webview, workspace } from "vscode";
 
 import { SymbolKind } from "../../types.js";
+import type { IRRDDiagramNode, RRDDiagramAlignment } from "../../webview-scripts/types.js";
 import { WebviewProvider, IWebviewShowOptions } from "./WebviewProvider.js";
 import { FrontendUtils } from "../FrontendUtils.js";
 import railroadDiagramEmptyTemplate from "./templates/RailroadDiagramEmpty.html?raw";
@@ -30,11 +31,11 @@ export class RailroadDiagramProvider extends WebviewProvider {
         }
 
         const basePath = FrontendUtils.getOutPath("", this.context, webview) + "/";
-        const diagramScriptPath = FrontendUtils.getMiscPath("railroad-diagrams.js", this.context, webview);
-        const diagramImports = `import { Start, Choice, ComplexDiagram, Diagram, Sequence, Stack, ` +
-            `Comment, Terminal, NonTerminal, Optional, ZeroOrMore, OneOrMore, Options } from "${diagramScriptPath}";\n`;
+        const rendererScriptPath = FrontendUtils.getOutPath("webview-scripts/RailroadDiagramRenderer.mjs", this.context,
+            webview);
         const exportScriptPath = FrontendUtils.getOutPath("webview-scripts/GraphExport.mjs", this.context,
             webview);
+        const graphLibPath = FrontendUtils.getNodeModulesPath(webview, "d3/dist/d3.js", this.context);
         const stripPattern = new RegExp(workspace.getConfiguration("antlr4.rrd").get<string>("stripNamePart") ?? "");
         const wrapAfter = workspace.getConfiguration("antlr4.rrd").get<number>("wrapAfter") ?? 0;
 
@@ -43,51 +44,50 @@ export class RailroadDiagramProvider extends WebviewProvider {
             styles: this.getStyles(webview),
             basePath,
             nonce,
-            diagramImports,
+            graphLibPath,
+            grammarName: this.escapeHtml(basename(fileName)),
+            rendererScriptPath,
             exportScriptPath,
         };
 
         if (options.fullList) {
-            let diagramEntries = "";
+            const entries: Array<{
+                name: string;
+                diagram: IRRDDiagramNode;
+                alignment: RRDDiagramAlignment;
+            }> = [];
             const symbols = this.backend.listTopLevelSymbols(fileName, false);
             for (const symbol of symbols) {
                 if (symbol.kind === SymbolKind.LexerRule
                     || symbol.kind === SymbolKind.ParserRule
                     || symbol.kind === SymbolKind.FragmentLexerToken) {
-                    const [code, wrapped] = this.backend.getRRDScript(fileName, symbol.name, stripPattern, wrapAfter);
-                    const name = this.serializeForScript(symbol.name);
-
-                    diagramEntries += `Options.INTERNAL_ALIGNMENT = ${wrapped ? "'left'" : "'center'"};
-                        {
-                            const name = ${name};
-                            const heading = document.createElement("h3");
-                            heading.textContent = name;
-                            heading.id = name;
-                            parent.appendChild(heading);
-                            const svg = ${code}.addTo(parent);
-                            svg.setAttribute("id", name);
-                            svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-                            svg.setAttribute("xmlns:xlink", "http://www.w3.org/1999/xlink");
-                        }
-                        `;
+                    const [diagram, wrapped] = this.backend.getRRDScript(fileName, symbol.name, stripPattern,
+                        wrapAfter);
+                    entries.push({
+                        name: symbol.name,
+                        diagram,
+                        alignment: wrapped ? "left" : "center",
+                    });
                 }
             }
 
             return this.fillHtmlTemplate(railroadDiagramFullListTemplate, {
                 ...templateValues,
                 baseName: this.escapeHtml(baseName),
-                diagramEntries,
+                ruleCount: String(entries.length),
+                diagramEntries: this.serializeForScript(entries),
             });
         }
 
-        const [code, wrapped] = this.backend.getRRDScript(fileName, currentRule, stripPattern, wrapAfter);
+        const [diagram, wrapped] = this.backend.getRRDScript(fileName, currentRule, stripPattern, wrapAfter);
 
         return this.fillHtmlTemplate(railroadDiagramTemplate, {
             ...templateValues,
             ruleName: this.escapeHtml(currentRule),
-            ruleIndex: String(currentRuleIndex),
-            alignment: wrapped ? "'left'" : "'center'",
-            diagramCode: code,
+            ruleIndex: `#${currentRuleIndex}`,
+            alignment: this.serializeForScript(wrapped ? "left" : "center"),
+            diagramData: this.serializeForScript(diagram),
+            diagramStateKey: this.serializeForScript(`single:${currentRule}`),
         });
     }
 

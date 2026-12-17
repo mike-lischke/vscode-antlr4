@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-16
 - **Supersedes:** [0007](0007-webview-scripts-are-a-separate-browser-project.md)
+- **Partially superseded by:** [0013](0013-railroad-diagrams-use-own-layout-engine.md)
 
 ## Context
 
@@ -20,8 +21,8 @@ or the `vscode` module at runtime.
   type-check run by `npm run check`; it produces no JavaScript and no declaration files. There is no separate
   composite webview project anymore.
 - `vite.config.ts` declares all build entries in one Vite library build (`formats: ["es"]`): `out/main.mjs` for
-  `src/extension.ts` and `out/webview-scripts/*.mjs` for `ATNGraphRenderer.ts`, `CallGraphRenderer.ts`, `GraphExport.ts`
-  and `ParseTreeRenderer.ts`. Shared chunks are emitted as `out/chunks/*.mjs`.
+  `src/extension.ts` and `out/webview-scripts/*.mjs` for `ATNGraphRenderer.ts`, `CallGraphRenderer.ts`, `GraphExport.ts`,
+  `ParseTreeRenderer.ts` and `RailroadDiagramRenderer.ts`. Shared chunks are emitted as `out/chunks/*.mjs`.
 - The `createRequire` banner for bundled CommonJS dependencies is only added to the `main` entry; webview entries must
   stay free of Node-only imports. `emptyOutDir` is back to Vite's default so `out/` only contains current build
   artifacts.
@@ -44,8 +45,8 @@ or the `vscode` module at runtime.
   the root project.
 - A shared type change must still be made in `src/types.ts` and `src/webview-scripts/types.ts`; both are type-checked
   together, so a mismatch surfaces as a type error.
-- Webview module imports are bundled; D3 remains a global script and the vendored `railroad-diagrams.js` stays a
-  copied asset in `misc/`.
+- Webview module imports are bundled; D3 remains a global script. The railroad diagram renderer is bundled like the
+  other webview scripts (see [0013](0013-railroad-diagrams-use-own-layout-engine.md)).
 - Webview scripts are browser code: Node builtins or runtime imports of `vscode`/`d3` are not caught by the compiler
   alone and must be avoided in review (the provider HTML and CSP also assume browser-only bundles).
 

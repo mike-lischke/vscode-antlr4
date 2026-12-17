@@ -18,6 +18,7 @@ of the outcome.
 | [0010](0010-target-code-generation-uses-antlr-ng.md) | Target code generation uses antlr-ng in-process |
 | [0011](0011-generated-parser-files-are-build-output.md) | Generated parser files are build output |
 | [0012](0012-debug-adapter-uses-a-descriptor-factory.md) | The debug adapter uses a descriptor factory |
+| [0013](0013-railroad-diagrams-use-own-layout-engine.md) | Railroad diagrams use the extension's own layout engine |
 
 The operational rules for agents and contributors are in [../../AGENTS.md](../../AGENTS.md) and
 [../../.github/copilot-instructions.md](../../.github/copilot-instructions.md); the ADRs explain *why* those rules

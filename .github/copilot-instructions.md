@@ -52,8 +52,7 @@ redirection or heredocs. Shell commands run the project's tooling only. The rule
   `npm run generate` from `grammars/`; never edit them by hand.
 - `src/generated/` is a gitignored folder left over from an earlier setup. The current build and tests do not import
   it; do not rely on or edit it.
-- `misc/` (repository root) holds CSS, SVG/PNG assets and the vendored `railroad-diagrams.js` copied with the extension
-  (not bundled by Vite).
+- `misc/` (repository root) holds CSS and SVG/PNG assets copied with the extension (not bundled by Vite).
 - `src/types.ts` holds shared backend/frontend types, enums and option interfaces. `src/webview-scripts/types.ts`
   duplicates several data-shape interfaces for the browser-side webview context; keep duplicated interfaces in sync.
 - `grammars/` holds the active antlr-ng grammar of the antlr-ng language itself: `ANTLRv4Lexer.g4`, `ANTLRv4Parser.g4` and
@@ -173,7 +172,7 @@ Follow `eslint.config.mjs` and `tsconfig.json`; the rules below capture what the
   options or seed-independent assertions.
 - Write tests for behavior a change introduces or fixes, preferably in the existing spec of the affected area. A
   failing test should fail without the fix and pass with it. Assert concrete values (symbols, ranges, diagnostics,
-  generated file existence, graph nodes/links, RRD scripts, parse trees). The repo does not use snapshot tests.
+  generated file existence, graph nodes/links, RRD models/layouts, parse trees). The repo does not use snapshot tests.
 - Focus a single test with `it.only`/`describe.only` while debugging inside the spec file, and remove it before
   finishing. Do not skip tests without a documented reason (existing skipped tests are leftovers, not a pattern to
   copy).

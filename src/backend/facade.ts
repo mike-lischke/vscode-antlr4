@@ -13,7 +13,7 @@ import {
     CodeActionType, IContextDetails, IDiagnosticEntry, IFormattingOptions, IGenerationOptions, IReferenceNode,
     ISelfDiagnostics, ISentenceGenerationOptions, ISymbolInfo,
 } from "../types.js";
-import { IATNGraphData } from "../webview-scripts/types.js";
+import type { IATNGraphData, IRRDDiagramNode } from "../webview-scripts/types.js";
 import { GrammarDebugger } from "./GrammarDebugger.js";
 import { SentenceGenerator } from "./SentenceGenerator.js";
 import { SourceContext } from "./SourceContext.js";
@@ -285,7 +285,8 @@ export class AntlrFacade {
         return context.getReferenceGraph();
     }
 
-    public getRRDScript(fileName: string, rule: string, strip: RegExp, wrapAfter: number): [string, boolean] {
+    public getRRDScript(fileName: string, rule: string, strip: RegExp, wrapAfter: number): [IRRDDiagramNode,
+        boolean] {
         const context = this.getContext(fileName);
 
         return context.getRRDScript(rule, strip, wrapAfter);

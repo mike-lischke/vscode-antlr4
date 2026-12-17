@@ -66,7 +66,7 @@ import { BackendUtils } from "./BackendUtils.js";
 import { GrammarLexerInterpreter } from "./GrammarLexerInterpreter.js";
 import { printableUnicodePoints } from "./Unicode.js";
 
-import { IATNGraphData, IATNLink, IATNNode } from "../webview-scripts/types.js";
+import type { IATNGraphData, IATNLink, IATNNode, IRRDDiagramNode } from "../webview-scripts/types.js";
 import { GrammarParserInterpreter } from "./GrammarParserInterpreter.js";
 import { InterpreterLexerErrorListener } from "./InterpreterLexerErrorListener.js";
 import { InterpreterParserErrorListener } from "./InterpreterParserErrorListener.js";
@@ -813,21 +813,25 @@ export class SourceContext implements ISourceContext {
     }
 
     /**
-     * @returns the JS code for an SVG construction script and a flag indicating if the code contains wrapped content.
+     * @returns the railroad diagram model and a flag indicating if the diagram contains wrapped content.
      *
-     * @param ruleName The name of the rule for which to return the code.
+     * @param ruleName The name of the rule for which to return the model.
      * @param strip A string representing a regular expression to strip parts of rule names in the diagram.
      * @param wrapAfter The number of characters after sequences are wrapped (if > 0).
      */
-    public getRRDScript(ruleName: string, strip: RegExp, wrapAfter: number): [string, boolean] {
+    public getRRDScript(ruleName: string, strip: RegExp, wrapAfter: number): [IRRDDiagramNode, boolean] {
         this.runSemanticAnalysisIfNeeded();
 
-        let result;
+        let result: [IRRDDiagramNode, boolean] | undefined;
         if (this.tree) {
             result = this.svgGenerator.generate(this.tree, ruleName, strip, wrapAfter);
         }
 
-        return result ?? ["", false];
+        return result ?? [{
+            kind: "diagram",
+            complex: true,
+            item: { kind: "comment", text: "<empty alt>", cls: "rrd-warning" },
+        }, false];
     }
 
     /**

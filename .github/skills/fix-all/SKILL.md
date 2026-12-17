@@ -40,7 +40,7 @@ suppressions, disabled rules, skipped tests or relaxed compiler options.
 ## Stage 2: Lint (`npm run lint`)
 
 - `npm run lint` runs ESLint (flat config `eslint.config.mjs`, ESLint 10) over `src/**/*.ts`; generated files
-  (`**/generated/**`, `**/.antlr/**`, `src/parser/ANTLRv4*.ts`, `misc/railroad-diagrams.js`, `out/**`) are ignored.
+  (`**/generated/**`, `**/.antlr/**`, `src/parser/ANTLRv4*.ts`, `out/**`) are ignored.
 - The config enables `strictTypeChecked` and `stylisticTypeChecked`. ESLint is the convention gate: 120 columns,
   4-space indentation, double quotes, semicolons, braces on every block, member ordering, explicit accessibility, JSDoc
   rules, no `any`, no unnecessary conditions, no unsafe enum comparisons/assignments, no unsafe class-instance

@@ -17,8 +17,8 @@ new regressions indistinguishable from old findings, so nobody fixes either.
 - `eslint.config.mjs` is taken over from the `antlr4ng` reference repository: flat config for ESLint 10 with
   `recommended`, typescript-eslint `strictTypeChecked` and `stylisticTypeChecked`, `eslint-plugin-jsdoc`, stylistic
   rules (120 columns, 4-space indentation, double quotes, braces, padding around returns, naming convention,
-  member ordering) and `prefer-arrow`. Only the ignore list (generated parser files, `misc/railroad-diagrams.js`,
-  `out/**`) and the default project entries for `vite.config.ts`/`vitest.config.ts` are adapted.
+  member ordering) and `prefer-arrow`. Only the ignore list (generated parser files, `out/**`) and the default project
+  entries for `vite.config.ts`/`vitest.config.ts` are adapted.
 - Quality gates are `npm run check` (ESLint over `src/**/*.ts`, TypeScript 7 `tsc -b` and `vite build`) and
   `npm run test` (Vitest). CI runs both on push and pull request; `npm run build` alone only produces the Vite
   transpile output.

@@ -75,12 +75,7 @@ input:focus {
     margin: 0 16px;
 }
 
-.header #filterLabel {
-    margin: 0 8px;
-    margin-left: auto;
-}
-
-.atnHeader {
+.graphHeader {
     gap: 16px;
     padding: 0 16px;
     box-sizing: border-box;
@@ -88,14 +83,14 @@ input:focus {
     font-size: 12px;
 }
 
-.atnHeaderGroup {
+.graphHeaderGroup {
     display: flex;
     align-items: center;
     gap: 8px;
     min-width: 0;
 }
 
-.atnHeaderGroup.atnHeaderRight {
+.graphHeaderGroup.graphHeaderRight {
     margin-left: auto;
 }
 
@@ -222,6 +217,62 @@ input:focus {
     font-size: 12px;
 }
 
+.headerFilterPill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 160px;
+    height: 28px;
+    padding: 0 8px;
+    border: 1px solid var(--vscode-panel-border, #555);
+    border-radius: 4px;
+    background: var(--vscode-input-background, var(--vscode-editorWidget-background,
+        var(--vscode-sideBar-background)));
+}
+
+.headerFilterPill:focus-within {
+    border-color: var(--vscode-focusBorder, #007ACC);
+}
+
+.headerFilterPill svg {
+    flex: 0 0 auto;
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: var(--vscode-descriptionForeground, var(--vscode-foreground));
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.headerFilterLabel {
+    flex: 0 0 auto;
+    color: var(--vscode-descriptionForeground, var(--vscode-foreground));
+    font-family: var(--vscode-editor-font-family, monospace);
+    font-size: 12px;
+}
+
+.headerFilterPill input {
+    flex: 1 1 150px;
+    min-width: 80px;
+    height: 24px;
+    padding: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--vscode-input-foreground, var(--vscode-foreground));
+    font-family: var(--vscode-editor-font-family, monospace);
+    font-size: 12px;
+}
+
+.headerFilterPill input:focus {
+    outline: none;
+}
+
+.headerFilterPill input::placeholder {
+    color: var(--vscode-input-placeholderForeground, var(--vscode-descriptionForeground));
+}
+
 .header > label {
     margin: 0 4px 0 8px;
 }
@@ -299,13 +350,82 @@ input:focus {
 }
 
 #container {
-    padding: 60px 0 0 16px;
-    overflow: scroll;
-    height: 100vh;
+    position: absolute;
+    top: 60px;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    padding: 0 16px;
+    overflow: auto;
+    scrollbar-gutter: stable;
 }
 
 #container svg {
+    display: block;
     width: 100%;
+    height: 100%;
+    cursor: grab;
+    user-select: none;
+}
+
+#container svg:active {
+    cursor: grabbing;
+}
+
+.rrdEntry {
+    margin-bottom: 20px;
+}
+
+.rrdEntryHeader {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 16px 0 6px;
+}
+
+.rrdEntryHeader h3 {
+    margin: 0;
+    color: var(--vscode-foreground);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.rrdResetButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    background: transparent;
+    color: var(--vscode-descriptionForeground, var(--vscode-foreground));
+    cursor: pointer;
+}
+
+.rrdResetButton:hover {
+    border-color: var(--vscode-panel-border, #555);
+    background: var(--vscode-toolbar-hoverBackground, transparent);
+    color: var(--vscode-foreground);
+}
+
+.rrdResetButton svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.rrdDiagramHost {
+    width: 100%;
+    max-width: 1000px;
+    min-height: 160px;
+    overflow: hidden;
 }
 
 #rrdIcon {
@@ -352,6 +472,12 @@ input:focus {
     display: block;
     width: 100%;
     height: 100%;
+    cursor: grab;
+    user-select: none;
+}
+
+.graphCanvas > svg:active {
+    cursor: grabbing;
 }
 
 .inspectorToggleButton {
