@@ -47,7 +47,7 @@ import { VirtualTokenSymbol } from "./parser-symbols/VirtualTokenSymbol.js";
 import { ImportSymbol } from "./parser-symbols/ImportSymbol.js";
 import { OptionSymbol } from "./parser-symbols/OptionSymbol.js";
 
-import { SourceContext } from "./SourceContext.js";
+import { definitionForContext } from "./helpers.js";
 
 import { ANTLRv4Lexer } from "../parser/ANTLRv4Lexer.js";
 
@@ -192,7 +192,7 @@ export class DetailsListener extends ANTLRv4ParserListener {
         const identifiers = ctx.identifier();
         if (identifiers.length > 0) {
             const context = identifiers[identifiers.length - 1];
-            const name = SourceContext.definitionForContext(context, false)!.text;
+            const name = definitionForContext(context, false)!.text;
             this.addNewSymbol(ImportSymbol, context, name);
             this.imports.push(name);
         }

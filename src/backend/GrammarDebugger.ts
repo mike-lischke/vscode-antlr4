@@ -10,12 +10,10 @@ import { EventEmitter } from "events";
 import {
     CharStream, CommonTokenStream, CommonToken, ParserRuleContext, Token, Lexer, ErrorNode, ParseTree, TerminalNode,
 } from "antlr4ng";
-import { type BaseSymbol, VariableSymbol } from "antlr4-c3";
 
 import { IInterpreterData } from "./InterpreterDataReader.js";
 import { ILexerToken, ILexicalRange, IParseTreeNode, PredicateFunction } from "../types.js";
 
-import { RuleSymbol } from "./parser-symbols/RuleSymbol.js";
 import { SourceContext } from "./SourceContext.js";
 
 import { GrammarLexerInterpreter } from "./GrammarLexerInterpreter.js";
@@ -179,12 +177,10 @@ export class GrammarDebugger extends EventEmitter {
         }
     }
 
-    public stop(): void {
-        // no-op
-    }
-
     public pause(): void {
-        // no-op
+        if (this.parser) {
+            this.parser.pauseRequested = true;
+        }
     }
 
     public clearBreakPoints(): void {
@@ -319,47 +315,6 @@ export class GrammarDebugger extends EventEmitter {
         const frame = this.parser.callStack[this.parser.callStack.length - index - 1];
 
         return "Context " + frame.name;
-    }
-
-    public async getVariables(index: number): Promise<Array<[string, string]>> {
-        const result: Array<[string, string]> = [];
-        if (!this.parser || index < 0 || index >= this.parser.callStack.length) {
-            return [];
-        }
-        const frame = this.parser.callStack[this.parser.callStack.length - index - 1];
-
-        // There's always at least one current symbol in the given frame.
-        // Go up the parent chain to find the rule symbol which contains this current symbol.
-        let run: BaseSymbol | undefined = frame.current[0];
-        while (run && !(run instanceof RuleSymbol)) {
-            run = run.parent;
-        }
-
-        if (!run) {
-            return result;
-        }
-
-        // Walk up the parent chain of the current parser rule context to find the
-        // corresponding context for our stack frame.
-        let context = this.parser.context!;
-        while (index-- > 0) {
-            context = context.parent!;
-        }
-
-        const symbols = await run.getNestedSymbolsOfType(VariableSymbol);
-
-        // Coalesce variable names and look up the value.
-        const variables: Set<string> = new Set<string>();
-        for (const symbol of symbols) {
-            variables.add(symbol.name);
-        }
-        /*
-        for (const variable of variables) {
-            // TODO: there are no variables stored in the interpreter.
-            // Possible solution: handle that manually with the help of the symbol table.
-        }*/
-
-        return result;
     }
 
     public tokenTypeName(token: Token): string {

@@ -4,23 +4,9 @@
  */
 
 import { defineConfig, Tool } from "@antlr-ng/antlr-ng";
-import { TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
 
 import { AntlrNgFileSystem } from "../src/backend/AntlrNgFileSystem.js";
-
-// Lexer actions receive a nullable context from the runtime. The default generator only emits nullable action
-// handler parameters for lexers without modes, so adjust the context type for targets with lexer modes.
-class NullableContextTypeScriptTargetGenerator extends TypeScriptTargetGenerator {
-    public constructor() {
-        super();
-        Object.defineProperty(this, "lexerRuleContext", {
-            value: "antlr.ParserRuleContext | null",
-            writable: true,
-            enumerable: true,
-            configurable: true,
-        });
-    }
-}
+import { NullableContextTypeScriptTargetGenerator } from "../src/backend/NullableContextTypeScriptTargetGenerator.js";
 
 const configuration = defineConfig({
     grammarFiles: [

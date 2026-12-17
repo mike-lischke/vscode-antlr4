@@ -36,11 +36,11 @@ redirection or heredocs. Shell commands run the project's tooling only. The rule
   diagnostics, manages imports/token vocabularies, formats, generates target code and interpreter data in-process with
   antlr-ng, and answers symbol/ATN/reference queries. Listeners and interpreters (`DetailsListener`, `SemanticListener`,
   `GenerationListener`, `GrammarLexerInterpreter`, `GrammarParserInterpreter`, `ContextErrorListener`, …),
-  `AntlrNgFileSystem`, `GrammarDebugger`,
+  `AntlrNgFileSystem`, `GrammarDebugger`, `Log`,
   `SentenceGenerator`, `SVGGenerator`, `Unicode`, `InterpreterDataReader` and `parser-symbols/` support it.
 - `src/frontend/` contains the VS Code-facing layer: providers (hover, definition, document symbols, code lens,
   completion, formatting, rename, references), tree data providers (imports, symbols, channels, modes, actions), the
-  debug adapter (`AntlrDebugAdapter`), `FrontendUtils`, `Log`, `Semaphore`, `ProgressIndicator` and `webviews/` panel
+  debug adapter (`AntlrDebugAdapter`), `FrontendUtils`, `Semaphore`, `ProgressIndicator` and `webviews/` panel
   providers.
 - `src/webview-scripts/` is the browser-side TypeScript for the webviews: ATN graph renderer, call graph renderer,
   parse tree renderer, graph export and shared webview types. The providers load the Vite-bundled scripts from

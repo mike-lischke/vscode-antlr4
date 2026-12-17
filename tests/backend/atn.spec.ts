@@ -12,6 +12,34 @@ import { AntlrFacade } from "../../src/backend/facade.js";
 describe("ATN Tests", () => {
     const backend = new AntlrFacade(".", process.cwd()); // Search path is cwd for this test.
 
+    it("Formats non-BMP Unicode transitions in lexer ATN graphs", async () => {
+        const file = "tests/backend/test-data/unicodeTransitions.g4";
+        await backend.generate(file, { outputDir: "generated-atn", language: "CSharp" });
+
+        try {
+            const emojiGraph = backend.getATNGraph(file, "Emoji");
+            expect(emojiGraph).toBeDefined();
+            const emojiLabels = emojiGraph?.links.flatMap((link) => {
+                return link.labels?.map((label) => {
+                    return label.content;
+                }) ?? [];
+            }) ?? [];
+            expect(emojiLabels).toContain("'😀' - '😄'");
+
+            const tagGraph = backend.getATNGraph(file, "Tags");
+            expect(tagGraph).toBeDefined();
+            const tagLabels = tagGraph?.links.flatMap((link) => {
+                return link.labels?.map((label) => {
+                    return label.content;
+                }) ?? [];
+            }) ?? [];
+            expect(tagLabels).toContain("\\u{E0000} - \\u{E007F}");
+        } finally {
+            fs.rmSync("generated-atn", { recursive: true, force: true });
+            backend.releaseGrammar(file);
+        }
+    });
+
     it("ATN Rule Graph, split grammar", async () => {
         // Need code generation here. Details will be tested later. The ATN retrieval will fail
         // anyway when generation fails.

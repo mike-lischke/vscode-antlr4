@@ -56,7 +56,7 @@ What is needed to debug a grammar?
 * Code generation must be enabled in the vscode-antlr4 settings or no interpreter data is generated. In the user preferences set ['antlr4.generation']['mode'] to either 'internal' or 'external' (default is 'internal').
 * The interpreter data must be generated and current. Simply save your grammar in vscode to accomplish that.
 * A test input file. This can be any file provided it can be read by the lexer interpreter to generate tokens from and can be located anywhere. You can specify a relative or absolute path for it in the launch configuration. Paths are resolved relative to your workspace.
-* Optionally an action file for semantic predicates.
+* Optionally an action file for semantic predicates. Action files are only evaluated when the workspace is trusted.
 * A launch config in vscode to configure your debug sessions.
 
 A typical launch config looks like this:

@@ -6,6 +6,7 @@
 import {
     TextDocument, Position, CancellationToken, Range, Location, Uri, ProviderResult, DefinitionProvider,
 } from "vscode";
+
 import { AntlrFacade } from "../backend/facade.js";
 
 export class AntlrDefinitionProvider implements DefinitionProvider {
@@ -35,7 +36,7 @@ export class AntlrDefinitionProvider implements DefinitionProvider {
                     resolve(new Location(Uri.file(info.source), range));
                 } else {
                     // Empty for built-in entities.
-                    resolve(new Location(Uri.parse(""), new Position(0, 0)));
+                    resolve(null);
                 }
             }
         });

@@ -41,8 +41,8 @@ describe("Code Generation", () => {
         expect(fs.existsSync("generated-general/TParserListener.cs")).toBeTruthy();
         expect(fs.existsSync("generated-general/TParserVisitor.cs")).toBeFalsy(); // Not created by default.
 
-        expect(fs.existsSync("generated-general/TParser.interp"));
-        expect(fs.existsSync("generated-general/TLexer.interp"));
+        expect(fs.existsSync("generated-general/TParser.interp")).toBeTruthy();
+        expect(fs.existsSync("generated-general/TLexer.interp")).toBeTruthy();
 
         // Release the grammars, so no interpreter data exists anymore.
         backend.releaseGrammar("tests/backend/test-data/TParser.g4");
@@ -269,6 +269,26 @@ describe("Code Generation", () => {
         const diagnostics = backend.getDiagnostics("tests/backend/test-data/defaultLanguage.g4");
         expect(diagnostics).toHaveLength(1);
         expect(diagnostics[0].message).toContain("no configured target generator supports the language Kotlin");
+    });
+
+    it("Discards interpreter data older than its grammar file", async () => {
+        const folder = "generated-general/stale";
+        const grammarFile = folder + "/stale.g4";
+        fs.mkdirSync(folder, { recursive: true });
+        fs.writeFileSync(grammarFile, "grammar stale; start: A; A: 'a';");
+
+        try {
+            await backend.generate(grammarFile, { outputDir: folder, language: "CSharp" });
+            expect(backend.getATNGraph(grammarFile, "start")).toBeDefined();
+
+            const future = new Date(Date.now() + 60_000);
+            fs.utimesSync(grammarFile, future, future);
+            await backend.generate(grammarFile, { outputDir: folder, loadOnly: true });
+            expect(backend.getATNGraph(grammarFile, "start")).toBeUndefined();
+        } finally {
+            backend.releaseGrammar(grammarFile);
+            fs.rmSync(folder, { recursive: true, force: true });
+        }
     });
 
     it("Generation with errors, split grammar (C++)", async () => {

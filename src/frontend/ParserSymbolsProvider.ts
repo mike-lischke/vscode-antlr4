@@ -12,30 +12,34 @@ export class ParserSymbolsProvider extends AntlrTreeDataProvider<ParserSymbolIte
 
     public override getChildren(element?: ParserSymbolItem): ProviderResult<ParserSymbolItem[]> {
         return new Promise((resolve) => {
-            if (!element) {
-                let rules: string[] | undefined;
-                if (this.currentFile) {
-                    rules = this.backend.getRuleList(this.currentFile);
-                }
+            if (element) {
+                resolve([]);
 
-                const list: ParserSymbolItem[] = [];
-                if (rules) {
-                    rules.forEach((rule, index) => {
-                        const info = this.backend.infoForSymbol(this.currentFile!, rule);
-                        const parameters: Command = { title: "", command: "" };
-                        const caption = `${index}: ${rules[index]}`;
-                        if (info?.definition) {
-                            parameters.title = "";
-                            parameters.command = "antlr.selectGrammarRange";
-                            parameters.arguments = [info.definition.range];
-                        }
-
-                        list.push(new ParserSymbolItem(caption, TreeItemCollapsibleState.None, parameters));
-                    });
-                }
-
-                resolve(list);
+                return;
             }
+
+            let rules: string[] | undefined;
+            if (this.currentFile) {
+                rules = this.backend.getRuleList(this.currentFile);
+            }
+
+            const list: ParserSymbolItem[] = [];
+            if (rules) {
+                rules.forEach((rule, index) => {
+                    const info = this.backend.infoForSymbol(this.currentFile!, rule);
+                    const parameters: Command = { title: "", command: "" };
+                    const caption = `${index}: ${rules[index]}`;
+                    if (info?.definition) {
+                        parameters.title = "";
+                        parameters.command = "antlr.selectGrammarRange";
+                        parameters.arguments = [info.definition.range];
+                    }
+
+                    list.push(new ParserSymbolItem(caption, TreeItemCollapsibleState.None, parameters));
+                });
+            }
+
+            resolve(list);
         });
     }
 }

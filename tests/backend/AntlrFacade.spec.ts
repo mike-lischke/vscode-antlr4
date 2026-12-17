@@ -3,6 +3,8 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
+import * as path from "path";
+
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { AntlrFacade } from "../../src/backend/facade.js";
@@ -47,24 +49,53 @@ describe("AntlrFacade", () => {
         expect(backend.getSelfDiagnostics().contextCount).toBe(0);
     });
 
+    it("Resolves grammar files relative to the extension directory", () => {
+        const nestedBackend = new AntlrFacade(".", path.join(process.cwd(), "tests/backend"));
+        try {
+            nestedBackend.loadGrammar("test-data/TParser.g4");
+            expect(nestedBackend.getDiagnostics("test-data/TParser.g4")).toHaveLength(0);
+            expect(nestedBackend.getDependencies("test-data/TParser.g4")).toEqual(["test-data/TLexer.g4"]);
+        } finally {
+            nestedBackend.releaseGrammar("test-data/TParser.g4");
+        }
+
+        expect(nestedBackend.getSelfDiagnostics().contextCount).toBe(0);
+    });
+
+    it("Resolves token vocabulary symbols to their dependency grammar", () => {
+        backend.loadGrammar(parserFile);
+        try {
+            const info = backend.listTopLevelSymbols(parserFile, true).find((entry) => {
+                return entry.kind === SymbolKind.TokenVocab;
+            });
+            expect(info).toMatchObject({
+                name: "tokenVocab",
+                source: lexerFile,
+            });
+            expect(info?.definition?.text).toBe("lexer grammar TLexer;");
+        } finally {
+            backend.releaseGrammar(parserFile);
+        }
+    });
+
     it("Reports context details and metadata", () => {
         backend.loadGrammar(parserFile);
         expect(backend.getContextDetails(parserFile)).toEqual({
             type: GrammarType.Parser,
-            unreferencedRules: [],
+            unreferencedRules: ["main", "conquer", "special2", "array", "idarray", "any"],
             imports: ["TLexer"],
         });
 
         expect(backend.getContextDetails(lexerFile)).toEqual({
             type: GrammarType.Lexer,
-            unreferencedRules: [],
+            unreferencedRules: ["Minus", "Dollar", "Ampersand", "Any", "Comment", "WS", "WS2"],
             imports: [],
         });
 
         backend.loadGrammar(combinedFile);
         expect(backend.getContextDetails(combinedFile)).toEqual({
             type: GrammarType.Combined,
-            unreferencedRules: [],
+            unreferencedRules: ["x", "y", "D"],
             imports: [],
         });
         expect(backend.getDependencies(combinedFile)).toEqual([]);

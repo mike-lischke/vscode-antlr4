@@ -38,7 +38,7 @@ import { AntlrReferenceProvider } from "./frontend/ReferenceProvider.js";
 import { AntlrRenameProvider } from "./frontend/RenameProvider.js";
 import { AntlrSymbolProvider } from "./frontend/SymbolProvider.js";
 
-import { Log, LogLevel } from "./frontend/Log.js";
+import { Log, LogLevel } from "./backend/Log.js";
 
 const outputChannel = window.createOutputChannel("ANTLR4 Output");
 
@@ -76,6 +76,7 @@ export class ExtensionHost {
 
     public constructor(context: ExtensionContext) {
         Log.setChannel(outputChannel);
+        Log.updateLogLevel(workspace.getConfiguration("antlr4").get<LogLevel>("log") ?? "none");
 
         this.importDir = workspace.getConfiguration("antlr4.generation").get<string>("importDir");
         this.backend = new AntlrFacade(this.importDir ?? "", context.extensionPath);

@@ -3,7 +3,8 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
-import { join } from "path";
+import { randomBytes } from "node:crypto";
+import { basename, join } from "path";
 
 import { ExtensionContext, TextEditor, Uri, ViewColumn, Webview, WebviewPanel, window, workspace } from "vscode";
 
@@ -22,6 +23,8 @@ export type IWebviewMessage = Record<string, unknown>;
  * The base class for all text document content providers, holding a number of support members needed by them.
  */
 export class WebviewProvider {
+    private static readonly graphTypes = new Set(["rrd", "atn", "call-graph", "parse-tree"]);
+
     protected currentRule: string | undefined;
     protected currentRuleIndex: number | undefined;
 
@@ -90,12 +93,15 @@ export class WebviewProvider {
 
                         svg = svg.replace("</svg>", cssText);
 
-                        if (typeof message.type === "string") {
-                            const section = "antlr4." + message.type;
-                            const saveDir = workspace.getConfiguration(section).get<string>("saveDir") ?? "";
-                            const target = join(saveDir, message.name + "." + message.type);
-                            FrontendUtils.exportDataWithConfirmation(target,
-                                { "Scalable Vector Graphic": ["svg"] }, svg, []);
+                        if (typeof message.type === "string" && WebviewProvider.graphTypes.has(message.type)) {
+                            const safeName = basename(message.name);
+                            if (safeName.length > 0 && safeName !== "." && safeName !== "..") {
+                                const section = "antlr4." + message.type;
+                                const saveDir = workspace.getConfiguration(section).get<string>("saveDir") ?? "";
+                                const target = join(saveDir, safeName + "." + message.type);
+                                FrontendUtils.exportDataWithConfirmation(target,
+                                    { "Scalable Vector Graphic": ["svg"] }, svg, []);
+                            }
                         }
                     }
 
@@ -103,7 +109,7 @@ export class WebviewProvider {
                 }
 
                 case "saveSVGList": { // Save a list of SVG files.
-                    if (typeof message.type === "string") {
+                    if (typeof message.type === "string" && WebviewProvider.graphTypes.has(message.type)) {
                         const section = "antlr4." + message.type;
                         const saveDir = workspace.getConfiguration(section).get<string>("saveDir");
                         void window.showOpenDialog({
@@ -138,11 +144,19 @@ export class WebviewProvider {
                                 cssText += ` ]]>\n</style></defs></svg>`;
 
                                 const promises: Array<Promise<void>> = [];
-                                if (typeof message.type === "string") {
-                                    const data = message.data as Record<string, string>;
+                                const data = message.data;
+                                if (data && typeof data === "object") {
                                     for (const [key, value] of Object.entries(data)) {
-                                        const target = join(uri[0].fsPath, key + ".svg");
+                                        if (typeof value !== "string") {
+                                            continue;
+                                        }
 
+                                        const safeName = basename(key);
+                                        if (safeName.length === 0 || safeName === "." || safeName === "..") {
+                                            continue;
+                                        }
+
+                                        const target = join(uri[0].fsPath, safeName + ".svg");
                                         const content = svg + value.replace("</svg>", cssText);
                                         promises.push(FrontendUtils.exportData(target, content));
                                     }
@@ -161,7 +175,13 @@ export class WebviewProvider {
                 }
 
                 case "saveHTML": {
-                    if (typeof message.type === "string" && typeof message.name === "string") {
+                    if (typeof message.type === "string" && WebviewProvider.graphTypes.has(message.type)
+                        && typeof message.name === "string" && typeof message.html === "string") {
+                        const safeName = basename(message.name);
+                        if (safeName.length === 0 || safeName === "." || safeName === "..") {
+                            break;
+                        }
+
                         const css: string[] = [];
                         css.push(FrontendUtils.getMiscPath("light.css", this.context));
                         css.push(FrontendUtils.getMiscPath("dark.css", this.context));
@@ -174,9 +194,8 @@ export class WebviewProvider {
 
                         const section = "antlr4." + message.type;
                         const saveDir = workspace.getConfiguration(section).get<string>("saveDir") ?? "";
-                        const target = join(saveDir, message.name + "." + message.type);
-                        FrontendUtils.exportDataWithConfirmation(target,
-                            { HTML: ["html"] }, message.html as string, css);
+                        const target = join(saveDir, safeName + "." + message.type);
+                        FrontendUtils.exportDataWithConfirmation(target, { HTML: ["html"] }, message.html, css);
                     }
 
                     break;
@@ -295,6 +314,6 @@ export class WebviewProvider {
     }
 
     protected generateNonce(): string {
-        return `${new Date().getTime()}${new Date().getMilliseconds()}`;
+        return randomBytes(16).toString("hex");
     }
 }

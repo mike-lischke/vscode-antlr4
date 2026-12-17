@@ -12,7 +12,6 @@ import { SymbolCodeLens } from "./SymbolCodeLens.js";
 
 export class AntlrCodeLensProvider implements CodeLensProvider {
     private changeEvent = new EventEmitter<void>();
-    private documentName = "";
 
     public constructor(private backend: AntlrFacade) { }
 
@@ -29,7 +28,6 @@ export class AntlrCodeLensProvider implements CodeLensProvider {
             if (workspace.getConfiguration("antlr4.referencesCodeLens").enabled !== true) {
                 resolve(null);
             } else {
-                this.documentName = document.fileName;
                 const symbols = this.backend.listTopLevelSymbols(document.fileName, false);
                 const lenses = [];
                 for (const symbol of symbols) {
@@ -48,7 +46,7 @@ export class AntlrCodeLensProvider implements CodeLensProvider {
                                 symbol.definition.range.end.row - 1,
                                 symbol.definition.range.end.column,
                             );
-                            const lens = new SymbolCodeLens(symbol, range);
+                            const lens = new SymbolCodeLens(symbol, range, document.fileName);
                             lenses.push(lens);
 
                             break;
@@ -68,7 +66,7 @@ export class AntlrCodeLensProvider implements CodeLensProvider {
             return codeLens;
         }
 
-        const refs = this.backend.countReferences(this.documentName, codeLens.symbol.name);
+        const refs = this.backend.countReferences(codeLens.documentName, codeLens.symbol.name);
         codeLens.command = {
             title: (refs === 1) ? "1 reference" : `${refs} references`,
             command: "",

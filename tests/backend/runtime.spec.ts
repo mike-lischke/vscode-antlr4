@@ -346,9 +346,33 @@ describe("Runtime interpreters", () => {
         expect(tree?.children.map((child) => {
             return child.name;
         })).toEqual(["value"]);
-        expect(await debuggerInstance.getVariables(0)).toEqual([]);
-        expect(await debuggerInstance.getVariables(1)).toEqual([]);
         expect(debuggerInstance.getStackInfo(1)).toBe("Invalid Stack Frame");
+    });
+
+    it("Pauses the parser interpreter", async () => {
+        const debuggerInstance = backend.createDebugger(debuggerFile, "", outputDir);
+        expect(debuggerInstance).toBeDefined();
+        if (!debuggerInstance) {
+            return;
+        }
+
+        const events: string[] = [];
+        for (const name of ["stopOnStep", "stopOnBreakpoint", "end"]) {
+            debuggerInstance.on(name, () => {
+                events.push(name);
+            });
+        }
+
+        debuggerInstance.addBreakPoint(debuggerFile, 8);
+        debuggerInstance.start(debuggerInstance.ruleIndexFromName("start"), "(1)", false);
+        await settle();
+        expect(events).toEqual(["stopOnBreakpoint"]);
+        events.length = 0;
+
+        debuggerInstance.pause();
+        debuggerInstance.continue();
+        await settle();
+        expect(events).toEqual(["stopOnStep"]);
     });
 
     it("Parses input in the debugger without stopping", async () => {

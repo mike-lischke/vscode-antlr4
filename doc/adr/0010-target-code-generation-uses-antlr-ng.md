@@ -29,9 +29,10 @@ repository, and antlr-ng 2.0 provides a TypeScript API with target generators fo
 - `npm run generate` runs `scripts/generate.ts`, which defines the repository's antlr-ng configuration inline and calls
   the antlr-ng API. Calling the antlr-ng CLI would resolve the grammar paths to absolute paths and write local paths
   into the generated headers.
-- The TypeScript target generator is wrapped to emit nullable lexer action handler parameters. The default generator
-  only does this for lexers without modes; grammars with modes and actions (including the ANTLRv4 lexer) would
-  otherwise generate TypeScript that does not type-check.
+- The TypeScript target generator is wrapped in `NullableContextTypeScriptTargetGenerator` (shared by runtime
+  generation and `scripts/generate.ts`) to emit nullable lexer action handler parameters. The default generator only
+  does this for lexers without modes; grammars with modes and actions (including the ANTLRv4 lexer) would otherwise
+  generate TypeScript that does not type-check.
 
 ## Consequences
 

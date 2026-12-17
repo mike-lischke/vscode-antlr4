@@ -20,15 +20,19 @@ describe("GrammarDebugger", () => {
 
         try {
             const code = fs.readFileSync("tests/backend/test-data/code.cpp", { encoding: "utf8" });
-            const d = backend.createDebugger("tests/backend/test-data/CPP14.g4", "", "generated");
+            const d = backend.createDebugger("tests/backend/test-data/CPP14.g4", "", "generated-debugger");
             expect(d).toBeDefined();
+            expect(d?.isValid).toBe(true);
 
             if (d) {
-                d.start(0, code, false);
-                //const tree = d!.currentParseTree;
-                //console.log(util.inspect(tree, false, null, true));
+                expect(d.ruleNameFromIndex(0)).toBe("translationunit");
+                expect(d.ruleIndexFromName("translationunit")).toBe(0);
+                expect(d.inputSize).toBe(0);
 
-                // TODO: test step-in/out/over/ as well as breakpoints.
+                d.start(0, code, true);
+                expect(d.inputSize).toBeGreaterThan(0);
+                expect(d.errorCount).toBe(0);
+                expect(d.currentParseTree?.name).toBe("translationunit");
             }
         } finally {
             backend.releaseGrammar("tests/backend/test-data/CPP14.g4");

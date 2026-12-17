@@ -444,6 +444,7 @@ export const randomCodeBlocks = (blockOverrides?: Map<string, number>): Interval
             randomValue -= weight;
             if (randomValue < 0) {
                 set.addRange(entry[0].start, entry[0].stop);
+                break;
             }
         }
     }

@@ -9,7 +9,7 @@ import {
 } from "@vscode/debugadapter";
 import { DebugProtocol } from "@vscode/debugprotocol";
 
-import { window, Uri, WorkspaceFolder } from "vscode";
+import { window, Uri, workspace, WorkspaceFolder } from "vscode";
 import * as fs from "fs-extra";
 import * as path from "path";
 
@@ -44,7 +44,6 @@ export interface IDebuggerConsumer {
 
 const varRef = {
     globals: 1000,
-    context: 2000,
     tokens: 3000,
 } as const;
 
@@ -61,7 +60,6 @@ export class AntlrDebugSession extends DebugSession {
 
     // Some variables, which are updated between each scope/var request.
     private tokens: CommonToken[] | undefined;
-    private variables: Array<[string, string]> = [];
 
     /**
      * Creates a new debug adapter that is used for one debug session.
@@ -132,15 +130,22 @@ export class AntlrDebugSession extends DebugSession {
         }
 
         if (args.actionFile) {
-            if (!path.isAbsolute(args.actionFile) && this.folder) {
-                args.actionFile = path.join(this.folder.uri.fsPath, args.actionFile);
-            }
-
-            if (!fs.existsSync(args.actionFile)) {
-                void window.showInformationMessage(
-                    "Cannot find file for semantic predicate evaluation. No evaluation will take place.",
+            if (!workspace.isTrusted) {
+                void window.showWarningMessage(
+                    "Action file evaluation is disabled in untrusted workspaces.",
                 );
                 args.actionFile = "";
+            } else {
+                if (!path.isAbsolute(args.actionFile) && this.folder) {
+                    args.actionFile = path.join(this.folder.uri.fsPath, args.actionFile);
+                }
+
+                if (!fs.existsSync(args.actionFile)) {
+                    void window.showInformationMessage(
+                        "Cannot find file for semantic predicate evaluation. No evaluation will take place.",
+                    );
+                    args.actionFile = "";
+                }
             }
         }
 
@@ -333,7 +338,7 @@ export class AntlrDebugSession extends DebugSession {
     }
 
     protected override scopesRequest(response: DebugProtocol.ScopesResponse,
-        args: DebugProtocol.ScopesArguments): void {
+        _args: DebugProtocol.ScopesArguments): void {
         // Cache a few values that stay the same during a single request for scopes and variables.
         if (!this.debugger) {
             response.body = {
@@ -345,21 +350,10 @@ export class AntlrDebugSession extends DebugSession {
         }
 
         this.tokens = this.debugger.tokenList;
-        this.debugger.getVariables(args.frameId).then((values) => {
-            this.variables = values;
-            const scopes: Scope[] = [];
-            scopes.push(new Scope("Globals", varRef.globals, true));
-            //scopes.push(new Scope(this.debugger.getStackInfo(args.frameId), VarRef.Context, false));
-            response.body = {
-                scopes,
-            };
-            this.sendResponse(response);
-        }).catch(() => {
-            response.body = {
-                scopes: [],
-            };
-            this.sendResponse(response);
-        });
+        response.body = {
+            scopes: [new Scope("Globals", varRef.globals, true)],
+        };
+        this.sendResponse(response);
     }
 
     protected override variablesRequest(response: DebugProtocol.VariablesResponse,
@@ -396,10 +390,6 @@ export class AntlrDebugSession extends DebugSession {
                     });
                 }
 
-                break;
-            }
-
-            case varRef.context: { // Context related
                 break;
             }
 
@@ -672,32 +662,4 @@ export class AntlrDebugSession extends DebugSession {
         }
     }
 
-    private escapeText(input: string): string {
-        let result = "";
-        for (const c of input) {
-            switch (c) {
-                case "\n": {
-                    result += "\\n";
-                    break;
-                }
-
-                case "\r": {
-                    result += "\\r";
-                    break;
-                }
-
-                case "\t": {
-                    result += "\\t";
-                    break;
-                }
-
-                default: {
-                    result += c;
-                    break;
-                }
-            }
-        }
-
-        return result;
-    }
 }

@@ -59,8 +59,7 @@ export class LexerSymbolsProvider extends AntlrTreeDataProvider<LexerSymbolItem>
         }
 
         const alternative = literal ?? "";
-        const info = this.backend.infoForSymbol(this.currentFile ?? "",
-            symbolic ?? alternative.substring(1, alternative.length - 2));
+        const info = this.backend.infoForSymbol(this.currentFile ?? "", symbolic ?? alternative.slice(1, -1));
 
         const parameters: Command = { title: "", command: "" };
         if (info?.definition) {

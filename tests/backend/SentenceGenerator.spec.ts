@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AntlrFacade } from "../../src/backend/facade.js";
 import { IRuleMappings } from "../../src/types.js";
 
-describe.skip("SentenceGenerator", () => {
+describe("SentenceGenerator", () => {
     const backend = new AntlrFacade(".", process.cwd()); // Search path is cwd for this test.
 
     /**
@@ -42,6 +42,7 @@ describe.skip("SentenceGenerator", () => {
     };
 
     beforeAll(async () => {
+        AntlrFacade.initialize();
         let result = await backend.generate("grammars/ANTLRv4Parser.g4", {
             outputDir: "generated-sentence",
             language: "CSharp",
@@ -135,7 +136,11 @@ describe.skip("SentenceGenerator", () => {
             expect(errors).toHaveLength(0);
         };
 
-        const rules = backend.getRuleList("tests/backend/test-data/sentences.g4")!;
+        // Left-recursive rules can hit maxRecursions and emit the maxRecursionLabel placeholder, which is not
+        // valid input for re-parsing.
+        const rules = backend.getRuleList("tests/backend/test-data/sentences.g4")!.filter((rule) => {
+            return rule !== "recursion";
+        });
         for (const rule of rules) {
             backend.generateSentence("tests/backend/test-data/sentences.g4", rule, {
                 count: 10,
@@ -164,7 +169,9 @@ describe.skip("SentenceGenerator", () => {
             expect(filter(sentence)).toHaveLength(0);
         };
 
-        const rules = backend.getRuleList("tests/backend/test-data/sentences.g4")!;
+        const rules = backend.getRuleList("tests/backend/test-data/sentences.g4")!.filter((rule) => {
+            return rule !== "recursion";
+        });
         for (const rule of rules) {
             backend.generateSentence("tests/backend/test-data/sentences.g4", rule, {
                 count: 10,
@@ -190,7 +197,9 @@ describe.skip("SentenceGenerator", () => {
             expect(filter(sentence)).toHaveLength(0);
         };
 
-        const rules = backend.getRuleList("tests/backend/test-data/sentences.g4")!;
+        const rules = backend.getRuleList("tests/backend/test-data/sentences.g4")!.filter((rule) => {
+            return rule !== "recursion";
+        });
         for (const rule of rules) {
             backend.generateSentence("tests/backend/test-data/sentences.g4", rule, {
                 count: 10,
@@ -216,7 +225,9 @@ describe.skip("SentenceGenerator", () => {
             expect(errors).toHaveLength(0);
         };
 
-        const rules = backend.getRuleList("tests/backend/test-data/sentences.g4")!;
+        const rules = backend.getRuleList("tests/backend/test-data/sentences.g4")!.filter((rule) => {
+            return rule !== "recursion";
+        });
         for (const rule of rules) {
             backend.generateSentence("tests/backend/test-data/sentences.g4", rule, {
                 count: 10,
@@ -245,7 +256,9 @@ describe.skip("SentenceGenerator", () => {
             expect(filter(sentence)).toHaveLength(0);
         };
 
-        const rules = backend.getRuleList("tests/backend/test-data/sentences.g4")!;
+        const rules = backend.getRuleList("tests/backend/test-data/sentences.g4")!.filter((rule) => {
+            return rule !== "recursion";
+        });
         for (const rule of rules) {
             backend.generateSentence("tests/backend/test-data/sentences.g4", rule, {
                 count: 10,
@@ -273,7 +286,9 @@ describe.skip("SentenceGenerator", () => {
             expect(filter(sentence)).toHaveLength(0);
         };
 
-        const rules = backend.getRuleList("tests/backend/test-data/sentences.g4")!;
+        const rules = backend.getRuleList("tests/backend/test-data/sentences.g4")!.filter((rule) => {
+            return rule !== "recursion";
+        });
         for (const rule of rules) {
             backend.generateSentence("tests/backend/test-data/sentences.g4", rule, {
                 count: 10,

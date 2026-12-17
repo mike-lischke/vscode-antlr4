@@ -17,6 +17,7 @@ import { ImportSymbol } from "./parser-symbols/ImportSymbol.js";
 import { LexerModeSymbol } from "./parser-symbols/LexerModeSymbol.js";
 import { LexerPredicateSymbol } from "./parser-symbols/LexerPredicateSymbol.js";
 import { LocalNamedActionSymbol } from "./parser-symbols/LocalNamedActionSymbol.js";
+import { OptionSymbol } from "./parser-symbols/OptionSymbol.js";
 import { RuleSymbol } from "./parser-symbols/RuleSymbol.js";
 import { TokenChannelSymbol } from "./parser-symbols/TokenChannelSymbol.js";
 import { TokenSymbol } from "./parser-symbols/TokenSymbol.js";
@@ -142,8 +143,9 @@ export class ContextSymbolTable extends SymbolTable {
             case SymbolKind.TokenVocab:
             case SymbolKind.Import: {
                 // Get the source id from a dependent module.
-                this.dependencies.forEach((table) => {
-                    if (table instanceof ContextSymbolTable && table.owner?.sourceId.includes(name)) {
+                const lookupName = symbol instanceof OptionSymbol ? symbol.value : name;
+                for (const table of this.dependencies) {
+                    if (table instanceof ContextSymbolTable && table.owner?.sourceId.includes(lookupName)) {
                         return { // TODO: implement a best match search.
                             kind,
                             name,
@@ -151,7 +153,7 @@ export class ContextSymbolTable extends SymbolTable {
                             definition: definitionForContext(table.tree, true),
                         };
                     }
-                });
+                }
 
                 break;
             }
@@ -298,14 +300,15 @@ export class ContextSymbolTable extends SymbolTable {
     }
 
     public getUnreferencedSymbols(): string[] {
-        const result: string[] = [];
-        for (const entry of this.symbolReferences) {
-            if (entry[1] === 0) {
-                result.push(entry[0]);
+        const result = new Set<string>();
+        for (const symbol of this.getAllSymbolsSync(BaseSymbol, true)) {
+            if ((symbol instanceof RuleSymbol || symbol instanceof TokenSymbol || symbol instanceof FragmentTokenSymbol)
+                && (this.owner?.getReferenceCount(symbol.name) ?? this.getReferenceCount(symbol.name)) === 0) {
+                result.add(symbol.name);
             }
         }
 
-        return result;
+        return [...result];
     }
 
     public incrementSymbolRefCount(symbolName: string): void {

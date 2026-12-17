@@ -37,6 +37,7 @@ export interface ISourceContext {
     sourceId: string;
     fileName: string;
 
+    getReferenceCount(symbolName: string): number;
     removeDependency(context: ISourceContext): void;
 }
 

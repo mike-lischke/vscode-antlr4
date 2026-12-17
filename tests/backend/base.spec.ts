@@ -21,22 +21,36 @@ describe("Base Handling", () => {
         expect(backend).toHaveProperty("getDiagnostics");
     });
 
-    let c1: SourceContext;
     it("Load Grammar", () => {
-        c1 = backend.loadGrammar("tests/backend/t.g4");
-        expect(c1).toBeInstanceOf(SourceContext);
+        const fileName = "tests/backend/test-data/t.g4";
+        const context = backend.loadGrammar(fileName);
+        try {
+            expect(context).toBeInstanceOf(SourceContext);
+        } finally {
+            backend.releaseGrammar(fileName);
+        }
+
+        expect(backend.getSelfDiagnostics().contextCount).toBe(0);
     });
 
     it("Unload grammar", () => {
-        backend.releaseGrammar("tests/backend/t.g4");
-        let context = backend.loadGrammar("tests/backend/t.g"); // Non-existing grammar.
-        expect(context).toBeInstanceOf(SourceContext);
-        expect(context).not.toEqual(c1);
+        const fileName = "tests/backend/test-data/t.g4";
+        const first = backend.loadGrammar(fileName);
+        backend.releaseGrammar(fileName);
+        expect(backend.getSelfDiagnostics().contextCount).toBe(0);
 
-        backend.releaseGrammar("tests/backend/t.g");
-        c1 = backend.loadGrammar("tests/backend/t.g4");
-        context = backend.loadGrammar("tests/backend/t.g4");
-        expect(context).toEqual(c1);
-        backend.releaseGrammar("tests/backend/t.g4");
+        const context = backend.loadGrammar("tests/backend/t.g"); // Non-existing grammar.
+        try {
+            expect(context).toBeInstanceOf(SourceContext);
+            expect(context).not.toEqual(first);
+        } finally {
+            backend.releaseGrammar("tests/backend/t.g");
+        }
+
+        expect(backend.getSelfDiagnostics().contextCount).toBe(0);
+        const second = backend.loadGrammar(fileName);
+        expect(second).not.toBe(first);
+        backend.releaseGrammar(fileName);
+        expect(backend.getSelfDiagnostics().contextCount).toBe(0);
     });
 });

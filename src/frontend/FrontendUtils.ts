@@ -11,7 +11,7 @@ import { commands, ExtensionContext, ProviderResult, TextDocument, Uri, Webview,
 
 import { AntlrFacade } from "../backend/facade.js";
 import { GrammarType, ILexicalRange } from "../types.js";
-import { Log } from "./Log.js";
+import { Log } from "../backend/Log.js";
 
 export interface IRangeHolder {
     range?: ILexicalRange;
@@ -199,12 +199,11 @@ export class FrontendUtils {
             const start = entry.range.start;
             const stop = entry.range.end;
             let matched = start.row <= row && stop.row >= row;
-            if (matched) {
-                if (start.row === row) {
-                    matched = start.column <= column;
-                } else if (stop.row === row) {
-                    matched = stop.column >= column;
-                }
+            if (matched && start.row === row && column < start.column) {
+                matched = false;
+            }
+            if (matched && stop.row === row && column > stop.column) {
+                matched = false;
             }
             if (matched) {
                 return entry;

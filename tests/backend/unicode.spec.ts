@@ -51,6 +51,7 @@ describe("Unicode Helpers", () => {
         const allBlocks = randomCodeBlocks();
         expect(allBlocks.contains(0x20)).toBe(true);
         expect(allBlocks.contains(0x0A)).toBe(false);
+        expect(allBlocks.contains(0x0100)).toBe(false);
 
         const withoutLatin = randomCodeBlocks(new Map([["Basic Latin", 0]]));
         expect(withoutLatin.contains(0x20)).toBe(false);

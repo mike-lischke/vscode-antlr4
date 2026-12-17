@@ -89,12 +89,8 @@ export class AntlrFacade {
         if (!contextEntry) {
             if (!source) {
                 try {
-                    if (path.isAbsolute(fileName)) {
-                        source = fs.readFileSync(fileName, "utf8");
-                    } else {
-                        fs.statSync(path.join(this.extensionDir, fileName));
-                        source = fs.readFileSync(fileName, "utf8");
-                    }
+                    const resolvedFileName = path.resolve(this.extensionDir, fileName);
+                    source = fs.readFileSync(resolvedFileName, "utf8");
                 } catch {
                     source = "";
                 }
@@ -329,6 +325,8 @@ export class AntlrFacade {
                 const errors = dependency.setupInterpreters(path.join(basePath, ".antlr"));
                 if (errors.length > 0) {
                     callback(errors, 0);
+
+                    return;
                 }
             }
         }
@@ -387,7 +385,7 @@ export class AntlrFacade {
     public getContextDetails(fileName: string): IContextDetails {
         const context = this.getContext(fileName);
 
-        return context.info;
+        return context.getContextInfo();
     }
 
     private loadDependency(contextEntry: IContextEntry, depName: string): SourceContext | undefined {
@@ -396,9 +394,13 @@ export class AntlrFacade {
         // If we cannot find the grammar file that way we try the base folder.
         const basePath = path.dirname(contextEntry.grammar);
         const fullPath = path.isAbsolute(this.importDir) ? this.importDir : path.join(basePath, this.importDir);
+        const resolvePath = (fileName: string): string => {
+            return path.resolve(this.extensionDir, fileName);
+        };
+
         try {
             const depPath = path.join(fullPath, depName + ".g4");
-            fs.accessSync(depPath, fs.constants.R_OK);
+            fs.accessSync(resolvePath(depPath), fs.constants.R_OK);
             // Target path can be read. Now check the target file.
             contextEntry.dependencies.push(depPath);
 
@@ -410,7 +412,7 @@ export class AntlrFacade {
         // File not found. Try other extension.
         try {
             const depPath = path.join(fullPath, depName + ".g");
-            fs.accessSync(depPath, fs.constants.R_OK);
+            fs.accessSync(resolvePath(depPath), fs.constants.R_OK);
             // Target path can be read. Now check the target file.
             contextEntry.dependencies.push(depPath);
 
@@ -422,7 +424,7 @@ export class AntlrFacade {
         // Couldn't find it in the import folder. Use the base then.
         try {
             const depPath = path.join(basePath, depName + ".g4");
-            fs.statSync(depPath);
+            fs.statSync(resolvePath(depPath));
             contextEntry.dependencies.push(depPath);
 
             return this.loadGrammar(depPath);
@@ -432,7 +434,7 @@ export class AntlrFacade {
 
         try {
             const depPath = path.join(basePath, depName + ".g");
-            fs.statSync(depPath);
+            fs.statSync(resolvePath(depPath));
             contextEntry.dependencies.push(depPath);
 
             return this.loadGrammar(depPath);

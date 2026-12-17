@@ -19,6 +19,10 @@ export class ProgressIndicator {
     }
 
     public startAnimation(): void {
+        if (this.timer) {
+            clearInterval(this.timer);
+        }
+
         this.statusBarItem.show();
         this.timer = setInterval(() => {
             const index = this.progress % ProgressIndicator.progressChars.length;

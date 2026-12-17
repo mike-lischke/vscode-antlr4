@@ -24,16 +24,16 @@ import type { ITargetGenerator } from "@antlr-ng/antlr-ng";
 import { defineConfig, Tool } from "@antlr-ng/antlr-ng";
 import {
     CppTargetGenerator, CSharpTargetGenerator, DartTargetGenerator, GoTargetGenerator, JavaTargetGenerator,
-    PHPTargetGenerator, Python3TargetGenerator, SwiftTargetGenerator, TypeScriptTargetGenerator,
+    PHPTargetGenerator, Python3TargetGenerator, SwiftTargetGenerator,
 } from "@antlr-ng/antlr-ng-default-generators";
 
 import { ANTLRv4Lexer } from "../parser/ANTLRv4Lexer.js";
 import {
-    ANTLRv4Parser, GrammarSpecContext, LexerRuleSpecContext, ModeSpecContext, OptionsSpecContext, ParserRuleSpecContext,
+    ANTLRv4Parser, GrammarSpecContext, LexerRuleSpecContext, OptionsSpecContext, ParserRuleSpecContext,
 } from "../parser/ANTLRv4Parser.js";
 
 import {
-    CodeActionType, DiagnosticType, GrammarType, IContextDetails, IDefinition, IDiagnosticEntry, IFormattingOptions,
+    CodeActionType, DiagnosticType, GrammarType, IContextDetails, IDiagnosticEntry, IFormattingOptions,
     IGenerationOptions, IReferenceNode, ISentenceGenerationOptions, ISymbolInfo, PredicateFunction, SymbolKind,
 } from "../types.js";
 
@@ -71,22 +71,9 @@ import { GrammarParserInterpreter } from "./GrammarParserInterpreter.js";
 import { InterpreterLexerErrorListener } from "./InterpreterLexerErrorListener.js";
 import { InterpreterParserErrorListener } from "./InterpreterParserErrorListener.js";
 
-import { Log } from "../frontend/Log.js";
+import { Log } from "./Log.js";
 import { getKindFromSymbol, type ISourceContext } from "./helpers.js";
-
-// Lexer actions receive a nullable context from the runtime. The default generator only emits nullable action
-// handler parameters for lexers without modes, so adjust the context type for targets with lexer modes.
-class NullableContextTypeScriptTargetGenerator extends TypeScriptTargetGenerator {
-    public constructor() {
-        super();
-        Object.defineProperty(this, "lexerRuleContext", {
-            value: "antlr.ParserRuleContext | null",
-            writable: true,
-            enumerable: true,
-            configurable: true,
-        });
-    }
-}
+import { NullableContextTypeScriptTargetGenerator } from "./NullableContextTypeScriptTargetGenerator.js";
 
 interface ITargetGeneratorConstructor {
     readonly language: string;
@@ -98,7 +85,7 @@ interface ITargetGeneratorConstructor {
 export class SourceContext implements ISourceContext {
     private static globalSymbols = new ContextSymbolTable("Global Symbols", { allowDuplicateSymbols: false });
 
-    private static printableChars: IntervalSet;
+    private static printableChars: IntervalSet | undefined;
 
     public symbolTable: ContextSymbolTable;
     public sourceId: string;
@@ -188,85 +175,6 @@ export class SourceContext implements ISourceContext {
         }
 
         return false;
-    }
-
-    /**
-     * @param ctx The context to get info for.
-     * @param keepQuotes A flag indicating if quotes should be kept if there are any around the context's text.
-     *
-     * @returns The definition info for the given rule context.
-     */
-    public static definitionForContext(ctx: ParseTree | undefined, keepQuotes: boolean): IDefinition | undefined {
-        if (!ctx) {
-            return undefined;
-        }
-
-        const result: IDefinition = {
-            text: "",
-            range: {
-                start: { column: 0, row: 0 },
-                end: { column: 0, row: 0 },
-            },
-        };
-
-        if (ctx instanceof ParserRuleContext) {
-            let start = ctx.start!.start;
-            let stop = ctx.stop!.stop;
-
-            result.range.start.column = ctx.start!.column;
-            result.range.start.row = ctx.start!.line;
-            result.range.end.column = ctx.stop!.column;
-            result.range.end.row = ctx.stop!.line;
-
-            // For mode definitions we only need the init line, not all the lexer rules following it.
-            if (ctx instanceof ModeSpecContext) {
-                const modeSpec = ctx;
-                stop = modeSpec.SEMI().symbol.stop;
-                result.range.end.column = modeSpec.SEMI().symbol.column;
-                result.range.end.row = modeSpec.SEMI().symbol.line;
-            } else if (ctx instanceof GrammarSpecContext) {
-                // Similar for entire grammars. We only need the introducer line here.
-                const grammarDecl = ctx.grammarDecl();
-                stop = grammarDecl.SEMI().symbol.stop;
-                result.range.end.column = grammarDecl.SEMI().symbol.column;
-                result.range.end.row = grammarDecl.SEMI().symbol.line;
-
-                start = grammarDecl.grammarType().start!.start;
-                result.range.start.column = grammarDecl.grammarType().start!.column;
-                result.range.start.row = grammarDecl.grammarType().start!.line;
-            }
-
-            const inputStream = ctx.start?.tokenSource?.inputStream;
-            if (inputStream) {
-                try {
-                    result.text = inputStream.getTextFromRange(start, stop);
-                } catch {
-                    // The method getText uses an unreliable JS String API which can throw on larger texts.
-                    // In this case we cannot return the text of the given context.
-                    // A context with such a large size is probably an error case anyway (unfinished multi line comment
-                    // or unfinished action).
-                }
-            }
-        } else if (ctx instanceof TerminalNode) {
-            result.text = ctx.getText();
-
-            result.range.start.column = ctx.symbol.column;
-            result.range.start.row = ctx.symbol.line;
-            result.range.end.column = ctx.symbol.column + result.text.length;
-            result.range.end.row = ctx.symbol.line;
-        }
-
-        if (keepQuotes || result.text.length < 2) {
-            return result;
-        }
-
-        const quoteChar = result.text[0];
-        if ((quoteChar === '"' || quoteChar === "`" || quoteChar === "'")
-            && quoteChar === result.text[result.text.length - 1]) {
-            result.text = result.text.substring(1, result.text.length - 1);
-        }
-
-        return result;
     }
 
     public symbolAtPosition(column: number, row: number, limitToChildren: boolean): ISymbolInfo | undefined {
@@ -779,6 +687,7 @@ export class SourceContext implements ISourceContext {
 
         this.info.type = GrammarType.Unknown;
         this.info.imports.length = 0;
+        this.info.unreferencedRules = [];
 
         this.grammarLexerData = undefined;
         this.grammarLexerRuleMap.clear();
@@ -825,9 +734,13 @@ export class SourceContext implements ISourceContext {
         const listener = new DetailsListener(this.symbolTable, this.info.imports);
         ParseTreeWalker.DEFAULT.walk(listener, this.tree);
 
-        this.info.unreferencedRules = this.symbolTable.getUnreferencedSymbols();
-
         return this.info.imports;
+    }
+
+    public getContextInfo(): IContextDetails {
+        this.runSemanticAnalysisIfNeeded();
+
+        return this.info;
     }
 
     public getDiagnostics(): IDiagnosticEntry[] {
@@ -1259,11 +1172,13 @@ export class SourceContext implements ISourceContext {
 
                             let predicateText;
                             if (isLexerRule) {
-                                const symbol = lexerPredicates[index];
-                                predicateText = symbol.description;
+                                predicateText = index < lexerPredicates.length
+                                    ? lexerPredicates[index].description
+                                    : undefined;
                             } else {
-                                const symbol = parserPredicates[index];
-                                predicateText = symbol.description;
+                                predicateText = index < parserPredicates.length
+                                    ? parserPredicates[index].description
+                                    : undefined;
                             }
 
                             if (predicateText) {
@@ -1470,15 +1385,27 @@ export class SourceContext implements ISourceContext {
             start = parserData!.atn.ruleToStartState[index]!;
         }
 
+        let generator: SentenceGenerator;
         try {
-            const generator = new SentenceGenerator(this, lexerData, parserData, options.actionFile);
-
-            const count = Math.max(options.count ?? 1, 1);
-            for (let i = 0; i < count; ++i) {
-                callback(generator.generate(options, start, isLexerRule), i);
-            }
+            generator = new SentenceGenerator(this, lexerData, parserData, options.actionFile);
         } catch (e) {
             callback(String(e), 0);
+
+            return;
+        }
+
+        const count = Math.max(options.count ?? 1, 1);
+        for (let i = 0; i < count; ++i) {
+            let sentence: string;
+            try {
+                sentence = generator.generate(options, start, isLexerRule);
+            } catch (e) {
+                callback(String(e), 0);
+
+                return;
+            }
+
+            callback(sentence, i);
         }
     }
 
@@ -1648,6 +1575,8 @@ export class SourceContext implements ISourceContext {
             const lexerStat = fs.statSync(lexerInterpreterDataFile);
             if (lexerStat.mtimeMs < grammarStat.mtimeMs) {
                 Log.debug(`Lexer interpreter data is older than its grammar file (${lexerInterpreterDataFile})\n`);
+                this.grammarLexerData = undefined;
+                this.grammarLexerRuleMap.clear();
             } else {
 
                 Log.debug(`Loading lexer interpreter data from ${lexerInterpreterDataFile}`);
@@ -1677,6 +1606,8 @@ export class SourceContext implements ISourceContext {
             const parserStat = fs.statSync(parserInterpreterDataFile);
             if (parserStat.mtimeMs < grammarStat.mtimeMs) {
                 Log.debug(`Parser interpreter data is older than its grammar file (${parserInterpreterDataFile})\n`);
+                this.grammarParserData = undefined;
+                this.grammarParserRuleMap.clear();
             } else {
                 Log.debug(`Loading parser interpreter data from ${parserInterpreterDataFile}`);
 
@@ -1688,9 +1619,11 @@ export class SourceContext implements ISourceContext {
                     }
                     this.grammarParserRuleMap = map;
                 } catch (error) {
-                    errors +=
-                        `Error while reading parser interpreter data (${lexerInterpreterDataFile}): ${String(error)}\n`;
+                    errors += "Error while reading parser interpreter data " +
+                        `(${parserInterpreterDataFile}): ` +
+                        `${String(error)}\n`;
                 }
+
             }
         } else {
             this.grammarParserData = undefined;
@@ -1760,6 +1693,7 @@ export class SourceContext implements ISourceContext {
 
             const semanticListener = new SemanticListener(this.diagnostics, this.symbolTable);
             ParseTreeWalker.DEFAULT.walk(semanticListener, this.tree);
+            this.info.unreferencedRules = this.symbolTable.getUnreferencedSymbols();
         }
     }
 
@@ -1785,13 +1719,14 @@ export class SourceContext implements ISourceContext {
                 return "EOF";
             }
 
-            if (SourceContext.printableChars.contains(char)) {
-                return "'" + String.fromCharCode(char) + "'";
+            const printableChars = SourceContext.printableChars ??= printableUnicodePoints({});
+            if (printableChars.contains(char)) {
+                return "'" + String.fromCodePoint(char) + "'";
             }
 
             const value = char.toString(16).toUpperCase();
 
-            return "\\u" + "0".repeat(4 - value.length) + value;
+            return value.length > 4 ? `\\u{${value}}` : "\\u" + value.padStart(4, "0");
         };
 
         for (const interval of set) {
