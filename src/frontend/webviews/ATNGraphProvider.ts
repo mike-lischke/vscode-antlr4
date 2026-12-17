@@ -15,6 +15,7 @@ import {
 } from "../../webview-scripts/types.js";
 import { FrontendUtils } from "../FrontendUtils.js";
 import { IWebviewMessage, WebviewProvider } from "./WebviewProvider.js";
+import atnGraphTemplate from "./templates/ATNGraph.html?raw";
 
 interface IATNStatePosition {
     fx?: number;
@@ -64,82 +65,18 @@ export class ATNGraphProvider extends WebviewProvider {
         const name = graphData.ruleName ?? "";
         const nonce = this.generateNonce();
 
-        return `<!DOCTYPE html>
-            <html style="width: 100%, height: 100%">
-                <head>
-                    <meta http-equiv="Content-type" content="text/html;charset=UTF-8">
-                    ${this.generateContentSecurityPolicy(webview, nonce)}
-                    ${this.getStyles(webview)}
-                    <base href="${basePath}" />
-                    <script nonce="${nonce}" src="${graphLibPath}"></script>
-                    <script nonce="${nonce}">
-                        let atnGraphRenderer;
-                        let graphExport;
-                    </script>
-                </head>
-                <body>
-                    <div class="header">
-                        <span class="graphTitle atn-graph-color">ATN</span>
-                        <div class="saveSVGButton" data-name="${this.escapeHtml(name)}"
-                            onClick="graphExport.exportToSVG('atn', this.dataset.name);"
-                            title="Save this diagram to an SVG file"
-                        ></div>
-                        <div onClick="atnGraphRenderer.resetTransformation();"
-                            title="Restore the initial graph transformation"
-                            style="font-size: 150%; font-weight: 800; cursor: pointer;
-                                vertical-align: middle; margin-left: 8px;"
-                        >↺</div>
-
-                        <label class="ruleLabel">${this.escapeHtml(name)}</label>
-                        <div class="badge" title="The index of this rule in the grammar">${this.currentRuleIndex}</div>
-                    </div>
-
-                    <svg style="height: 100vh;">
-                        <defs>
-                            <filter id="white-glow" x="-150%" y="-150%" width="300%" height="300%">
-                                <feFlood result="flood" flood-color="#ffffff" flood-opacity="0.15" />
-                                <feComposite in="flood" result="mask" in2="SourceGraphic" operator="in" />
-                                <feMorphology in="mask" result="dilated" operator="dilate" radius="5" />
-                                <feGaussianBlur in="dilated" result="blurred" stdDeviation="5" />
-                                <feMerge>
-                                    <feMergeNode in="blurred" />
-                                    <feMergeNode in="SourceGraphic" />
-                                </feMerge>
-                            </filter>
-
-                            <filter id="black-glow" x="-1000%" y="-1000%" width="2000%" height="2000%">
-                                <feFlood result="flood" flood-color="#000000" flood-opacity="0.15" />
-                                <feComposite in="flood" result="mask" in2="SourceGraphic" operator="in" />
-                                <feMorphology in="mask" result="dilated" operator="dilate" radius="4" />
-                                <feGaussianBlur in="dilated" result="blurred" stdDeviation="5" />
-                                <feMerge>
-                                    <feMergeNode in="blurred" />
-                                    <feMergeNode in="SourceGraphic" />
-                                </feMerge>
-                            </filter>
-
-                            <marker id="transitionEndCircle" viewBox="0 -5 10 10" refX="31" refY="0" markerWidth="7"
-                                markerHeight="7" orient="auto" class="marker">
-                                <path d="M0,-4L10,0L0,4" />
-                            </marker>
-                            <marker id="transitionEndRect" viewBox="0 -5 10 10" refX="10" refY="0" markerWidth="7"
-                                markerHeight="7" orient="auto" class="marker">
-                                <path d="M0,-4L10,0L0,4" />
-                            </marker>
-                        </defs>
-                    </svg>
-
-                    <script nonce="${nonce}" type="module">
-                        import { ATNGraphRenderer } from "${rendererScriptPath}";
-                        import { GraphExport, vscode } from "${exportScriptPath}";
-
-                        graphExport = new GraphExport();
-                        atnGraphRenderer = new ATNGraphRenderer(vscode);
-                        atnGraphRenderer.render(${this.serializeForScript(graphData)});
-                    </script>
-                </body>
-            </html>
-        `;
+        return this.fillHtmlTemplate(atnGraphTemplate, {
+            contentSecurityPolicy: this.generateContentSecurityPolicy(webview, nonce),
+            styles: this.getStyles(webview),
+            basePath,
+            nonce,
+            graphLibPath,
+            ruleName: this.escapeHtml(name),
+            ruleIndex: String(this.currentRuleIndex),
+            rendererScriptPath,
+            exportScriptPath,
+            graphData: this.serializeForScript(graphData),
+        });
     }
 
     /**

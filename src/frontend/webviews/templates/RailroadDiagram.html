@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<!--
+ * Copyright (c) Mike Lischke. All rights reserved.
+ * Licensed under the MIT License. See License.txt in the project root for license information.
+ -->
+<html>
+
+<head>
+    <meta http-equiv="Content-type" content="text/html; charset=UTF-8" />
+    __contentSecurityPolicy__
+    __styles__
+    <base href="__basePath__" />
+    <script nonce="__nonce__">
+        let graphExport;
+
+        function filterElements(filter) {
+            const re = new RegExp(filter);
+            const container = document.getElementById("container");
+            const h3List = container.querySelectorAll("h3");
+            h3List.forEach((element) => {
+                const name = element.textContent;
+                if (name && !name.match(re)) {
+                    element.style.display = "none";
+                    element.nextElementSibling.style.display = "none";
+                } else {
+                    element.style.display = "block";
+                    element.nextElementSibling.style.display = "block";
+                }
+            });
+        };
+    </script>
+</head>
+
+<body>
+    <div class="header">
+        <div class="graphTitle rrd-graph-color">RRD</div>
+        <div class="saveSVGButton" data-name="__ruleName__" onClick="graphExport.exportToSVG('rrd', this.dataset.name);"
+            title="Save this diagram to an SVG file"></div>
+
+        <label class="ruleLabel">__ruleName__</label>
+        <div class="badge" title="The index of this rule in the grammar">__ruleIndex__</div>
+    </div>
+    <div id="container">
+        <script nonce="__nonce__" type="module">
+            __diagramImports__
+            const parent = document.getElementById("container");
+            Options.INTERNAL_ALIGNMENT = __alignment__;
+            Options.AR = 10;
+            Options.VS = 16;
+            const svg = __diagramCode__.addTo(parent);
+            svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+            svg.setAttribute("xmlns:xlink", "http://www.w3.org/1999/xlink");
+        </script>
+    </div>
+    <script nonce="__nonce__" type="module">
+        import { GraphExport } from "__exportScriptPath__";
+
+        graphExport = new GraphExport();
+    </script>
+</body>
+
+</html>

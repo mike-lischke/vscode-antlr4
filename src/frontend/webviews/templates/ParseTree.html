@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<!--
+ * Copyright (c) Mike Lischke. All rights reserved.
+ * Licensed under the MIT License. See License.txt in the project root for license information.
+ -->
+<html>
+
+<head>
+    <meta http-equiv="Content-type" content="text/html;charset=UTF-8">
+    __contentSecurityPolicy__
+    __styles__
+    <script nonce="__nonce__" src="__graphLibPath__"></script>
+    <script nonce="__nonce__">
+        let parseTreeRenderer;
+        let graphExport;
+    </script>
+</head>
+
+<body>
+    <div class="header">
+        <span class="graphTitle parse-tree-color">Parse Tree</span>
+        <span class="action-box">
+            Tree
+            <span class="switch">
+                <span class="switch-border">
+                    <input id="switch1" type="checkbox" onClick="parseTreeRenderer.toggleTreeType(this)" />
+                    <label for="switch1"></label>
+                    <span class="switch-handle-top"></span>
+                </span>
+            </span>
+            Cluster&nbsp;&nbsp;
+            Horizontal
+            <span class="switch">
+                <span class="switch-border">
+                    <input id="switch2" type="checkbox" onClick="parseTreeRenderer.toggleOrientation(this)" />
+                    <label for="switch2"></label>
+                    <span class="switch-handle-top"></span>
+                </span>
+            </span>
+            Vertical&nbsp;&nbsp;
+            <a onClick="parseTreeRenderer.changeNodeSize(0.9);">
+                <span class="parse-tree-color" style="font-size: 120%; font-weight: 800;
+                        cursor: pointer; vertical-align: middle;">-</span>
+            </a>
+            Node Size
+            <a onClick="parseTreeRenderer.changeNodeSize(1.1);">
+                <span class="parse-tree-color" style="font-size: 120%; font-weight: 800; cursor: pointer;
+                        vertical-align: middle;">+</span>
+            </a>&nbsp;&nbsp;
+            Save to SVG
+            <a data-name="__baseName__" onClick="graphExport.exportToSVG('parse-tree', this.dataset.name);">
+                <span class="parse-tree-save-image" />
+            </a>
+        </span>
+    </div>
+
+    <svg></svg>
+    <script nonce="__nonce__" type="module">
+        import { ParseTreeRenderer } from "__rendererScriptPath__";
+        import { GraphExport } from "__exportScriptPath__";
+
+        // Register a listener for data changes.
+        window.addEventListener("message", (event) => {
+            switch (event.data.command) {
+                case "updateParseTreeData": {
+                    parseTreeRenderer.loadNewTree({ parseTreeData: event.data.treeData });
+
+                    break;
+                }
+
+                default:
+            }
+        });
+
+        parseTreeRenderer = new ParseTreeRenderer();
+        graphExport = new GraphExport();
+
+        parseTreeRenderer.loadNewTree({
+            parseTreeData: __parseTreeData__,
+            useCluster: __useCluster__,
+            horizontal: __horizontal__,
+            width: 1000,
+            height: 1000,
+            initialScale: 0.75,
+            initialTranslateX: __initialTranslateX__,
+            initialTranslateY: __initialTranslateY__,
+        });
+        parseTreeRenderer.initSwitches();
+    </script>
+</body>
+
+</html>

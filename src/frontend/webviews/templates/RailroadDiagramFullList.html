@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<!--
+ * Copyright (c) Mike Lischke. All rights reserved.
+ * Licensed under the MIT License. See License.txt in the project root for license information.
+ -->
+<html>
+
+<head>
+    <meta http-equiv="Content-type" content="text/html; charset=UTF-8" />
+    __contentSecurityPolicy__
+    __styles__
+    <base href="__basePath__" />
+    <script nonce="__nonce__">
+        let graphExport;
+
+        function filterElements(filter) {
+            const re = new RegExp(filter);
+            const container = document.getElementById("container");
+            const h3List = container.querySelectorAll("h3");
+            h3List.forEach((element) => {
+                const name = element.textContent;
+                if (name && !name.match(re)) {
+                    element.style.display = "none";
+                    element.nextElementSibling.style.display = "none";
+                } else {
+                    element.style.display = "block";
+                    element.nextElementSibling.style.display = "block";
+                }
+            });
+        };
+    </script>
+</head>
+
+<body>
+    <div class="header">
+        <div class="graphTitle rrd-graph-color">RRD</div>
+        <div class="saveHTMLButton" data-name="__baseName__"
+            onClick="graphExport.exportToHTML('rrd', this.dataset.name);" title="Save all diagrams to an HTML page">
+        </div>
+        <div class="saveSVGButton" onClick="graphExport.exportToSVGFiles('rrd');"
+            title="Save all diagrams to individual files"></div>
+        <label id="filterLabel">Filter: </label>
+        <input type="text" id="filter" placeholder="Example: .*List$" oninput="filterElements(this.value)"
+            title="Show only elements whose names match the given regular expression" />
+    </div>
+    <div id="container">
+        <script nonce="__nonce__" type="module">
+            __diagramImports__
+            const parent = document.getElementById("container");
+            Options.AR = 10;
+            Options.VS = 16;
+
+            __diagramEntries__
+        </script>
+    </div>
+    <script nonce="__nonce__" type="module">
+        import { GraphExport } from "__exportScriptPath__";
+
+        graphExport = new GraphExport();
+    </script>
+</body>
+
+</html>

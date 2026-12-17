@@ -313,6 +313,16 @@ export class WebviewProvider {
             .replace(/\u2029/g, "\\u2029");
     }
 
+    protected fillHtmlTemplate(template: string, values: Record<string, string>): string {
+        return template.replaceAll(/__([A-Za-z][A-Za-z0-9]*)__/g, (placeholder, key: string) => {
+            if (Object.hasOwn(values, key)) {
+                return values[key];
+            }
+
+            return placeholder;
+        });
+    }
+
     protected generateNonce(): string {
         return randomBytes(16).toString("hex");
     }

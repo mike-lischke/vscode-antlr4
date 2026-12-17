@@ -10,13 +10,24 @@ import { TextEditor, Uri, Webview, workspace } from "vscode";
 import { SymbolKind } from "../../types.js";
 import { WebviewProvider, IWebviewShowOptions } from "./WebviewProvider.js";
 import { FrontendUtils } from "../FrontendUtils.js";
+import railroadDiagramEmptyTemplate from "./templates/RailroadDiagramEmpty.html?raw";
+import railroadDiagramFullListTemplate from "./templates/RailroadDiagramFullList.html?raw";
+import railroadDiagramTemplate from "./templates/RailroadDiagram.html?raw";
 
 export class RailroadDiagramProvider extends WebviewProvider {
     public override generateContent(webview: Webview, uri: Uri, options: IWebviewShowOptions): string {
         const fileName = uri.fsPath;
         const baseName = basename(fileName, extname(fileName));
-
         const nonce = this.generateNonce();
+        const contentSecurityPolicy = this.generateContentSecurityPolicy(webview, nonce);
+
+        const currentRule = this.currentRule;
+        const currentRuleIndex = this.currentRuleIndex;
+        if (!currentRule || currentRuleIndex === undefined) {
+            return this.fillHtmlTemplate(railroadDiagramEmptyTemplate, {
+                contentSecurityPolicy,
+            });
+        }
 
         const basePath = FrontendUtils.getOutPath("", this.context, webview) + "/";
         const diagramScriptPath = FrontendUtils.getMiscPath("railroad-diagrams.js", this.context, webview);
@@ -27,72 +38,17 @@ export class RailroadDiagramProvider extends WebviewProvider {
         const stripPattern = new RegExp(workspace.getConfiguration("antlr4.rrd").get<string>("stripNamePart") ?? "");
         const wrapAfter = workspace.getConfiguration("antlr4.rrd").get<number>("wrapAfter") ?? 0;
 
-        if (!this.currentRule || this.currentRuleIndex === undefined) {
-            return `<!DOCTYPE html>
-                <html>
-                    <head>
-                        ${this.generateContentSecurityPolicy(webview, nonce)}
-                    </head>
-                    <body><span style="color: #808080; font-size: 16pt;">No rule selected</span></body>
-                </html>`;
-        }
-
-        let diagram = `<!DOCTYPE html>
-            <html>
-            <head>
-                <meta http-equiv="Content-type" content="text/html; charset=UTF-8"/>
-                ${this.generateContentSecurityPolicy(webview, nonce)}
-                ${this.getStyles(webview)}
-                <base href="${basePath}" />
-                <script nonce="${nonce}">
-                    let graphExport;
-
-                    function filterElements(filter) {
-                        const re = new RegExp(filter);
-                        const container = document.getElementById("container");
-                        const h3List = container.querySelectorAll("h3");
-                        h3List.forEach((element) => {
-                            const name = element.textContent;
-                            if (name && !name.match(re)) {
-                                element.style.display = "none";
-                                element.nextElementSibling.style.display = "none";
-                            } else {
-                                element.style.display = "block";
-                                element.nextElementSibling.style.display = "block";
-                            }
-                        });
-                    };
-                </script>
-            </head>
-
-            <body>`;
+        const templateValues: Record<string, string> = {
+            contentSecurityPolicy,
+            styles: this.getStyles(webview),
+            basePath,
+            nonce,
+            diagramImports,
+            exportScriptPath,
+        };
 
         if (options.fullList) {
-            diagram += `
-                <div class="header">
-                    <div class="graphTitle rrd-graph-color">RRD</div>
-                    <div class="saveHTMLButton" data-name="${this.escapeHtml(baseName)}"
-                        onClick="graphExport.exportToHTML('rrd', this.dataset.name);"
-                        title="Save all diagrams to an HTML page"
-                    >
-                    </div>
-                    <div class="saveSVGButton" onClick="graphExport.exportToSVGFiles('rrd');"
-                        title="Save all diagrams to individual files"
-                    ></div>
-                    <label id="filterLabel">Filter: </label>
-                    <input
-                        type="text" id="filter" placeholder="Example: .*List$"
-                        oninput="filterElements(this.value)"
-                        title="Show only elements whose names match the given regular expression"
-                    />
-                </div>
-                <div id="container">`;
-
-            diagram += `<script nonce="${nonce}" type="module">${diagramImports}` +
-                `const parent = document.getElementById("container");
-                Options.AR = 10;
-                Options.VS = 16;\n`;
-
+            let diagramEntries = "";
             const symbols = this.backend.listTopLevelSymbols(fileName, false);
             for (const symbol of symbols) {
                 if (symbol.kind === SymbolKind.LexerRule
@@ -101,7 +57,7 @@ export class RailroadDiagramProvider extends WebviewProvider {
                     const [code, wrapped] = this.backend.getRRDScript(fileName, symbol.name, stripPattern, wrapAfter);
                     const name = this.serializeForScript(symbol.name);
 
-                    diagram += `Options.INTERNAL_ALIGNMENT = ${wrapped ? "'left'" : "'center'"};
+                    diagramEntries += `Options.INTERNAL_ALIGNMENT = ${wrapped ? "'left'" : "'center'"};
                         {
                             const name = ${name};
                             const heading = document.createElement("h3");
@@ -116,44 +72,23 @@ export class RailroadDiagramProvider extends WebviewProvider {
                         `;
                 }
             }
-            diagram += "</script></div>";
-        } else {
-            const [code, wrapped] = this.backend.getRRDScript(fileName, this.currentRule, stripPattern, wrapAfter);
 
-            diagram += `
-                <div class="header">
-                    <div class="graphTitle rrd-graph-color">RRD</div>
-                    <div class="saveSVGButton" data-name="${this.escapeHtml(this.currentRule)}"
-                        onClick="graphExport.exportToSVG('rrd', this.dataset.name);"
-                        title="Save this diagram to an SVG file"
-                    ></div>
-
-                    <label class="ruleLabel">${this.escapeHtml(this.currentRule)}</label>
-                    <div class="badge" title="The index of this rule in the grammar">${this.currentRuleIndex}</div>
-                </div>
-                <div id="container">
-                    <script nonce="${nonce}" type="module">
-                        ${diagramImports}
-                        const parent = document.getElementById("container");
-                        Options.INTERNAL_ALIGNMENT = ${wrapped ? "'left'" : "'center'"};
-                        Options.AR = 10;
-                        Options.VS = 16;
-                        const svg = ${code}.addTo(parent);
-                        svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-                        svg.setAttribute("xmlns:xlink", "http://www.w3.org/1999/xlink");
-                    </script>
-                </div>`;
+            return this.fillHtmlTemplate(railroadDiagramFullListTemplate, {
+                ...templateValues,
+                baseName: this.escapeHtml(baseName),
+                diagramEntries,
+            });
         }
 
-        diagram += `
-            <script nonce="${nonce}" type="module">
-                import { GraphExport } from "${exportScriptPath}";
+        const [code, wrapped] = this.backend.getRRDScript(fileName, currentRule, stripPattern, wrapAfter);
 
-                graphExport = new GraphExport();
-            </script>
-        </body></html>`;
-
-        return diagram;
+        return this.fillHtmlTemplate(railroadDiagramTemplate, {
+            ...templateValues,
+            ruleName: this.escapeHtml(currentRule),
+            ruleIndex: String(currentRuleIndex),
+            alignment: wrapped ? "'left'" : "'center'",
+            diagramCode: code,
+        });
     }
 
     /**
