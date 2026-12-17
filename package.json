@@ -121,11 +121,6 @@
                     "default": 3,
                     "description": "Highest number of labels displayed on a transition in an ATN graph"
                 },
-                "antlr4.call-graph.saveDir": {
-                    "type": "string",
-                    "default": "",
-                    "description": "Default export target folder for call graphs"
-                },
                 "antlr4.generation": {
                     "type": "object",
                     "default": {
@@ -402,13 +397,8 @@
                 "category": "ANTLR"
             },
             {
-                "command": "antlr.call-graph",
-                "title": "Show Grammar Call Graph",
-                "category": "ANTLR"
-            },
-            {
                 "command": "antlr.tools.generateSentences",
-                "title": "Generate Valid Input for Rule",
+                "title": "Generate Sentences for Rule",
                 "category": "ANTLR"
             }
         ],
@@ -446,13 +436,8 @@
                 },
                 {
                     "when": "resourceLangId == antlr",
-                    "command": "antlr.call-graph",
-                    "group": "antlr@4"
-                },
-                {
-                    "when": "resourceLangId == antlr",
                     "command": "antlr.tools.generateSentences",
-                    "group": "antlr@5"
+                    "group": "antlr@4"
                 }
             ]
         },

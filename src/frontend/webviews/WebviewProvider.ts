@@ -24,7 +24,7 @@ export type IWebviewMessage = Record<string, unknown>;
  * The base class for all text document content providers, holding a number of support members needed by them.
  */
 export class WebviewProvider {
-    private static readonly graphTypes = new Set(["rrd", "atn", "call-graph", "parse-tree"]);
+    private static readonly graphTypes = new Set(["rrd", "atn", "parse-tree"]);
     private static readonly webviewSources = new Map<WebviewPanel, Uri>();
     private static activeWebviewPanel: WebviewPanel | undefined;
 

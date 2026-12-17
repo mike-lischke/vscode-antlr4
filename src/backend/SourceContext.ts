@@ -16,7 +16,7 @@ import {
     PredicateTransition, PredictionMode, RuleStartState, RuleTransition, TerminalNode, Token, Transition, Vocabulary,
 } from "antlr4ng";
 
-import { BaseSymbol, CodeCompletionCore, LiteralSymbol } from "antlr4-c3";
+import { BaseSymbol, CodeCompletionCore } from "antlr4-c3";
 
 import { GrammarFormatter } from "antlr-format";
 
@@ -34,7 +34,7 @@ import {
 
 import {
     CodeActionType, DiagnosticType, GrammarType, IContextDetails, IDiagnosticEntry, IFormattingOptions,
-    IGenerationOptions, IReferenceNode, ISentenceGenerationOptions, ISymbolInfo, PredicateFunction, SymbolKind,
+    IGenerationOptions, ISentenceGenerationOptions, ISymbolInfo, PredicateFunction, SymbolKind,
 } from "../types.js";
 
 import { ContextErrorListener } from "./ContextErrorListener.js";
@@ -54,9 +54,7 @@ import { BuiltInChannelSymbol } from "./parser-symbols/BuiltInChannelSymbol.js";
 import { BuiltInModeSymbol } from "./parser-symbols/BuiltInModeSymbol.js";
 import { BuiltInTokenSymbol } from "./parser-symbols/BuiltInTokenSymbol.js";
 import { FragmentTokenSymbol } from "./parser-symbols/FragmentTokenSymbol.js";
-import { RuleReferenceSymbol } from "./parser-symbols/RuleReferenceSymbol.js";
 import { RuleSymbol } from "./parser-symbols/RuleSymbol.js";
-import { TokenReferenceSymbol } from "./parser-symbols/TokenReferenceSymbol.js";
 import { TokenSymbol } from "./parser-symbols/TokenSymbol.js";
 import { VirtualTokenSymbol } from "./parser-symbols/VirtualTokenSymbol.js";
 
@@ -749,69 +747,6 @@ export class SourceContext implements ISourceContext {
         return this.diagnostics;
     }
 
-    public getReferenceGraph(): Map<string, IReferenceNode> {
-        this.runSemanticAnalysisIfNeeded();
-
-        const result = new Map<string, IReferenceNode>();
-        for (const symbol of this.symbolTable.getAllSymbolsSync(BaseSymbol, false)) {
-            if (symbol instanceof RuleSymbol
-                || symbol instanceof TokenSymbol
-                || symbol instanceof FragmentTokenSymbol) {
-                const entry: IReferenceNode = {
-                    kind: symbol instanceof RuleSymbol ? SymbolKind.ParserRule : SymbolKind.LexerRule,
-                    rules: new Set<string>(),
-                    tokens: new Set<string>(),
-                    literals: new Set<string>(),
-                };
-
-                for (const child of symbol.getNestedSymbolsOfTypeSync(RuleReferenceSymbol)) {
-                    const resolved = this.symbolTable.resolveSync(child.name, false);
-                    if (resolved) {
-                        entry.rules.add(resolved.qualifiedName());
-                    } else {
-                        entry.rules.add(child.name);
-                    }
-                }
-
-                for (const child of symbol.getNestedSymbolsOfTypeSync(TokenReferenceSymbol)) {
-                    const resolved = this.symbolTable.resolveSync(child.name, false);
-                    if (resolved) {
-                        entry.tokens.add(resolved.qualifiedName());
-                    } else {
-                        entry.tokens.add(child.name);
-                    }
-                }
-
-                for (const child of symbol.getNestedSymbolsOfTypeSync(LiteralSymbol)) {
-                    const resolved = this.symbolTable.resolveSync(child.name, false);
-                    if (resolved) {
-                        entry.literals.add(resolved.qualifiedName());
-                    } else {
-                        entry.literals.add(child.name);
-                    }
-                }
-
-                result.set(symbol.qualifiedName(), entry);
-            } else if (symbol instanceof BuiltInTokenSymbol) {
-                result.set(symbol.qualifiedName(), {
-                    kind: SymbolKind.BuiltInLexerToken,
-                    rules: new Set<string>(),
-                    tokens: new Set<string>(),
-                    literals: new Set<string>(),
-                });
-            } else if (symbol instanceof VirtualTokenSymbol) {
-                result.set(symbol.qualifiedName(), {
-                    kind: SymbolKind.VirtualLexerToken,
-                    rules: new Set<string>(),
-                    tokens: new Set<string>(),
-                    literals: new Set<string>(),
-                });
-            }
-        }
-
-        return result;
-    }
-
     /**
      * @returns the railroad diagram model and a flag indicating if the diagram contains wrapped content.
      *
@@ -1308,19 +1243,20 @@ export class SourceContext implements ISourceContext {
      *                     if this is a split grammar).
      * @param rule The rule to generate a sentence for.
      * @param options The settings controlling the generation.
-     * @param callback A function to call for each generated sentence.
+     * @param callback A function to call for each generated sentence or an error.
      */
     public generateSentence(dependencies: Set<SourceContext>, rule: string,
-        options: ISentenceGenerationOptions, callback: (sentence: string, index: number) => void): void {
+        options: ISentenceGenerationOptions,
+        callback: (sentence: string, index: number, isError?: boolean) => void): void {
         if (!this.isInterpreterDataLoaded) {
             // Requires a generation run.
-            callback("[No grammar data available]", 0);
+            callback("[No grammar data available]", 0, true);
 
             return;
         }
 
         if (rule.length === 0) {
-            callback("[No rule specified]", 0);
+            callback("[No rule specified]", 0, true);
 
             return;
         }
@@ -1359,13 +1295,13 @@ export class SourceContext implements ISourceContext {
         }
 
         if (!lexerData) { // Lexer data must always exist.
-            callback("[No lexer data available]", 0);
+            callback("[No lexer data available]", 0, true);
 
             return;
         }
 
         if (!isLexerRule && !parserData) { // Parser data is only required for parser sentence generation.
-            callback("[No parser data available]", 0);
+            callback("[No parser data available]", 0, true);
 
             return;
         }
@@ -1374,7 +1310,7 @@ export class SourceContext implements ISourceContext {
         if (isLexerRule) {
             const index = this.grammarLexerRuleMap.get(rule);
             if (index === undefined) {
-                callback("[Virtual or undefined token]", 0);
+                callback("[Virtual or undefined token]", 0, true);
 
                 return;
             }
@@ -1382,7 +1318,7 @@ export class SourceContext implements ISourceContext {
         } else {
             const index = this.grammarParserRuleMap.get(rule);
             if (index === undefined) {
-                callback("[Undefined rule]", 0);
+                callback("[Undefined rule]", 0, true);
 
                 return;
             }
@@ -1393,7 +1329,7 @@ export class SourceContext implements ISourceContext {
         try {
             generator = new SentenceGenerator(this, lexerData, parserData, options.actionFile);
         } catch (e) {
-            callback(String(e), 0);
+            callback(String(e), 0, true);
 
             return;
         }
@@ -1404,7 +1340,7 @@ export class SourceContext implements ISourceContext {
             try {
                 sentence = generator.generate(options, start, isLexerRule);
             } catch (e) {
-                callback(String(e), 0);
+                callback(String(e), 0, true);
 
                 return;
             }

@@ -10,6 +10,16 @@ import controlCodepoints from "@unicode/unicode-18.0.0/General_Category/Control/
 import formatCodepoints from "@unicode/unicode-18.0.0/General_Category/Format/ranges.mjs";
 import surrogateCodepoints from "@unicode/unicode-18.0.0/General_Category/Surrogate/ranges.mjs";
 import privateUseCodepoints from "@unicode/unicode-18.0.0/General_Category/Private_Use/ranges.mjs";
+import nonspacingMarkCodepoints from "@unicode/unicode-18.0.0/General_Category/Nonspacing_Mark/ranges.mjs";
+import spacingMarkCodepoints from "@unicode/unicode-18.0.0/General_Category/Spacing_Mark/ranges.mjs";
+import enclosingMarkCodepoints from "@unicode/unicode-18.0.0/General_Category/Enclosing_Mark/ranges.mjs";
+import lineSeparatorCodepoints from "@unicode/unicode-18.0.0/General_Category/Line_Separator/ranges.mjs";
+import paragraphSeparatorCodepoints from "@unicode/unicode-18.0.0/General_Category/Paragraph_Separator/ranges.mjs";
+import spaceSeparatorCodepoints from "@unicode/unicode-18.0.0/General_Category/Space_Separator/ranges.mjs";
+import commonScriptCodepoints from "@unicode/unicode-18.0.0/Script/Common/ranges.mjs";
+import latinScriptCodepoints from "@unicode/unicode-18.0.0/Script/Latin/ranges.mjs";
+import greekScriptCodepoints from "@unicode/unicode-18.0.0/Script/Greek/ranges.mjs";
+import cyrillicScriptCodepoints from "@unicode/unicode-18.0.0/Script/Cyrillic/ranges.mjs";
 import unifiedIdeographsCodepoints from "@unicode/unicode-18.0.0/Block/CJK_Unified_Ideographs/ranges.mjs";
 import hangulSyllablesCodepoints from "@unicode/unicode-18.0.0/Block/Hangul_Syllables/ranges.mjs";
 import yiSyllablesCodepoints from "@unicode/unicode-18.0.0/Block/Yi_Syllables/ranges.mjs";
@@ -17,7 +27,20 @@ import rtlCodepoints from "@unicode/unicode-18.0.0/Bidi_Class/Right_To_Left/rang
 import rtlEmbeddingCodepoints from "@unicode/unicode-18.0.0/Bidi_Class/Right_To_Left_Embedding/ranges.mjs";
 import rtlIsolateCodepoints from "@unicode/unicode-18.0.0/Bidi_Class/Right_To_Left_Isolate/ranges.mjs";
 import rtlOverrideCodepoints from "@unicode/unicode-18.0.0/Bidi_Class/Right_To_Left_Override/ranges.mjs";
+import arabicLetterCodepoints from "@unicode/unicode-18.0.0/Bidi_Class/Arabic_Letter/ranges.mjs";
+import arabicNumberCodepoints from "@unicode/unicode-18.0.0/Bidi_Class/Arabic_Number/ranges.mjs";
 import compatibilityIdeographsCodepoints from "@unicode/unicode-18.0.0/Block/CJK_Compatibility_Ideographs/ranges.mjs";
+import compatibilityIdeographsSupplement from
+    "@unicode/unicode-18.0.0/Block/CJK_Compatibility_Ideographs_Supplement/ranges.mjs";
+import cjkExtensionB from "@unicode/unicode-18.0.0/Block/CJK_Unified_Ideographs_Extension_B/ranges.mjs";
+import cjkExtensionC from "@unicode/unicode-18.0.0/Block/CJK_Unified_Ideographs_Extension_C/ranges.mjs";
+import cjkExtensionD from "@unicode/unicode-18.0.0/Block/CJK_Unified_Ideographs_Extension_D/ranges.mjs";
+import cjkExtensionE from "@unicode/unicode-18.0.0/Block/CJK_Unified_Ideographs_Extension_E/ranges.mjs";
+import cjkExtensionF from "@unicode/unicode-18.0.0/Block/CJK_Unified_Ideographs_Extension_F/ranges.mjs";
+import cjkExtensionG from "@unicode/unicode-18.0.0/Block/CJK_Unified_Ideographs_Extension_G/ranges.mjs";
+import cjkExtensionH from "@unicode/unicode-18.0.0/Block/CJK_Unified_Ideographs_Extension_H/ranges.mjs";
+import cjkExtensionI from "@unicode/unicode-18.0.0/Block/CJK_Unified_Ideographs_Extension_I/ranges.mjs";
+import cjkExtensionJ from "@unicode/unicode-18.0.0/Block/CJK_Unified_Ideographs_Extension_J/ranges.mjs";
 
 // eslint-disable-next-line max-len
 import unifiedIdeographsExtensionCodepoints from "@unicode/unicode-18.0.0/Block/CJK_Unified_Ideographs_Extension_A/ranges.mjs";
@@ -322,7 +345,8 @@ const codePointsToIntervals = (ranges: IUnicodeRange[], existing?: IntervalSet):
     const result = existing ?? new IntervalSet();
 
     for (const range of ranges) {
-        result.addRange(range.begin, range.end);
+        // The @unicode range data uses an exclusive end index.
+        result.addRange(range.begin, range.end - 1);
     }
 
     return result;
@@ -334,7 +358,7 @@ export interface IUnicodeOptions {
     // The CJK scripts consist of so many code points, any generated random string will contain mostly CJK
     // characters (Chinese/Japanese/Korean), if not excluded. However, only the largest scripts are
     // removed by this setting, namely:
-    //   - CJK Unified Ideographs (+ Extension A)
+    //   - CJK Unified Ideographs (+ Extensions A-J)
     //   - Yi Syllables
     //   - Hangul Syllables
     //   - CJK Compatibility Ideographs
@@ -349,6 +373,10 @@ export interface IUnicodeOptions {
 
     // When set to true include all Unicode line terminators (LF, VT, FF, CR, NEL, LS, PS) as valid output.
     includeLineTerminators?: boolean;
+
+    // Restrict the result to Latin, Greek, Cyrillic and Common script characters, which are available in
+    // practically every font and avoid missing glyph placeholders in generated output.
+    restrictToCommonScripts?: boolean;
 }
 
 /**
@@ -366,11 +394,28 @@ export const printableUnicodePoints = (options: IUnicodeOptions): IntervalSet =>
     intervalsToExclude = codePointsToIntervals(formatCodepoints, intervalsToExclude);
     intervalsToExclude = codePointsToIntervals(surrogateCodepoints, intervalsToExclude);
     intervalsToExclude = codePointsToIntervals(privateUseCodepoints, intervalsToExclude);
+    intervalsToExclude = codePointsToIntervals(nonspacingMarkCodepoints, intervalsToExclude);
+    intervalsToExclude = codePointsToIntervals(spacingMarkCodepoints, intervalsToExclude);
+    intervalsToExclude = codePointsToIntervals(enclosingMarkCodepoints, intervalsToExclude);
+    intervalsToExclude = codePointsToIntervals(lineSeparatorCodepoints, intervalsToExclude);
+    intervalsToExclude = codePointsToIntervals(paragraphSeparatorCodepoints, intervalsToExclude);
+    intervalsToExclude = codePointsToIntervals(spaceSeparatorCodepoints, intervalsToExclude);
+    intervalsToExclude.removeOne(0x20); // Keep the regular space printable.
 
     if (options.excludeCJK) {
         intervalsToExclude = codePointsToIntervals(unifiedIdeographsCodepoints, intervalsToExclude);
         intervalsToExclude = codePointsToIntervals(unifiedIdeographsExtensionCodepoints, intervalsToExclude);
+        intervalsToExclude = codePointsToIntervals(cjkExtensionB, intervalsToExclude);
+        intervalsToExclude = codePointsToIntervals(cjkExtensionC, intervalsToExclude);
+        intervalsToExclude = codePointsToIntervals(cjkExtensionD, intervalsToExclude);
+        intervalsToExclude = codePointsToIntervals(cjkExtensionE, intervalsToExclude);
+        intervalsToExclude = codePointsToIntervals(cjkExtensionF, intervalsToExclude);
+        intervalsToExclude = codePointsToIntervals(cjkExtensionG, intervalsToExclude);
+        intervalsToExclude = codePointsToIntervals(cjkExtensionH, intervalsToExclude);
+        intervalsToExclude = codePointsToIntervals(cjkExtensionI, intervalsToExclude);
+        intervalsToExclude = codePointsToIntervals(cjkExtensionJ, intervalsToExclude);
         intervalsToExclude = codePointsToIntervals(compatibilityIdeographsCodepoints, intervalsToExclude);
+        intervalsToExclude = codePointsToIntervals(compatibilityIdeographsSupplement, intervalsToExclude);
         intervalsToExclude = codePointsToIntervals(hangulSyllablesCodepoints, intervalsToExclude);
         intervalsToExclude = codePointsToIntervals(yiSyllablesCodepoints, intervalsToExclude);
     }
@@ -381,6 +426,8 @@ export const printableUnicodePoints = (options: IUnicodeOptions): IntervalSet =>
         intervalsToExclude = codePointsToIntervals(rtlEmbeddingCodepoints, intervalsToExclude);
         intervalsToExclude = codePointsToIntervals(rtlIsolateCodepoints, intervalsToExclude);
         intervalsToExclude = codePointsToIntervals(rtlOverrideCodepoints, intervalsToExclude);
+        intervalsToExclude = codePointsToIntervals(arabicLetterCodepoints, intervalsToExclude);
+        intervalsToExclude = codePointsToIntervals(arabicNumberCodepoints, intervalsToExclude);
     }
 
     if (options.includeLineTerminators) {
@@ -401,7 +448,15 @@ export const printableUnicodePoints = (options: IUnicodeOptions): IntervalSet =>
         sourceIntervals = fullUnicodeSet;
     }
 
-    return intervalsToExclude.complementWithVocabulary(sourceIntervals);
+    if (options.restrictToCommonScripts) {
+        let allowedScripts = codePointsToIntervals(latinScriptCodepoints);
+        allowedScripts = codePointsToIntervals(greekScriptCodepoints, allowedScripts);
+        allowedScripts = codePointsToIntervals(cyrillicScriptCodepoints, allowedScripts);
+        allowedScripts = codePointsToIntervals(commonScriptCodepoints, allowedScripts);
+        sourceIntervals = sourceIntervals.and(allowedScripts);
+    }
+
+    return sourceIntervals.subtract(intervalsToExclude);
 };
 
 /**

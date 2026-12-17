@@ -144,18 +144,6 @@ export interface IParseTreeNode {
     children: IParseTreeNode[];
 }
 
-/**
- * All references of a rule (both lexer and parser) to other rules and string literals.
- * Lexer rules obviously cannot have any parser rule reference. String literals are mostly interesting
- * for parser rules to check for implicit lexer tokens.
- */
-export interface IReferenceNode {
-    kind: SymbolKind;
-    rules: Set<string>;
-    tokens: Set<string>;
-    literals: Set<string>;
-}
-
 export enum CodeActionType {
     GlobalNamed,
     LocalNamed,
@@ -204,9 +192,6 @@ export interface IGenerationOptions {
 export interface ISentenceGenerationOptions {
     /** The number of sentences to generate in one call. */
     count?: number;
-
-    /** Clear output on each run (used for output printing in the UI). */
-    clear?: boolean;
 
     /**
      * Determines how quick the weight for a decision to be select converges towards 0 (between 0 and 1, default: 0.25).

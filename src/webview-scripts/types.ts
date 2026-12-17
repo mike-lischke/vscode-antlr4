@@ -6,7 +6,6 @@
 // Types for use in webview modules.
 
 import type { SimulationNodeDatum } from "d3";
-import type { SymbolKind } from "../types.js";
 
 export type IWebviewMessage = Record<string, unknown>;
 
@@ -131,11 +130,9 @@ export interface IATNGraphLayoutNode extends SimulationNodeDatum, IATNNode {
     width?: number;
 }
 
-export interface ICallGraphEntry {
+export interface ISentenceGenerationRule {
     name: string;
-    kind: SymbolKind;
-    rules: string[];
-    tokens: string[];
+    kind: "parser" | "lexer";
 }
 
 export type RRDDiagramAlignment = "left" | "center";

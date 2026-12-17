@@ -300,6 +300,20 @@ describe("SentenceGenerator", () => {
         }
     });
 
+    it("Marks generation errors in the callback", () => {
+        const results: Array<{ sentence: string; index: number; isError: boolean | undefined; }> = [];
+        backend.generateSentence("tests/backend/test-data/sentences.g4", "missingRule", {},
+            (sentence, index, isError) => {
+                results.push({ sentence, index, isError });
+            });
+
+        expect(results).toEqual([{
+            sentence: "[Undefined rule]",
+            index: 0,
+            isError: true,
+        }]);
+    });
+
     afterAll(() => {
         backend.releaseGrammar("tests/backend/test-data/sentences.g4");
         backend.releaseGrammar("tests/backend/test-data/CPP14.g4");

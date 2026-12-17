@@ -83,29 +83,6 @@ describe("Advanced Symbol Information", () => {
         )), false]);
     });
 
-    it("Reference Graph", () => {
-        const graph = backend.getReferenceGraph("tests/backend/test-data/TParser.g4");
-        expect(graph.size).toEqual(48);
-
-        let element = graph.get("TParser.expr");
-        expect(element).toBeDefined();
-        if (element) {
-            expect(element.tokens.size).toEqual(9);
-            expect(element.tokens).toContain("TLexer.QuestionMark");
-        }
-
-        element = graph.get("TParser.flowControl");
-        expect(element).toBeDefined();
-        if (element) {
-            expect(element.rules.size).toEqual(1);
-            expect(element.tokens.size).toEqual(2);
-            expect(element.literals.size).toEqual(1);
-            expect(element.rules).toContain("TParser.expr");
-            expect(element.tokens).toContain("TLexer.Continue");
-            expect(element.literals.has("return")).toBeTruthy();
-        }
-    });
-
     it("wraps long RRD alternatives and reports the wrapped flag", () => {
         const [result, wrapped] = backend.getRRDScript("tests/backend/test-data/TParser.g4", "expr",
             new RegExp("$^"), 10);

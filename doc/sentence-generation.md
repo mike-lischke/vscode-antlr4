@@ -4,44 +4,26 @@
 
 For testing, validation or other tasks it is often useful to create random sentences from a grammar definition. It's sometimes pretty entertaining what input your grammar would accept. Usually rules are accepting more than what you would normally allow as syntax. For example MySQL identifiers can be constructed from all code points in the Unicode Basic Multilingual Plane (BMP). However this block contains many entries which are simply not useful for identifiers (control codes, unassigned code points, combining marks and more). However, sentence generation will by default create identifiers from all of those code points. More about that below.
 
-**Sentence generation is not configured in the extension settings, but uses a side-car json file, to allow per-grammar generation.**
-
 ## Usage
 
-Open an antlr-ng grammar in VS Code and wait until internal parser generation is done (which takes usually just a second or two). Once the interpreter data was generated (which is also required for debugging) you can right click in a rule and select the `Generate Valid Input for Rule` menu entry. This will start the process and prints the generated strings for the selected rule to the `antlr-ng Sentence Generation` output channel. It uses default settings, unless a configuration file is found.
+Open an antlr-ng grammar in VS Code and wait until internal parser generation is done (which takes usually just a second or two). Once the interpreter data was generated (which is also required for debugging) you can right click in a rule and select the `Generate Sentences for Rule` menu entry. The extension opens the sentence generation webview with the rule under the caret preselected. You can choose any parser, lexer or fragment rule from the rule list, configure the generator and click `Generate` to see the generated sentences in the view. The view also offers buttons to restore the default settings and to clear the generated results.
 
 A generated sentence is a single line with no formatting (as whitespaces are usually put on a hidden channel), and a single space character between every token. Such a string must be parsable with the grammar it was created from, but not necessarily using the same rules that have been used to create it, because often multiple rules can match the same (partial) input.
 
 ## Configuring Generation
 
-To configure sentence generation for a grammar, create a file with the name of the grammar, but with the `json` extension, and place it directly beside the grammar. The file must contain a top level object, with the following fields (which are all optional):
+All sentence generation settings are configured directly in the sentence generation webview. No separate configuration file is needed and no settings are added to the extension settings. The last used settings are remembered per grammar in the workspace, so reopening the view restores them. The following options are available:
 
-```json
-{
-    "count": 1,
-    "clear": true,
-    "convergenceFactor": 0.25,
-    "minParserIterations": 1,
-    "maxParserIterations": 2,
-    "minLexerIterations": 0,
-    "maxLexerIterations": 10,
-    "maxRecursions": 3,
-    "ruleMappings": {
-    },
-    "actionFile": ""
-}
-```
-
-- **count** (number, default: 1): The number of sentences to generate in one call.
-- **clear** (boolean, default: true): Clear output window on each run (used for output printing in the UI).
-- **convergenceFactor** (number, default: 0.25: Determines how quick the weight for a decision converges towards 0 (between 0 and 1).
-- **minParserIterations** (number, default: 0): The minimum number of iterations used for `+` and `*` loops in the parser (default: 1 for `+`, 0 for `*`). Must be a positive integer (or 0) and must be smaller than `maxParserIterations` (if that is given). If set to 0 then for `+` loops 1 is used, automatically.
-- **maxParserIterations** (number, default: minParserIterations + 1): The maximum number of iterations in the parser. Must be a number > 0 and > `minParserIterations`. If that is not the case or the value is not specified then it is set to `minParserIterations` + 1.
-- **minLexerIterations** (number, default: 0): The minimum number of iterations in the lexer (default: 1 for `+`, 0 for `*`). Must be a positive integer (or 0) and must be smaller than `maxLexerIterations` (if that is given). If set to 0 then for `+` loops 1 is used, automatically.
-- **maxLexerIterations** (number, default: minLexerIterations + 10): The maximum number of iterations in the lexer. Must be a number > 0 and > than `minLexerIterations`. If that is not the case or the value is not specified then it is set to `minLexerIterations` + 10.
-- **maxRecursions** (number, default: 3): The maximum number of recursions (rules calling themselves directly or indirectly).
-- **ruleMappings** (object, default: none): A mapping of rule names to string literals or array of strings, which should be used instead of running the generation for that rule. For more details see below.
-- **actionFile** (string, default: none): The name of a file which contains code to evaluate grammar actions and predicates.
+- **Number of sentences** (default: 1): The number of sentences to generate in one run.
+- **Convergence factor** (default: 0.25): Determines how quick the weight for a decision converges towards 0 (between 0 and 1).
+- **Min parser iterations** (default: 0): The minimum number of iterations used for `+` and `*` loops in the parser (default: 1 for `+`, 0 for `*`). Must be a non-negative integer smaller than `Max parser iterations`. If set to 0 then for `+` loops 1 is used, automatically.
+- **Max parser iterations** (default: 1): The maximum number of iterations in the parser. Must be an integer greater than `Min parser iterations`.
+- **Min lexer iterations** (default: 0): The minimum number of iterations in the lexer (default: 1 for `+`, 0 for `*`). Must be a non-negative integer smaller than `Max lexer iterations`. If set to 0 then for `+` loops 1 is used, automatically.
+- **Max lexer iterations** (default: 10): The maximum number of iterations in the lexer. Must be an integer greater than `Min lexer iterations`.
+- **Max recursions** (default: 3): The maximum number of recursions (rules calling themselves directly or indirectly).
+- **Max recursion label** (default: `⨱`): The string to use when the maximum recursion level was reached.
+- **Rule mappings (JSON)** (default: empty object): A mapping of rule names to string literals or array of strings, which should be used instead of running the generation for that rule. For more details see below.
+- **Action file** (default: none): The path to a file which contains code to evaluate grammar actions and predicates. Use `Browse…` to pick a file or enter a path relative to the grammar file.
 
 ### Loops
 
@@ -50,19 +32,17 @@ Rule definitions in grammars often use loops:
 - recursive invocations
 - BNF operators: `?`, `*` and `+`
 
-To avoid endless processing, maximum loop counts are used. These numbers can have smaller impact (e.g. the length of generated identifiers) or make generated output enormously more complex (when repeating large rules and their subrules). Therefore you should start experimenting with small values for `maxParserIterations`. There are also minimum counterparts for iterations, to specify how often iterations at least should be run through.
+To avoid endless processing, maximum loop counts are used. These numbers can have smaller impact (e.g. the length of generated identifiers) or make generated output enormously more complex (when repeating large rules and their subrules). Therefore you should start experimenting with small values for `Max parser iterations`. There are also minimum counterparts for iterations, to specify how often iterations at least should be run through.
 
 Recursions are relevant mostly for parser rules. They can be direct (a rule calls itself) or indirect (a rule calls another rule, which then calls the original rule again). Each invocation of a rule during a parse run is recorded in the so-called invocation stack. With this structure it is possible to determine how often a specific rules has already been invoked. The same can be applied to the generation process, which is a walk over the ATN. Potentially, recursions also can lead to endless processing, which is why there is `maxRecursions`, which determines how often a rule appears in the invocation stack (at any level).
 
 ### Rule Mappings
 
-The rule mappings object provides a way to explicitly specify the value for lexer or parser rules, instead of having the generator create one for them. This is often used to make sentences more readable. For example you can define a fixed value for your string rules. Let's assume there's a rule `SingleQuotedString` in your lexer, which matches all strings that are delimited by single quotes. You could define a mapping like:
+The rule mappings JSON editor provides a way to explicitly specify the value for lexer or parser rules, instead of having the generator create one for them. This is often used to make sentences more readable. For example you can define a fixed value for your string rules. Let's assume there's a rule `SingleQuotedString` in your lexer, which matches all strings that are delimited by single quotes. You could enter a mapping like:
 
 ```json
 {
-    "ruleMapping": {
-        "SingleQuotedString": "'Lorem Ipsum'",
-    }
+    "SingleQuotedString": "'Lorem Ipsum'"
 }
 ```
 
@@ -70,10 +50,8 @@ There is also the possibility of using an array of strings as a mapping value. O
 
 ```json
 {
-    "ruleMapping": {
-        "OPERATION": ["+", "-", "*", "/"],
-	"OPERAND": ["0", "12", "3", "42", "1.456"],
-    }
+    "OPERATION": ["+", "-", "*", "/"],
+    "OPERAND": ["0", "12", "3", "42", "1.456"]
 }
 ```
 
@@ -81,7 +59,7 @@ The generator will check the rule mappings first, when it starts processing a ru
 
 ### Actions and Predicates
 
-Like for the [Grammar Debugger](grammar-debugging.md) also the sentence generator supports actions and predicates in a grammar, provided they are executable in a Javascript context. However, the action file for the generator is specified in the `actionFile` field of the side-car json file.
+Like for the [Grammar Debugger](grammar-debugging.md) also the sentence generator supports actions and predicates in a grammar, provided they are executable in a Javascript context. The action file for the generator is selected in the `Action file` field of the sentence generation webview.
 
 ## Unicode
 
@@ -94,7 +72,7 @@ antlr-ng supports the [full Unicode range](https://github.com/antlr/antlr4/blob/
 
 For this reason a special collection of code points is used to generate a random code point. Whenever a code point is requested, an intersection is computed between the code point's source set and this special collection. The resulting set is used to pick a code point from. If it is empty, the original, unchanged, source set is used instead.
 
-This special collection is currently created from the full Unicode range, excluding all non-printable characters (control code points, formatting code points, surrogates and private use code points). Furthermore, some very large asian scripts are excluded too (CJK Unified Ideographs, CJK Unified Ideographs Extension A, CJK Compatibility Ideographs, Hangul Syllables and Yi Syllables) to balance the entire collection. That doesn't mean all asian characters are removed. There remain still plenty of code points for generation. This exclusion is purely based on balancing considerations and might change in the future. Another excluded set is the right-to-left BIDI character class, as it makes no sense to mix LTR and RTL directions randomly and I use LTR personally. Also this decision can be changed, if needed.
+This special collection contains characters from the Basic Multilingual Plane (BMP) from the Latin, Greek, Cyrillic and Common scripts, so it stays compatible with the font used for the generated output. Excluded are non-printable characters (control and formatting code points, surrogates and private use code points), unassigned code points, combining marks, separators other than the regular space, line terminators, right-to-left characters, and the large CJK and Korean scripts (CJK Unified Ideographs including Extensions A-J, CJK Compatibility Ideographs, Hangul Syllables and Yi Syllables). This leaves a readable collection of common characters for random Unicode input. If a grammar rule explicitly requires characters outside this collection, the fallback still generates matching characters from the original character set.
 
 In fact I'm not so happy with this selection process and have therefore started to develop a new approach, based on configurable language block weight values. With these weights you can give a specific [Unicode block](https://en.wikipedia.org/wiki/Unicode_block) more or less weight, to determine how much it contributes to the random selection process. This is however still work in progress and currently not used.
 
@@ -108,7 +86,7 @@ The weight is computed by raising a convergence factor to the power of the trans
 
 > w = convergenceFactor ^ count
 
-where the convergence factor can be specified in the generation configuration. Its default is 0.25 and the smaller it is, the quicker the weight approaches zero:
+where the convergence factor is configured in the sentence generation webview. Its default is 0.25 and the smaller it is, the quicker the weight approaches zero:
 
 ![Generation Convergence](../images/generation-convergence.png)
 

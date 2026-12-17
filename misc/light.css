@@ -229,117 +229,6 @@ svg.railroad-diagram g.diagram-text:hover path.diagram-text {
     fill: #f00;
 }
 
-/* Call graphs */
-
-.node {
-    font: 200 10px "Helvetica Neue", Helvetica, Arial, sans-serif;
-}
-
-.link {
-    stroke: #000;
-    stroke-opacity: .2;
-    fill: none;
-    pointer-events: none;
-}
-
-.module-1 {
-    fill: #0ca9fd;
-}
-
-.module-2 {
-    fill: #63bf8d;
-}
-
-.module-3 {
-    fill: #ff8801;
-}
-
-.module-4 {
-    fill: #b9fc34;
-}
-
-.module-5 {
-    fill: #90e0e0;
-}
-
-.module-6 {
-    fill: #b4a3f5;
-}
-
-.module-7 {
-    fill: #f92672;
-}
-
-.module-8 {
-    fill: #e9e901;
-}
-
-.module-9 {
-    fill: #83be69;
-}
-
-.module-10 {
-    fill: #f1d18c;
-}
-
-.node:hover {
-    fill: #000;
-}
-
-.node:hover,
-.node-source,
-.node-target {
-    font: 700 12px "Helvetica Neue", Helvetica, Arial, sans-serif;
-    cursor: pointer;
-}
-
-.node-source {
-    fill: #ff5711;
-}
-
-.node-target {
-    fill: #45aa73;
-}
-
-.link-source,
-.link-target {
-    stroke-opacity: 1;
-    stroke-width: 2px;
-}
-
-.link-source {
-    stroke: #3dcd92;
-}
-
-.link-target {
-    stroke: #ff5711;
-}
-
-@keyframes fadeOut {
-    0% {
-        stroke-opacity: 0.2;
-    }
-
-    100% {
-        stroke-opacity: 0.075;
-    }
-}
-
-@keyframes fadeIn {
-    0% {
-        stroke-opacity: 0.075;
-    }
-
-    100% {
-        stroke-opacity: 0.2;
-    }
-}
-
-.link-dimmed {
-    stroke-opacity: 0.075;
-}
-
-
 /* Parse trees */
 .tree-node {
     stroke-width: 2;
@@ -399,17 +288,6 @@ g .token-range {
     font: 8pt "Source Code Pro", "Hack", "Consolas", "Andale Mono", monospace;
 }
 
-.saveSVGButton {
-    background-image: url(./save-svg-light.svg);
-    width: 32px;
-    height: 32px;
-
-    margin-left: 8px;
-
-    background-position: center;
-    background-repeat: no-repeat;
-}
-
 .saveHTMLButton {
     background-image: url(./save-html-light.svg);
     width: 32px;
@@ -451,20 +329,6 @@ g .rrd-predicate {
 
 .rrd-graph-color {
     color: rgba(10, 188, 80, 1);
-}
-
-.call-graph-color {
-    color: rgba(255, 191, 15, 1);
-}
-
-.call-graph-save-image {
-    background: url('../misc/save-svg-light.png');
-    vertical-align: middle;
-    margin-left: 5px;
-    width: 24px;
-    height: 24px;
-    display: inline-block;
-    cursor: pointer;
 }
 
 .parse-tree-color {

@@ -15,10 +15,11 @@ export default defineConfig(({ mode }) => {
                 entry: {
                     main: "src/extension.ts",
                     "webview-scripts/ATNGraphRenderer": "src/webview-scripts/ATNGraphRenderer.ts",
-                    "webview-scripts/CallGraphRenderer": "src/webview-scripts/CallGraphRenderer.ts",
                     "webview-scripts/GraphExport": "src/webview-scripts/GraphExport.ts",
                     "webview-scripts/ParseTreeRenderer": "src/webview-scripts/ParseTreeRenderer.ts",
                     "webview-scripts/RailroadDiagramRenderer": "src/webview-scripts/RailroadDiagramRenderer.ts",
+                    "webview-scripts/SentenceGenerationRenderer":
+                        "src/webview-scripts/SentenceGenerationRenderer.ts",
                 },
                 formats: ["es"],
                 fileName: (_format, entryName) => {

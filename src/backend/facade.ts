@@ -10,7 +10,7 @@ import { Vocabulary } from "antlr4ng";
 
 /** Import modules that depend on these enums after their definition, to allow for static initializations. */
 import {
-    CodeActionType, IContextDetails, IDiagnosticEntry, IFormattingOptions, IGenerationOptions, IReferenceNode,
+    CodeActionType, IContextDetails, IDiagnosticEntry, IFormattingOptions, IGenerationOptions,
     ISelfDiagnostics, ISentenceGenerationOptions, ISymbolInfo,
 } from "../types.js";
 import type { IATNGraphData, IRRDDiagramNode } from "../webview-scripts/types.js";
@@ -279,12 +279,6 @@ export class AntlrFacade {
         return result;
     }
 
-    public getReferenceGraph(fileName: string): Map<string, IReferenceNode> {
-        const context = this.getContext(fileName);
-
-        return context.getReferenceGraph();
-    }
-
     public getRRDScript(fileName: string, rule: string, strip: RegExp, wrapAfter: number): [IRRDDiagramNode,
         boolean] {
         const context = this.getContext(fileName);
@@ -307,7 +301,7 @@ export class AntlrFacade {
     }
 
     public generateSentence(fileName: string, rule: string, options: ISentenceGenerationOptions,
-        callback: (sentence: string, index: number) => void): void {
+        callback: (sentence: string, index: number, isError?: boolean) => void): void {
         const context = this.getContext(fileName);
 
         const dependencies = new Set<SourceContext>();
@@ -317,7 +311,7 @@ export class AntlrFacade {
 
         for (const dependency of dependencies) {
             if (dependency.hasErrors) {
-                callback("[Fix grammar errors first]", 0);
+                callback("[Fix grammar errors first]", 0, true);
 
                 return;
             }
@@ -325,7 +319,7 @@ export class AntlrFacade {
             if (!dependency.isInterpreterDataLoaded) {
                 const errors = dependency.setupInterpreters(path.join(basePath, ".antlr"));
                 if (errors.length > 0) {
-                    callback(errors, 0);
+                    callback(errors, 0, true);
 
                     return;
                 }

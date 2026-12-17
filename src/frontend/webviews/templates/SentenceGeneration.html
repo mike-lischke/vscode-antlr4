@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<!--
+ * Copyright (c) Mike Lischke. All rights reserved.
+ * Licensed under the MIT License. See License.txt in the project root for license information.
+ -->
+<html style="width: 100%; height: 100%">
+
+<head>
+    <meta http-equiv="Content-type" content="text/html;charset=UTF-8">
+    __contentSecurityPolicy__
+    __styles__
+</head>
+
+<body>
+    <div class="header graphHeader">
+        <div class="graphHeaderGroup">
+            <span class="headerStatusBadge">
+                <span class="headerStatusDot" aria-hidden="true"></span>
+                <span>SENTENCES</span>
+            </span>
+            <span class="headerGrammar">__grammarName__</span>
+        </div>
+
+        <div class="graphHeaderGroup graphHeaderRight">
+            <button id="resetOptionsButton" class="headerButton" type="button"
+                title="Restore the default generation settings">
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M3 6a5.5 5.5 0 1 1 .8 5M3 3v3h3" />
+                </svg>
+                <span>Defaults</span>
+            </button>
+            <div class="headerRulePill">
+                <svg class="headerRuleIcon" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M2.5 3.5h4m3 0h4M4.5 3.5v4m0 0h-2m2 0h2m4-4v4m0 0h-2m2 0h2M4.5 11.5h7" />
+                </svg>
+                <label id="headerRuleLabel" class="ruleLabel">No rule selected</label>
+            </div>
+        </div>
+    </div>
+
+    <div class="sentenceWorkspace">
+        <aside class="sentenceOptionsPanel">
+            <div class="sentencePanelHeader">
+                <h2>Sentence generation</h2>
+                <p>Configure the generator and create valid input for the selected rule.</p>
+            </div>
+
+            <div class="sentenceForm">
+                <label class="sentenceField">
+                    <span>Rule</span>
+                    <select id="ruleSelect"></select>
+                </label>
+
+                <div class="sentenceGroup">
+                    <h3 class="sentenceGroupTitle">Generation</h3>
+                    <div class="sentenceFieldGrid">
+                        <label class="sentenceField">
+                            <span>Number of sentences</span>
+                            <input id="countInput" type="number" min="1" max="1000" step="1" value="1">
+                        </label>
+                        <label class="sentenceField">
+                            <span>Convergence factor</span>
+                            <input id="convergenceFactorInput" type="number" min="0.01" max="1" step="0.05"
+                                value="0.25">
+                        </label>
+                    </div>
+                </div>
+
+                <div class="sentenceGroup">
+                    <h3 class="sentenceGroupTitle">Iterations</h3>
+                    <div class="sentenceFieldGrid">
+                        <label class="sentenceField">
+                            <span>Min parser iterations</span>
+                            <input id="minParserIterationsInput" type="number" min="0" step="1" value="0">
+                        </label>
+                        <label class="sentenceField">
+                            <span>Max parser iterations</span>
+                            <input id="maxParserIterationsInput" type="number" min="1" step="1" value="1">
+                        </label>
+                        <label class="sentenceField">
+                            <span>Min lexer iterations</span>
+                            <input id="minLexerIterationsInput" type="number" min="0" step="1" value="0">
+                        </label>
+                        <label class="sentenceField">
+                            <span>Max lexer iterations</span>
+                            <input id="maxLexerIterationsInput" type="number" min="1" step="1" value="10">
+                        </label>
+                    </div>
+                </div>
+
+                <div class="sentenceGroup">
+                    <h3 class="sentenceGroupTitle">Recursion</h3>
+                    <div class="sentenceFieldGrid">
+                        <label class="sentenceField">
+                            <span>Max recursions</span>
+                            <input id="maxRecursionsInput" type="number" min="1" step="1" value="3">
+                        </label>
+                        <label class="sentenceField">
+                            <span>Max recursion label</span>
+                            <input id="maxRecursionLabelInput" type="text" value="⨱">
+                        </label>
+                    </div>
+                </div>
+
+                <div class="sentenceGroup">
+                    <h3 class="sentenceGroupTitle">Mappings &amp; actions</h3>
+                    <label class="sentenceField">
+                        <span>Rule mappings (JSON)</span>
+                        <textarea id="ruleMappingsInput" rows="6" spellcheck="false"
+                            placeholder='{ "DIGITS": "12345", "SimpleIdentifier": ["Mike", "Mary"] }'></textarea>
+                    </label>
+                    <div class="sentenceField">
+                        <label for="actionFileInput">Action file</label>
+                        <div class="sentenceInputRow">
+                            <input id="actionFileInput" type="text" spellcheck="false"
+                                aria-label="Action file"
+                                placeholder="Optional path to a JavaScript action file">
+                            <button id="browseActionFileButton" class="sentenceSecondaryButton" type="button">
+                                Browse…
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="sentenceFormFooter">
+                <div id="formMessage" class="sentenceFormMessage" role="alert" hidden></div>
+                <div class="sentenceFormActions">
+                    <button id="generateButton" class="sentencePrimaryButton" type="button" disabled>
+                        Generate
+                    </button>
+                    <span class="sentenceHint">Ctrl+Enter</span>
+                </div>
+            </div>
+        </aside>
+
+        <main class="sentenceResultsPanel">
+            <div class="sentenceResultsHeader">
+                <div>
+                    <h2>Generated sentences</h2>
+                    <span id="resultSummary" class="sentenceResultSummary">No sentences yet</span>
+                </div>
+                <button id="clearResultsButton" class="headerButton" type="button" disabled>Clear</button>
+            </div>
+
+            <div class="sentenceResultsContent">
+                <div id="emptyState" class="sentenceEmptyState">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M8 18h8M9.5 21h5M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1.1 2V17h5v-1.2c.1-.8.5-1.5 1.1-2A6 6 0 0 0 12 3Z" />
+                    </svg>
+                    <p>Select a rule and click <strong>Generate</strong> to create valid input.</p>
+                </div>
+                <ol id="sentenceList" class="sentenceList" hidden></ol>
+            </div>
+        </main>
+    </div>
+
+    <script nonce="__nonce__" type="module">
+        import { SentenceGenerationRenderer } from "__rendererScriptPath__";
+
+        const vscode = acquireVsCodeApi();
+        new SentenceGenerationRenderer(vscode, __initialData__);
+    </script>
+</body>
+
+</html>

@@ -5,7 +5,7 @@
 
 ## Context
 
-The extension renders ATN graphs, call graphs, parse trees and the graph export helpers inside VS Code webviews.
+The extension renders ATN graphs, parse trees and the graph export helpers inside VS Code webviews.
 Those scripts run in a browser iframe: no Node.js builtins or module loading and no `vscode` module at runtime. D3 is
 loaded into the webview as a global script from `node_modules/d3/dist/d3.js`, and the only VS Code bridge is
 `acquireVsCodeApi()` (typed as `IVSCode` in `src/webview-scripts/types.ts`). At the same time the scripts share data

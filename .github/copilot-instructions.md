@@ -42,8 +42,8 @@ redirection or heredocs. Shell commands run the project's tooling only. The rule
   completion, formatting, rename, references), tree data providers (imports, symbols, channels, modes, actions), the
   debug adapter (`AntlrDebugAdapter`), `FrontendUtils`, `Semaphore`, `ProgressIndicator` and `webviews/` panel
   providers.
-- `src/webview-scripts/` is the browser-side TypeScript for the webviews: ATN graph renderer, call graph renderer,
-  parse tree renderer, graph export and shared webview types. The providers load the Vite-bundled scripts from
+- `src/webview-scripts/` is the browser-side TypeScript for the webviews: ATN graph renderer, parse tree renderer,
+  graph export and shared webview types. The providers load the Vite-bundled scripts from
   `out/webview-scripts/*.mjs` via `FrontendUtils.getOutPath`. Webview scripts are included in the root `tsconfig.json`
   and bundled as separate ES module entries by Vite (`vite.config.ts`).
 - `src/parser/` holds the generated ANTLRv4 lexer/parser/listener/visitor (`ANTLRv4Lexer.ts`, `ANTLRv4Parser.ts`,

@@ -13,7 +13,7 @@ import {
 } from "vscode";
 
 import { AntlrFacade } from "./backend/facade.js";
-import { DiagnosticType, IGenerationOptions, ILexicalRange, ISentenceGenerationOptions } from "./types.js";
+import { DiagnosticType, IGenerationOptions, ILexicalRange } from "./types.js";
 import { FrontendUtils } from "./frontend/FrontendUtils.js";
 import { ProgressIndicator } from "./frontend/ProgressIndicator.js";
 import { AntlrDebugAdapterFactory } from "./AntlrDebugAdapterFactory.js";
@@ -21,8 +21,8 @@ import { AntlrDebugConfigurationProvider } from "./AntlrDebugConfigurationProvid
 import { ActionsProvider } from "./frontend/ActionsProvider.js";
 
 import { ATNGraphProvider } from "./frontend/webviews/ATNGraphProvider.js";
-import { CallGraphProvider } from "./frontend/webviews/CallGraphProvider.js";
 import { RailroadDiagramProvider } from "./frontend/webviews/RailroadDiagramProvider.js";
+import { SentenceGenerationProvider } from "./frontend/webviews/SentenceGenerationProvider.js";
 import { ParseTreeProvider } from "./frontend/webviews/ParseTreeProvider.js";
 import { DebugInputProvider } from "./frontend/webviews/DebugInputProvider.js";
 
@@ -73,7 +73,7 @@ export class ExtensionHost {
     private codeLensProvider!: AntlrCodeLensProvider;
     private diagramProvider: RailroadDiagramProvider;
     private atnGraphProvider: ATNGraphProvider;
-    private callGraphProvider: CallGraphProvider;
+    private sentenceGenerationProvider: SentenceGenerationProvider;
 
     private changeTimers = new Map<string, ReturnType<typeof setTimeout>>(); // Keyed by file name.
 
@@ -111,7 +111,7 @@ export class ExtensionHost {
 
         this.diagramProvider = new RailroadDiagramProvider(this.backend, context);
         this.atnGraphProvider = new ATNGraphProvider(this.backend, context);
-        this.callGraphProvider = new CallGraphProvider(this.backend, context);
+        this.sentenceGenerationProvider = new SentenceGenerationProvider(this.backend, context);
 
         // Initialize certain providers.
         const editor = window.activeTextEditor;
@@ -184,57 +184,16 @@ export class ExtensionHost {
             }),
         );
 
-        // The call graph command.
-        context.subscriptions.push(commands.registerTextEditorCommand("antlr.call-graph",
-            (textEditor: TextEditor, _edit: TextEditorEdit) => {
-                this.callGraphProvider.showWebview(textEditor.document.uri, {
-                    title: "Call Graph: " + path.basename(textEditor.document.fileName),
-                });
-            }),
-        );
-
         // Sentence generation.
-        const sentenceOutputChannel = window.createOutputChannel("antlr-ng Sentence Generation");
         context.subscriptions.push(commands.registerTextEditorCommand("antlr.tools.generateSentences",
             (textEditor: TextEditor, _edit: TextEditorEdit) => {
                 const grammarFileName = textEditor.document.uri.fsPath;
-                const configFileName = grammarFileName.replace(path.extname(grammarFileName), ".json");
-
-                // Try to load generation configuration from a side json file.
-                let config: ISentenceGenerationOptions = {};
-                if (fs.existsSync(configFileName)) {
-                    const content = fs.readFileSync(configFileName, "utf-8");
-                    try {
-                        config = JSON.parse(content) as ISentenceGenerationOptions;
-                    } catch (reason) {
-                        Log.error(["Cannot parse sentence generation config file:", reason]);
-
-                        return;
-                    }
-                }
-
-                if (typeof config.actionFile === "string" && config.actionFile.length > 0) {
-                    if (!path.isAbsolute(config.actionFile)) {
-                        config.actionFile = path.join(path.dirname(grammarFileName), config.actionFile);
-                    }
-                }
-
                 const caret = textEditor.selection.active;
                 const [ruleName] = this.backend.ruleFromPosition(grammarFileName, caret.character, caret.line + 1);
 
-                if (!ruleName) {
-                    Log.error(["antlr-ng sentence generation: no rule selected"]);
-
-                    return;
-                }
-
-                if (config.clear) {
-                    sentenceOutputChannel.clear();
-                }
-
-                this.backend.generateSentence(grammarFileName, ruleName, config, (sentence: string, index: number) => {
-                    sentenceOutputChannel.appendLine(`${index}) ${sentence}`);
-                    sentenceOutputChannel.show(true);
+                this.sentenceGenerationProvider.setRule(ruleName);
+                this.sentenceGenerationProvider.showWebview(textEditor.document.uri, {
+                    title: "Sentences: " + path.basename(grammarFileName),
                 });
             }),
         );
@@ -376,7 +335,6 @@ export class ExtensionHost {
         const editor = this.findEditor(document);
         if (editor) {
             this.diagramProvider.update(editor);
-            this.callGraphProvider.update(editor);
         }
 
         this.processDiagnostic(document);

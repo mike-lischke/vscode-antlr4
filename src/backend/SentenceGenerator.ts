@@ -84,8 +84,8 @@ export class SentenceGenerator {
         SentenceGenerator.printableUnicode = printableUnicodePoints({
             excludeCJK: true,
             excludeRTL: true,
-            limitToBMP: false,
-            includeLineTerminators: true,
+            limitToBMP: true,
+            restrictToCommonScripts: true,
         });
 
     }

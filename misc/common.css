@@ -41,19 +41,6 @@ input:focus {
     backdrop-filter: blur(10px);
 }
 
-.header > input {
-    font-size: 9pt;
-    margin-right: 8px;
-    background-color: var(--vscode-input-background);
-    color: var(--vscode-input-foreground);
-    border: none;
-    padding: 4px;
-}
-
-.header > input[type="text"] {
-    margin-right: 8px;
-}
-
 .header > .ruleLabel {
     font-size: 150%;
     font-weight: 600;
@@ -271,82 +258,6 @@ input:focus {
 
 .headerFilterPill input::placeholder {
     color: var(--vscode-input-placeholderForeground, var(--vscode-descriptionForeground));
-}
-
-.header > label {
-    margin: 0 4px 0 8px;
-}
-
-.header > span.large,
-.header > div.large {
-    font-size: 120%;
-    font-weight: 800;
-    cursor: pointer;
-    vertical-align: middle;
-}
-
-.header > #traverseDelayInput {
-    width: 40px;
-}
-
-.header > .checkboxHost {
-    display: block;
-    position: relative;
-    padding-left: 0;
-    margin-bottom: 10px;
-    cursor: pointer;
-    font-size: 22px;
-    -webkit-user-select: none;
-    -moz-user-select: none;
-    -ms-user-select: none;
-    user-select: none;
-}
-
-/* CSS for our custom checkbox. Hide the browser's default checkbox */
-
-.header > .checkboxHost input {
-    position: absolute;
-    opacity: 0;
-    cursor: pointer;
-    height: 0;
-    width: 0;
-}
-
-.header .checkboxHost .checkMark {
-    position: absolute;
-    top: 0;
-    left: -8px;
-    height: 11px;
-    width: 11px;
-    background-color: var(--vscode-checkbox-background);
-    border-radius: 2px;
-    border: 1px solid var(--vscode-checkbox-border);
-}
-
-.header > .checkboxHost:hover input ~ .checkMark {
-    background-color: var(--vscode-list-hoverBackground);
-}
-
-.header .checkboxHost .checkMark:after {
-    content: "";
-    position: absolute;
-    display: none;
-}
-
-.header > .checkboxHost input:checked ~ .checkMark:after {
-    display: block;
-}
-
-.header .checkboxHost .checkMark:after {
-    left: 3.5px;
-    top: 1px;
-    width: 3px;
-    height: 5px;
-    border: solid var(--vscode-foreground);
-    border-width: 0 2px 2px 0;
-    -webkit-transform: rotate(45deg);
-    -ms-transform: rotate(45deg);
-    transform: rotate(45deg);
 }
 
 #container {
@@ -750,4 +661,333 @@ input:focus {
     border: 1px solid rgba(255, 255, 255, 0.3);
 
     margin: 0 8px;
+}
+
+/* Sentence generation */
+.sentenceWorkspace {
+    position: absolute;
+    top: 60px;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: grid;
+    grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
+    min-height: 0;
+    color: var(--vscode-foreground);
+    font-family: var(--vscode-font-family);
+    font-size: 12px;
+}
+
+.sentenceWorkspace [hidden] {
+    display: none;
+}
+
+.sentenceOptionsPanel {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+    padding: 16px;
+    overflow: hidden;
+    background: var(--vscode-sideBar-background, var(--vscode-editor-background));
+    border-right: 1px solid var(--vscode-panel-border, #555);
+}
+
+.sentencePanelHeader h2,
+.sentenceResultsHeader h2 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--vscode-foreground);
+}
+
+.sentencePanelHeader p {
+    margin: 4px 0 0;
+    color: var(--vscode-descriptionForeground, var(--vscode-foreground));
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+.sentenceForm {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 0;
+    padding-right: 4px;
+    overflow-y: auto;
+}
+
+.sentenceFormFooter {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    gap: 10px;
+    padding-top: 12px;
+    border-top: 1px solid var(--vscode-panel-border, #555);
+}
+
+.sentenceGroup {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--vscode-panel-border, #555);
+}
+
+.sentenceGroupTitle {
+    margin: 0;
+    color: var(--vscode-descriptionForeground, var(--vscode-foreground));
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.sentenceFieldGrid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.sentenceField {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.sentenceField > span,
+.sentenceField > label {
+    color: var(--vscode-descriptionForeground, var(--vscode-foreground));
+    font-size: 11px;
+}
+
+.sentenceField input,
+.sentenceField select,
+.sentenceField textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    padding: 4px 6px;
+    border: 1px solid var(--vscode-input-border, transparent);
+    border-radius: 4px;
+    outline: none;
+    background: var(--vscode-input-background, var(--vscode-editor-background));
+    color: var(--vscode-input-foreground, var(--vscode-foreground));
+    font-family: var(--vscode-font-family);
+    font-size: 12px;
+}
+
+.sentenceField select {
+    background: var(--vscode-dropdown-background, var(--vscode-input-background));
+    color: var(--vscode-dropdown-foreground, var(--vscode-input-foreground));
+}
+
+.sentenceField textarea {
+    min-height: 80px;
+    font-family: var(--vscode-editor-font-family, monospace);
+    line-height: 1.45;
+    resize: vertical;
+}
+
+.sentenceField input:focus,
+.sentenceField select:focus,
+.sentenceField textarea:focus {
+    border-color: var(--vscode-focusBorder, #007ACC);
+    outline: 1px solid var(--vscode-focusBorder, #007ACC);
+    outline-offset: -1px;
+}
+
+.sentenceInputRow {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.sentenceInputRow input {
+    flex: 1 1 auto;
+}
+
+.sentenceFormMessage {
+    padding: 8px 10px;
+    border: 1px solid var(--vscode-inputValidation-errorBorder, #be1100);
+    border-radius: 4px;
+    background: var(--vscode-inputValidation-errorBackground, rgb(190 17 0 / 15%));
+    color: var(--vscode-errorForeground, #f48771);
+    font-size: 12px;
+    line-height: 1.4;
+    white-space: pre-wrap;
+}
+
+.sentenceFormActions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.sentencePrimaryButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 110px;
+    height: 32px;
+    padding: 0 16px;
+    border: none;
+    border-radius: 4px;
+    background: var(--vscode-button-background);
+    color: var(--vscode-button-foreground);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.sentencePrimaryButton:hover:not(:disabled) {
+    background: var(--vscode-button-hoverBackground);
+}
+
+.sentencePrimaryButton:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.sentencePrimaryButton:focus-visible,
+.sentenceSecondaryButton:focus-visible {
+    outline: 1px solid var(--vscode-focusBorder, #007ACC);
+    outline-offset: 1px;
+}
+
+.sentenceSecondaryButton {
+    flex: 0 0 auto;
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--vscode-panel-border, #555);
+    border-radius: 4px;
+    background: var(--vscode-button-secondaryBackground, transparent);
+    color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
+    font: inherit;
+    cursor: pointer;
+}
+
+.sentenceSecondaryButton:hover {
+    background: var(--vscode-button-secondaryHoverBackground, var(--vscode-toolbar-hoverBackground));
+}
+
+.sentenceHint {
+    color: var(--vscode-descriptionForeground, var(--vscode-foreground));
+    font-size: 11px;
+}
+
+.sentenceResultsPanel {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    background: var(--vscode-editor-background);
+}
+
+.sentenceResultsHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 20px 12px;
+    border-bottom: 1px solid var(--vscode-panel-border, #555);
+}
+
+.sentenceResultSummary {
+    display: block;
+    margin-top: 3px;
+    color: var(--vscode-descriptionForeground, var(--vscode-foreground));
+    font-size: 12px;
+}
+
+.sentenceResultsContent {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    padding: 16px 20px 24px;
+}
+
+.sentenceEmptyState {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    height: 100%;
+    min-height: 220px;
+    color: var(--vscode-descriptionForeground, var(--vscode-foreground));
+    text-align: center;
+}
+
+.sentenceEmptyState svg {
+    width: 44px;
+    height: 44px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.7;
+}
+
+.sentenceEmptyState p {
+    max-width: 340px;
+    margin: 0;
+    line-height: 1.5;
+}
+
+.sentenceList {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.sentenceResult {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 8px 10px;
+    border: 1px solid var(--vscode-panel-border, #555);
+    border-radius: 4px;
+    background: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
+}
+
+.sentenceIndex {
+    flex: 0 0 auto;
+    min-width: 24px;
+    color: var(--vscode-descriptionForeground, var(--vscode-foreground));
+    font-family: var(--vscode-editor-font-family, monospace);
+    font-size: 12px;
+    line-height: 1.5;
+    text-align: right;
+}
+
+.sentenceText {
+    flex: 1 1 auto;
+    min-width: 0;
+    color: var(--vscode-editor-foreground, var(--vscode-foreground));
+    font-family: var(--vscode-editor-font-family, monospace);
+    font-size: 12px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+@media (max-width: 720px) {
+    .sentenceWorkspace {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .sentenceOptionsPanel {
+        max-height: 48vh;
+        border-right: none;
+        border-bottom: 1px solid var(--vscode-panel-border, #555);
+    }
 }

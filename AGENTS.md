@@ -31,7 +31,7 @@ the first command.
 `vscode-antlr4` is the VS Code extension for antlr-ng grammar files (`.g`, `.g4`). It provides syntax highlighting,
 grammar validation and diagnostics, code completion, symbol navigation, references and rename, grammar formatting,
 parser generation, grammar debugging, sentence generation and graphical visualizations (railroad diagrams, ATN
-graphs, call graphs and parse trees).
+graphs and parse trees).
 
 The extension is written in TypeScript. It has a VS Code-independent backend under `src/backend/`, VS Code-facing
 providers and commands under `src/frontend/` and `src/ExtensionHost.ts`, and browser-side webview scripts under
