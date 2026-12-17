@@ -16,6 +16,7 @@ import { AntlrFacade } from "./backend/facade.js";
 import { DiagnosticType, IGenerationOptions, ILexicalRange, ISentenceGenerationOptions } from "./types.js";
 import { FrontendUtils } from "./frontend/FrontendUtils.js";
 import { ProgressIndicator } from "./frontend/ProgressIndicator.js";
+import { AntlrDebugAdapterFactory } from "./AntlrDebugAdapterFactory.js";
 import { AntlrDebugConfigurationProvider } from "./AntlrDebugConfigurationProvider.js";
 import { ActionsProvider } from "./frontend/ActionsProvider.js";
 
@@ -233,8 +234,12 @@ export class ExtensionHost {
         );
 
         // Debugging support.
-        context.subscriptions.push(debug.registerDebugConfigurationProvider("antlr-debug",
-            new AntlrDebugConfigurationProvider(this.backend, this.parseTreeProvider)));
+        context.subscriptions.push(
+            debug.registerDebugConfigurationProvider("antlr-debug",
+                new AntlrDebugConfigurationProvider()),
+            debug.registerDebugAdapterDescriptorFactory("antlr-debug",
+                new AntlrDebugAdapterFactory(this.backend, this.parseTreeProvider)),
+        );
 
         // Helper commands.
         context.subscriptions.push(commands.registerCommand("antlr.openGrammar", (grammar: string) => {

@@ -1,0 +1,45 @@
+/*
+ * Copyright (c) Mike Lischke. All rights reserved.
+ * Licensed under the MIT License. See License.txt in the project root for license information.
+ */
+
+import * as net from "net";
+
+import {
+    DebugAdapterDescriptor, DebugAdapterDescriptorFactory, DebugAdapterServer, DebugSession, ProviderResult,
+} from "vscode";
+
+import { AntlrFacade } from "./backend/facade.js";
+import { AntlrDebugSession } from "./frontend/AntlrDebugAdapter.js";
+import { ParseTreeProvider } from "./frontend/webviews/ParseTreeProvider.js";
+
+/**
+ * Creates a debug adapter server for each ANTLR debug session.
+ */
+export class AntlrDebugAdapterFactory implements DebugAdapterDescriptorFactory {
+    public constructor(private backend: AntlrFacade, private parseTreeProvider: ParseTreeProvider) { }
+
+    public createDebugAdapterDescriptor(session: DebugSession): ProviderResult<DebugAdapterDescriptor> {
+        return new Promise<DebugAdapterDescriptor>((resolve, reject) => {
+            const server = net.createServer((socket) => {
+                server.close();
+
+                const debugSession = new AntlrDebugSession(session.workspaceFolder, this.backend,
+                    [this.parseTreeProvider]);
+                debugSession.setRunAsServer(true);
+                debugSession.start(socket, socket);
+            });
+
+            server.once("error", reject);
+            server.listen(0, "127.0.0.1", () => {
+                const address = server.address();
+                if (address && typeof address === "object") {
+                    resolve(new DebugAdapterServer(address.port, "127.0.0.1"));
+                } else {
+                    server.close();
+                    reject(new Error("Could not determine the ANTLR debug adapter port."));
+                }
+            });
+        });
+    }
+}

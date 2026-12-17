@@ -28,6 +28,7 @@
     "main": "./out/main.mjs",
     "type": "module",
     "activationEvents": [
+        "onDebugResolve:antlr-debug",
         "onLanguage:antlr-injection"
     ],
     "contributes": {
@@ -513,7 +514,9 @@
             {
                 "type": "antlr-debug",
                 "label": "ANTLR4 Debug",
-                "runtime": "node",
+                "languages": [
+                    "antlr"
+                ],
                 "configurationAttributes": {
                     "launch": {
                         "required": [
@@ -558,6 +561,15 @@
                         }
                     }
                 },
+                "initialConfigurations": [
+                    {
+                        "type": "antlr-debug",
+                        "request": "launch",
+                        "name": "Debug Current Grammar",
+                        "input": "input.txt",
+                        "visualParseTree": true
+                    }
+                ],
                 "configurationSnippets": [
                     {
                         "label": "ANTLR: Parse",

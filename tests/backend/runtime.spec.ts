@@ -440,6 +440,28 @@ describe("Runtime interpreters", () => {
         ]);
     });
 
+    it("Releases the grammar context held by a debugger session", async () => {
+        const isolated = new AntlrFacade(".", process.cwd());
+        isolated.loadGrammar(debuggerFile);
+        try {
+            const debuggerInstance = isolated.createDebugger(debuggerFile, "", outputDir);
+            expect(debuggerInstance?.isValid).toBe(true);
+            expect(isolated.getSelfDiagnostics().contextCount).toBe(1);
+
+            const events: string[] = [];
+            debuggerInstance?.on("end", () => {
+                events.push("end");
+            });
+            debuggerInstance?.start(debuggerInstance.ruleIndexFromName("start"), "(1)", true);
+            await settle();
+            expect(events).toEqual(["end"]);
+        } finally {
+            isolated.releaseGrammar(debuggerFile);
+        }
+
+        expect(isolated.getSelfDiagnostics().contextCount).toBe(0);
+    });
+
     it("Rejects grammars without loaded interpreter data", () => {
         const isolated = new AntlrFacade(".", process.cwd());
         try {

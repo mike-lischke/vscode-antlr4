@@ -51,6 +51,7 @@ export class AntlrDebugSession extends DebugSession {
     private static threadId = 1;
 
     private debugger: GrammarDebugger | undefined;
+    private loadedGrammar: string | undefined;
     private parseTreeProvider?: ParseTreeProvider;
     private configurationDone = new Semaphore<boolean>();
 
@@ -84,7 +85,18 @@ export class AntlrDebugSession extends DebugSession {
     }
 
     public override shutdown(): void {
-        // Nothing to do for now.
+        this.releaseGrammar();
+    }
+
+    public override dispose(): void {
+        this.releaseGrammar();
+        super.dispose();
+    }
+
+    protected override disconnectRequest(response: DebugProtocol.DisconnectResponse,
+        args: DebugProtocol.DisconnectArguments): void {
+        this.releaseGrammar();
+        super.disconnectRequest(response, args);
     }
 
     protected override initializeRequest(response: DebugProtocol.InitializeResponse,
@@ -182,7 +194,12 @@ export class AntlrDebugSession extends DebugSession {
             return;
         }
 
+        this.releaseGrammar();
+        this.backend.loadGrammar(args.grammar);
+        this.loadedGrammar = args.grammar;
+
         if (this.backend.hasErrors(args.grammar)) {
+            this.releaseGrammar();
             this.sendErrorResponse(response, {
                 id: 1,
                 format: "Could not launch debug session: the grammar contains issues.",
@@ -199,6 +216,7 @@ export class AntlrDebugSession extends DebugSession {
             }
             this.sendEvent(new InitializedEvent()); // Now we can accept breakpoints.
         } catch (e) {
+            this.releaseGrammar();
             this.sendErrorResponse(response, { id: 1, format: "Could not prepare debug session:\n\n" + String(e) });
 
             return;
@@ -218,6 +236,7 @@ export class AntlrDebugSession extends DebugSession {
                     const startRuleIndex = args.startRule ? this.debugger!.ruleIndexFromName(args.startRule) : 0;
 
                     if (startRuleIndex < 0) {
+                        this.releaseGrammar();
                         this.sendErrorResponse(response, {
                             id: 2,
                             format: `Error while launching debug session: start rule "${args.startRule}" not found`,
@@ -228,6 +247,7 @@ export class AntlrDebugSession extends DebugSession {
 
                     this.debugger!.start(startRuleIndex, testInput, args.noDebug ? true : false);
                 } catch (e) {
+                    this.releaseGrammar();
                     const message = e instanceof Error ? e.message : String(e);
                     this.sendErrorResponse(response, {
                         id: 3,
@@ -236,6 +256,8 @@ export class AntlrDebugSession extends DebugSession {
 
                     return;
                 }
+            } else {
+                this.releaseGrammar();
             }
 
             this.sendResponse(response);
@@ -604,6 +626,7 @@ export class AntlrDebugSession extends DebugSession {
             }
 
             this.sendEvent(new TerminatedEvent());
+            this.releaseGrammar();
         });
 
         this.debugger.on("error", (reason: string) => {
@@ -614,6 +637,13 @@ export class AntlrDebugSession extends DebugSession {
     }
 
     //---- helpers
+
+    private releaseGrammar(): void {
+        if (this.loadedGrammar) {
+            this.backend.releaseGrammar(this.loadedGrammar);
+            this.loadedGrammar = undefined;
+        }
+    }
 
     private createSource(filePath: string): Source {
         return new Source(path.basename(filePath),

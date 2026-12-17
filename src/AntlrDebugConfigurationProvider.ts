@@ -3,26 +3,18 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
-import * as net from "net";
-
 import {
     CancellationToken, DebugConfiguration, DebugConfigurationProvider, ProviderResult, workspace, WorkspaceFolder,
     window,
 } from "vscode";
 
-import { AntlrFacade } from "./backend/facade.js";
-import { AntlrDebugSession } from "./frontend/AntlrDebugAdapter.js";
-import { ParseTreeProvider } from "./frontend/webviews/ParseTreeProvider.js";
+import { FrontendUtils } from "./frontend/FrontendUtils.js";
 
 /**
  * Validates launch configuration for grammar debugging.
  */
 export class AntlrDebugConfigurationProvider implements DebugConfigurationProvider {
-    private server?: net.Server;
-
-    public constructor(private backend: AntlrFacade, private parseTreeProvider: ParseTreeProvider) { }
-
-    public resolveDebugConfiguration(folder: WorkspaceFolder | undefined, config: DebugConfiguration,
+    public resolveDebugConfiguration(_folder: WorkspaceFolder | undefined, config: DebugConfiguration,
         _token?: CancellationToken): ProviderResult<DebugConfiguration> {
 
         if (workspace.getConfiguration("antlr4.generation").mode === "none") {
@@ -32,25 +24,29 @@ export class AntlrDebugConfigurationProvider implements DebugConfigurationProvid
             return null;
         }
 
-        this.server ??= net.createServer((socket) => {
-            socket.on("end", () => {
-                //console.error('>> ANTLR debugging client connection closed\n');
-            });
+        if (!config.grammar) {
+            const editor = window.activeTextEditor;
+            if (!editor || !FrontendUtils.isGrammarFile(editor.document)) {
+                void window.showInformationMessage("The ANTLR debugger can only be started for ANTLR4 grammars.");
 
-            const session = new AntlrDebugSession(folder, this.backend, [this.parseTreeProvider]);
-            session.setRunAsServer(true);
-            session.start(socket, socket);
-        }).listen(0);
+                return undefined;
+            }
 
-        const address = this.server.address();
-        config.debugServer = address !== null && typeof address === "object" ? address.port : 0;
+            config.grammar = editor.document.fileName;
+        }
+
+        if (!config.type) {
+            config.type = "antlr-debug";
+        }
+        if (!config.request) {
+            config.request = "launch";
+        }
+        if (!config.name) {
+            config.name = "Debug Current Grammar";
+        }
+        config.input ??= "input.txt";
+        config.printParseTree ??= true;
 
         return config;
-    }
-
-    public dispose(): void {
-        if (this.server) {
-            this.server.close();
-        }
     }
 }
