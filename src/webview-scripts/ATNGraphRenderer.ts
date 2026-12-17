@@ -4,10 +4,12 @@
  */
 
 import type {
-    IATNGraphData, IATNNode, IATNGraphLayoutNode, IATNLink, IATNGraphLayoutLink, IATNGraphRendererData, IVSCode,
+    IATNGraphData, IATNNode, IATNGraphLayoutNode, IATNLink, IATNGraphRendererData, IVSCode,
     IATNGraphUpdateMessageData, IATNStateSaveMessage,
 } from "./types.js";
 import { ATNStateType } from "./types.js";
+import type { IATNEdgeRoute, IATNLayoutPosition, IATNNodeSize } from "./ATNGraphLayout.js";
+import { atnGridSize, computeATNEdgeRoutes, layoutATNGraph } from "./ATNGraphLayout.js";
 
 const stateType = [
     {  // Pretend that this state type is a rule. It's normally the INVALID state type.
@@ -40,15 +42,16 @@ interface ILine {
 }
 
 type ATNNodeSelection = d3.Selection<SVGElement, IATNGraphLayoutNode, SVGElement, IATNGraphData>;
-type ATNLinkSelection = d3.Selection<SVGLineElement, IATNLink, SVGElement, IATNGraphData>;
+type ATNLinkSelection = d3.Selection<SVGPathElement, IATNLink, SVGElement, IATNGraphData>;
 type ATNTextSelection = d3.Selection<SVGTextElement, IATNNode, SVGGElement, IATNGraphData>;
-type ATNLinkTextSelection = d3.Selection<SVGTextElement, IATNGraphLayoutLink, SVGGElement, IATNGraphData>;
+type ATNLinkTextSelection = d3.Selection<SVGTextElement, IATNLink, SVGGElement, IATNGraphData>;
 
 type ATNGraphDragEvent = d3.D3DragEvent<SVGElement, IATNGraphLayoutNode, IATNGraphLayoutNode>;
+type ATNRouteDragEvent = d3.D3DragEvent<SVGPathElement, IATNEdgeRoute, IATNEdgeRoute>;
 
 export class ATNGraphRenderer {
 
-    private static readonly gridSize = 20;
+    private static readonly gridSize = atnGridSize;
 
     private svg: d3.Selection<SVGElement, IATNGraphData, HTMLElement, unknown>;
     private topGroup?: d3.Selection<SVGGElement, IATNGraphData, HTMLElement, unknown>;
@@ -59,11 +62,23 @@ export class ATNGraphRenderer {
     private textSelection!: ATNTextSelection;
     private descriptions!: ATNTextSelection;
     private linkLabels!: ATNLinkTextSelection;
-    private simulation!: d3.Simulation<IATNGraphLayoutNode, undefined>;
+    private selectionOutlines?: d3.Selection<SVGElement, IATNGraphLayoutNode, SVGGElement, unknown>;
+    private selectedNode?: IATNGraphLayoutNode;
 
     private filePath!: string;
     private ruleName!: string;
     private currentNodes?: IATNGraphLayoutNode[];
+    private currentGraphData?: IATNGraphData;
+    private layoutPositions?: IATNLayoutPosition[];
+    private backEdges = new Set<number>();
+    private edgeRoutes = new Map<number, IATNEdgeRoute>();
+    private currentLinks: IATNLink[] = [];
+    private routeHandles?: d3.Selection<SVGPathElement, IATNEdgeRoute, SVGGElement, unknown>;
+    private defaultRouteLanes = new Map<number, number>();
+    private routeLaneOverrides = new Map<number, number>();
+    private routeDragOffsetY = 0;
+    private graphWidth = 0;
+    private graphHeight = 0;
     private maxLabelCount!: number;
 
     public constructor(private vscode: IVSCode) {
@@ -78,6 +93,8 @@ export class ATNGraphRenderer {
             .on("zoom", (e: d3.D3ZoomEvent<SVGElement, IATNGraphData>) => {
                 this.topGroup?.attr("transform", e.transform.toString());
             });
+
+        this.svg.on("mousedown", this.backgroundMouseDown);
 
         // Register a listener for data changes.
         window.addEventListener("message", (event: MessageEvent<unknown>) => {
@@ -112,18 +129,36 @@ export class ATNGraphRenderer {
     public render(data: IATNGraphRendererData): void {
         // Save the transformations of the existing graph (if there's one).
         if (this.currentNodes) {
+            const edgeLanes: Record<string, number> = {};
+            for (const [linkIndex, laneY] of this.routeLaneOverrides) {
+                edgeLanes[linkIndex.toString()] = laneY;
+            }
+
             const args: IATNStateSaveMessage = {
                 command: "saveATNState",
                 nodes: this.currentNodes,
                 filePath: this.filePath,
                 rule: this.ruleName,
                 transform: d3.zoomTransform(this.topGroup!.node()!),
+                edgeLanes,
             };
 
             this.vscode.postMessage(args);
         }
 
         this.currentNodes = undefined;
+        this.currentGraphData = undefined;
+        this.currentLinks = [];
+        this.layoutPositions = undefined;
+        this.selectionOutlines = undefined;
+        this.selectedNode = undefined;
+        this.routeHandles = undefined;
+        this.backEdges.clear();
+        this.edgeRoutes.clear();
+        this.defaultRouteLanes.clear();
+        this.routeLaneOverrides.clear();
+        this.graphWidth = 0;
+        this.graphHeight = 0;
 
         if (!data.ruleName) {
             this.topGroup?.remove();
@@ -164,27 +199,20 @@ export class ATNGraphRenderer {
 
         this.maxLabelCount = data.maxLabelCount;
         this.currentNodes = data.graphData.nodes;
+        this.currentGraphData = data.graphData;
         const links = data.graphData.links;
+        this.currentLinks = links;
 
         this.svg.select(".topGroup").remove();
         const topGroup = this.svg.append("g").classed("topGroup", true);
         this.topGroup = topGroup;
 
-        const xTranslate = data.initialTranslation.x ?? (this.svg.node()?.clientWidth ?? 0) / 2;
-        const yTranslate = data.initialTranslation.y ?? (this.svg.node()?.clientHeight ?? 0) / 2;
-        this.svg.call(this.zoom)
-            // eslint-disable-next-line @typescript-eslint/unbound-method
-            .call(this.zoom.transform, d3.zoomIdentity
-                .scale(data.initialScale)
-                .translate(xTranslate, yTranslate))
-            .on("dblclick.zoom", null);
-
         // Drawing primitives.
         const linesHost = topGroup.append("g").classed("linesHost", true);
 
-        this.lines = linesHost.selectAll<SVGElement, d3.SimulationLinkDatum<IATNGraphLayoutNode>>("line")
+        this.lines = linesHost.selectAll<SVGPathElement, IATNLink>("path")
             .data(links)
-            .enter().append("line")
+            .enter().append("path")
             .attr("class", "transition")
             .attr("marker-end", (link) => {
                 if (this.currentNodes![link.target].type === ATNStateType.INVALID_TYPE) {
@@ -194,6 +222,7 @@ export class ATNGraphRenderer {
                 return "url(#transitionEndCircle)";
             });
 
+        topGroup.append("g").classed("routeHandlesHost", true);
         const statesHost = topGroup.append("g").classed("statesHost", true);
 
         const stateElements = statesHost.selectAll().data(this.currentNodes);
@@ -216,6 +245,7 @@ export class ATNGraphRenderer {
                     .attr("rx", 5)
                     .attr("ry", recursive ? 20 : 5)
                     .attr("class", cssClass)
+                    .on("mousedown", this.nodeMouseDown)
                     .on("dblclick", this.doubleClicked)
                     .call(d3.drag<SVGElement, IATNGraphLayoutNode>()
                         .on("start", this.dragStarted)
@@ -226,6 +256,7 @@ export class ATNGraphRenderer {
                 s = d3.select<SVGElement, IATNGraphLayoutNode>(element)
                     .attr("r", 30)
                     .attr("class", cssClass)
+                    .on("mousedown", this.nodeMouseDown)
                     .on("dblclick", this.doubleClicked)
                     .call(d3.drag<SVGElement, IATNGraphLayoutNode>()
                         .on("start", this.dragStarted)
@@ -239,6 +270,7 @@ export class ATNGraphRenderer {
         });
 
         this.figures = statesHost.selectAll<SVGElement, IATNGraphLayoutNode>(".state").data(this.currentNodes);
+        const selectionHost = topGroup.append("g").classed("selectionHost", true);
 
         const textHost = topGroup.append("g").classed("textHost", true);
         this.textSelection = textHost.selectAll("text")
@@ -272,6 +304,30 @@ export class ATNGraphRenderer {
             }
         }
 
+        this.selectionOutlines = selectionHost.selectAll<SVGElement, IATNGraphLayoutNode>("*")
+            .data(this.currentNodes)
+            .enter().append<SVGElement>((node) => {
+                if (node.type === ATNStateType.INVALID_TYPE) {
+                    const width = (node.width ?? 70) + 12;
+                    const element = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+                    d3.select(element)
+                        .attr("x", -width / 2)
+                        .attr("y", -31)
+                        .attr("width", width)
+                        .attr("height", 62)
+                        .attr("rx", 8)
+                        .attr("ry", 8);
+
+                    return element;
+                }
+
+                const element = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+                d3.select(element).attr("r", 36);
+
+                return element;
+            })
+            .attr("class", "selectionOutline");
+
         const descriptionHost = topGroup.append("g").classed("descriptionHost", true);
 
         this.descriptions = descriptionHost.selectAll<SVGTextElement, IATNGraphLayoutNode>("description")
@@ -286,63 +342,243 @@ export class ATNGraphRenderer {
 
         const labelsHost = topGroup.append("g").classed("labelsHost", true);
 
-        this.linkLabels = labelsHost.selectAll<SVGTextElement, IATNGraphLayoutLink>("labels")
-            .data<IATNGraphLayoutLink>(links)
+        this.linkLabels = labelsHost.selectAll<SVGTextElement, IATNLink>("labels")
+            .data(links)
             .enter().append("text")
             .attr("x", 0)
             .attr("y", 0)
             .attr("class", "linkLabel")
             .call(this.appendLinkText);
 
-        this.simulation = d3.forceSimulation(this.currentNodes)
-            .force("charge", d3.forceManyBody().strength(-400))
-            .force("collide", d3.forceCollide(100).strength(0.5).iterations(3))
-            .force("link", d3.forceLink(links)
-                .distance(200)
-                .strength(2))
-            .on("tick", this.animationTick)
-            .on("end", this.animationEnd);
+        const nodeSizes = this.getNodeSizes();
+        const layout = layoutATNGraph(data.graphData, { nodeSizes });
+        this.layoutPositions = layout.positions.map((position) => {
+            return { ...position };
+        });
+        this.backEdges = new Set(layout.backEdges);
+        this.edgeRoutes = new Map(layout.edgeRoutes.map((route) => {
+            return [route.linkIndex, route];
+        }));
+        this.graphWidth = layout.width;
+        this.graphHeight = layout.height;
+        let hasSavedNodePositions = false;
+        for (let i = 0; i < this.currentNodes.length; ++i) {
+            const node = this.currentNodes[i];
+            node.x = layout.positions[i].x;
+            node.y = layout.positions[i].y;
+            if (typeof node.fx === "number" && typeof node.fy === "number") {
+                node.x = node.fx;
+                node.y = node.fy;
+                hasSavedNodePositions = true;
+            }
+        }
 
-        // The simulation automatically starts, but we want to have it first do some iterations before
-        // showing the initial layout. Makes for a much better initial display.
-        this.simulation.stop();
+        this.applySavedEdgeLanes(data.edgeLanes);
+        if (hasSavedNodePositions) {
+            this.recomputeEdgeRoutes();
+        } else {
+            this.rebuildRouteHandles();
+        }
 
-        // Do a number of iterations without visual update, which is usually very fast (much faster than animating
-        // each step).
-        this.simulation.tick(100);
-
-        // Now do the initial visual update.
-        this.animationTick();
+        this.applyInitialTransformation(data);
+        this.updateVisuals();
     }
 
-    public resetTransformation = (x: number | undefined, y: number | undefined, scale: number | undefined): void => {
-        const xTranslate = x ?? (this.svg.node()?.clientWidth ?? 0) / 2;
-        const yTranslate = y ?? (this.svg.node()?.clientHeight ?? 0) / 2;
+    public resetTransformation = (x?: number, y?: number, scale?: number): void => {
+        const viewWidth = this.svg.node()?.clientWidth ?? window.innerWidth;
+        const viewHeight = this.svg.node()?.clientHeight ?? window.innerHeight;
+        const resetScale = scale ?? this.computeFitScale(viewWidth, viewHeight);
+        this.setMinimumZoomScale(resetScale);
         this.svg.call(this.zoom)
             // eslint-disable-next-line @typescript-eslint/unbound-method
             .call(this.zoom.transform, d3.zoomIdentity
-                .scale(scale ?? 0.5)
-                .translate(xTranslate, yTranslate));
+                .translate(x ?? viewWidth / 2, y ?? viewHeight / 2)
+                .scale(resetScale));
 
         this.resetNodePositions();
     };
 
-    private resetNodePositions(): void {
-        // Mark start and end nodes as vertically fixed if not already done by the caller.
-        // Because of the (initial) zoom translation the origin of the SVG is in the center.
-        for (const node of this.currentNodes!) {
-            node.fx = null;
-            node.fy = null;
-            if (node.type === ATNStateType.RULE_START) {
-                // Note: this is not the fixed x position, but the initial x position.
-                node.x ??= -1000;
-                node.fy = 0;
-            } else if (node.type === ATNStateType.RULE_STOP) {
-                // Don't set an initial x position for the end node.
-                // For unknown reasons this makes it appear left to the start node.
-                node.fy = 0;
+    private applyInitialTransformation(data: IATNGraphRendererData): void {
+        const viewWidth = this.svg.node()?.clientWidth ?? window.innerWidth;
+        const viewHeight = this.svg.node()?.clientHeight ?? window.innerHeight;
+        const fitScale = this.computeFitScale(viewWidth, viewHeight);
+        let scale = fitScale;
+        let translateX = viewWidth / 2;
+        let translateY = viewHeight / 2;
+
+        const savedX = data.initialTranslation.x;
+        const savedY = data.initialTranslation.y;
+        if (typeof savedX === "number" && typeof savedY === "number") {
+            const savedScale = data.initialScale;
+            const savedTranslateX = savedX * savedScale;
+            const savedTranslateY = savedY * savedScale;
+            const savedVisible = this.countVisibleNodes(savedTranslateX, savedTranslateY, savedScale,
+                viewWidth, viewHeight);
+            const fitVisible = this.countVisibleNodes(translateX, translateY, fitScale, viewWidth, viewHeight);
+            if (savedVisible > 0 || fitVisible === 0) {
+                scale = savedScale;
+                translateX = savedTranslateX;
+                translateY = savedTranslateY;
             }
         }
+
+        this.setMinimumZoomScale(Math.min(fitScale, scale));
+        this.svg.call(this.zoom)
+            // eslint-disable-next-line @typescript-eslint/unbound-method
+            .call(this.zoom.transform, d3.zoomIdentity
+                .translate(translateX, translateY)
+                .scale(scale))
+            .on("dblclick.zoom", null);
+    }
+
+    private countVisibleNodes(translateX: number, translateY: number, scale: number, viewWidth: number,
+        viewHeight: number): number {
+        let count = 0;
+        for (const node of this.currentNodes ?? []) {
+            const screenX = (node.x ?? 0) * scale + translateX;
+            const screenY = (node.y ?? 0) * scale + translateY;
+            if (screenX >= 0 && screenX <= viewWidth && screenY >= 0 && screenY <= viewHeight) {
+                ++count;
+            }
+        }
+
+        return count;
+    }
+
+    private computeFitScale(viewWidth: number, viewHeight: number): number {
+        if (this.graphWidth <= 0 || this.graphHeight <= 0 || viewWidth <= 0 || viewHeight <= 0) {
+            return 0.5;
+        }
+
+        const padding = 60;
+        const availableWidth = Math.max(viewWidth - padding * 2, 1);
+        const availableHeight = Math.max(viewHeight - padding * 2, 1);
+        const fitScale = Math.min(availableWidth / this.graphWidth, availableHeight / this.graphHeight);
+
+        return Math.max(0.001, Math.min(1, fitScale));
+    }
+
+    private setMinimumZoomScale(scale: number): void {
+        this.zoom.scaleExtent([Math.max(0.001, Math.min(0.15, scale * 0.5)), 3]);
+    }
+
+    private applySavedEdgeLanes(edgeLanes?: Record<string, number>): void {
+        this.defaultRouteLanes.clear();
+        this.routeLaneOverrides.clear();
+        for (const [linkIndex, route] of this.edgeRoutes) {
+            if (route.style === "vertical") {
+                this.defaultRouteLanes.set(linkIndex, route.label.y);
+            }
+        }
+
+        if (!edgeLanes) {
+            return;
+        }
+
+        for (const [key, laneY] of Object.entries(edgeLanes)) {
+            if (typeof laneY !== "number") {
+                continue;
+            }
+
+            const linkIndex = Number(key);
+            const route = this.edgeRoutes.get(linkIndex);
+            if (route?.style === "vertical") {
+                route.label.y = laneY;
+                this.routeLaneOverrides.set(linkIndex, laneY);
+            }
+        }
+    }
+
+    private getNodeSizes(): IATNNodeSize[] {
+        return (this.currentNodes ?? []).map((node) => {
+            if (node.type === ATNStateType.INVALID_TYPE) {
+                return { width: node.width ?? 70, height: 50 };
+            }
+
+            return { width: 60, height: 60 };
+        });
+    }
+
+    private rebuildRouteHandles(): void {
+        const host = this.topGroup?.select<SVGGElement>(".routeHandlesHost");
+        if (!host) {
+            this.routeHandles = undefined;
+
+            return;
+        }
+
+        const verticalRoutes = Array.from(this.edgeRoutes.values()).filter((route) => {
+            return route.style === "vertical";
+        });
+        const selection = host.selectAll<SVGPathElement, IATNEdgeRoute>("path")
+            .data(verticalRoutes, (route) => {
+                return route.linkIndex.toString();
+            });
+        selection.exit().remove();
+        const entered = selection.enter().append("path")
+            .attr("class", "routeHandle")
+            .call(d3.drag<SVGPathElement, IATNEdgeRoute>()
+                .on("start", this.routeDragStarted)
+                .on("drag", this.routeDragged));
+        this.routeHandles = entered.merge(selection);
+    }
+
+    private recomputeEdgeRoutes(): void {
+        const graphData = this.currentGraphData;
+        const nodes = this.currentNodes;
+        const layoutPositions = this.layoutPositions;
+        if (!graphData || !nodes || !layoutPositions) {
+            return;
+        }
+
+        const positions = nodes.map((node, index) => {
+            const layoutPosition = layoutPositions[index];
+
+            return {
+                x: node.x ?? layoutPosition.x,
+                y: node.y ?? layoutPosition.y,
+                layer: layoutPosition.layer,
+                order: layoutPosition.order,
+            };
+        });
+        const routes = computeATNEdgeRoutes(graphData, positions, this.getNodeSizes(), this.backEdges);
+        this.edgeRoutes = new Map(routes.map((route) => {
+            return [route.linkIndex, route];
+        }));
+
+        this.defaultRouteLanes.clear();
+        for (const [linkIndex, route] of this.edgeRoutes) {
+            if (route.style === "vertical") {
+                this.defaultRouteLanes.set(linkIndex, route.label.y);
+            }
+        }
+
+        for (const [linkIndex, laneY] of this.routeLaneOverrides) {
+            const route = this.edgeRoutes.get(linkIndex);
+            if (route?.style === "vertical") {
+                route.label.y = laneY;
+            }
+        }
+
+        this.rebuildRouteHandles();
+    }
+
+    private resetNodePositions(): void {
+        if (!this.currentNodes || !this.layoutPositions) {
+            return;
+        }
+
+        for (let i = 0; i < this.currentNodes.length; ++i) {
+            const node = this.currentNodes[i];
+            node.x = this.layoutPositions[i].x;
+            node.y = this.layoutPositions[i].y;
+            node.fx = undefined;
+            node.fy = undefined;
+        }
+
+        this.routeLaneOverrides.clear();
+        this.recomputeEdgeRoutes();
+        this.updateVisuals();
     }
 
     /**
@@ -380,30 +616,40 @@ export class ATNGraphRenderer {
         });
     };
 
-    private animationTick = (): void => {
+    private updateVisuals(): void {
         this.figures.attr("transform", this.transform);
         this.textSelection.attr("transform", this.transform);
         this.descriptions.attr("transform", this.transform);
 
         this.transformLines();
         this.transformLinkLabels();
-    };
+        this.updateRouteHandles();
+        this.updateSelection();
+    }
 
-    private animationEnd = (): void => {
-        this.figures.attr("transform", this.snapTransform);
-        this.textSelection.attr("transform", this.snapTransform);
-        this.descriptions.attr("transform", this.snapTransform);
+    private updateSelection(): void {
+        this.selectionOutlines
+            ?.attr("transform", this.transform)
+            .classed("selected", (node) => {
+                return node === this.selectedNode;
+            });
+    }
 
-        this.transformLines();
-        this.transformLinkLabels();
-    };
+    private updateRouteHandles(): void {
+        this.routeHandles?.attr("d", (route) => {
+            const link = this.currentLinks[route.linkIndex];
+            const source = this.currentNodes?.[link.source];
+            const target = this.currentNodes?.[link.target];
+            if (!source || !target) {
+                return "";
+            }
+
+            return `M ${source.x ?? 0} ${route.label.y} L ${target.x ?? 0} ${route.label.y}`;
+        });
+    }
 
     private transform = (node: IATNGraphLayoutNode) => {
         return `translate(${node.x ?? 0},${node.y ?? 0})`;
-    };
-
-    private snapTransform = (node: IATNGraphLayoutNode) => {
-        return `translate(${this.snapToGrid(node.x ?? 0)},${this.snapToGrid(node.y ?? 0)})`;
     };
 
     /**
@@ -412,81 +658,78 @@ export class ATNGraphRenderer {
      * For other nodes we can use a static marker offset (as defined in the svg defs section).
      *
      * @param horizontal Indicates if the computation is done for x values or y values.
-     * @param element The link for which to compute the end coordinate.
+     * @param source The node where the link starts.
+     * @param target The node where the link ends.
      *
      * @returns The computed coordinate(either for x or y).
      */
-    private endCoordinate(horizontal: boolean, element: IATNLink): number {
-        if (this.isATNLayoutNode(element.source) && this.isATNLayoutNode(element.target)) {
-            if (element.target.type === ATNStateType.INVALID_TYPE) {
-                const sourceX = element.source.x ?? 0;
-                const sourceY = element.source.y ?? 0;
+    private endCoordinate(horizontal: boolean, source: IATNGraphLayoutNode, target: IATNGraphLayoutNode): number {
+        if (target.type === ATNStateType.INVALID_TYPE) {
+            const sourceX = source.x ?? 0;
+            const sourceY = source.y ?? 0;
 
-                const targetX = element.target.x ?? 0;
-                const targetY = element.target.y ?? 0;
-                const targetWidth = element.target.width ?? 0;
+            const targetX = target.x ?? 0;
+            const targetY = target.y ?? 0;
+            const targetWidth = target.width ?? 0;
 
-                const line1 = {
-                    x1: sourceX,
-                    y1: sourceY,
-                    x2: targetX,
-                    y2: targetY,
-                };
+            const line1 = {
+                x1: sourceX,
+                y1: sourceY,
+                x2: targetX,
+                y2: targetY,
+            };
 
-                let line2 = {
-                    x1: targetX - targetWidth / 2,
-                    y1: targetY - 25,
-                    x2: targetX + targetWidth / 2,
-                    y2: targetY - 25,
-                };
+            let line2 = {
+                x1: targetX - targetWidth / 2,
+                y1: targetY - 25,
+                x2: targetX + targetWidth / 2,
+                y2: targetY - 25,
+            };
 
-                let intersection = this.lineIntersection(line1, line2);
-                if (intersection) {
-                    return horizontal ? intersection.x : intersection.y;
-                }
-
-                line2 = {
-                    x1: targetX - targetWidth / 2,
-                    y1: targetY + 25,
-                    x2: targetX + targetWidth / 2,
-                    y2: targetY + 25,
-                };
-
-                intersection = this.lineIntersection(line1, line2);
-                if (intersection) {
-                    return horizontal ? intersection.x : intersection.y;
-                }
-
-                line2 = {
-                    x1: targetX - targetWidth / 2,
-                    y1: targetY - 25,
-                    x2: targetX - targetWidth / 2,
-                    y2: targetY + 25,
-                };
-
-                intersection = this.lineIntersection(line1, line2);
-                if (intersection) {
-                    return horizontal ? intersection.x : intersection.y;
-                }
-
-                line2 = {
-                    x1: targetX + targetWidth / 2,
-                    y1: targetY - 25,
-                    x2: targetX + targetWidth / 2,
-                    y2: targetY + 25,
-                };
-
-                intersection = this.lineIntersection(line1, line2);
-                if (intersection) {
-                    return horizontal ? intersection.x : intersection.y;
-                }
+            let intersection = this.lineIntersection(line1, line2);
+            if (intersection) {
+                return horizontal ? intersection.x : intersection.y;
             }
 
-            // For circle nodes or when the center of the source node is within the bounds of the target node rect.
-            return (horizontal ? element.target.x : element.target.y) ?? 0;
+            line2 = {
+                x1: targetX - targetWidth / 2,
+                y1: targetY + 25,
+                x2: targetX + targetWidth / 2,
+                y2: targetY + 25,
+            };
+
+            intersection = this.lineIntersection(line1, line2);
+            if (intersection) {
+                return horizontal ? intersection.x : intersection.y;
+            }
+
+            line2 = {
+                x1: targetX - targetWidth / 2,
+                y1: targetY - 25,
+                x2: targetX - targetWidth / 2,
+                y2: targetY + 25,
+            };
+
+            intersection = this.lineIntersection(line1, line2);
+            if (intersection) {
+                return horizontal ? intersection.x : intersection.y;
+            }
+
+            line2 = {
+                x1: targetX + targetWidth / 2,
+                y1: targetY - 25,
+                x2: targetX + targetWidth / 2,
+                y2: targetY + 25,
+            };
+
+            intersection = this.lineIntersection(line1, line2);
+            if (intersection) {
+                return horizontal ? intersection.x : intersection.y;
+            }
         }
 
-        return 0;
+        // For circle nodes or when the center of the source node is within the bounds of the target node rect.
+        return (horizontal ? target.x : target.y) ?? 0;
     }
 
     /**
@@ -518,42 +761,48 @@ export class ATNGraphRenderer {
 
     private transformLinkLabels(): void {
         this.linkLabels
-            .attr("transform", (link) => {
+            .attr("transform", (link, index) => {
+                const source = this.currentNodes?.[link.source];
+                const target = this.currentNodes?.[link.target];
+                if (!source || !target) {
+                    return "";
+                }
+
                 // We have to compute the slope of the label and its position.
                 // For the first we need the center coordinates of the figures, while positioning depends on the size
                 // of the figures.
-                const targetY = this.isSimulationNodeDatum(link.target) ? link.target.y ?? 0 : 0;
-                const sourceY = this.isSimulationNodeDatum(link.source) ? link.source.y ?? 0 : 0;
+                const targetY = target.y ?? 0;
+                const sourceY = source.y ?? 0;
 
                 // For rule figures we computed a width value before, which we can use here to adjust the
                 // horizontal coordinates to account for different rule name lengths.
-                let sourceX = 0;
-                if (this.isSimulationNodeDatum(link.source)) {
-                    sourceX = link.source.x ?? 0;
+                let sourceX = source.x ?? 0;
+                let targetX = target.x ?? 0;
+
+                if (this.backEdges.has(index)) {
+                    const laneY = this.backEdgeLaneY(sourceY, targetY, index);
+
+                    return `translate(${(targetX + sourceX) / 2}, ${laneY})`;
                 }
 
-                let targetX = 0;
-                if (this.isSimulationNodeDatum(link.target)) {
-                    targetX = link.target.x ?? 0;
+                const route = this.edgeRoutes.get(index);
+                if (route) {
+                    return `translate(${route.label.x}, ${route.label.y})`;
                 }
 
                 const slope = Math.atan2((targetY - sourceY), (targetX - sourceX)) * 180 / Math.PI;
 
                 // Now that have the slope, update the available horizontal range.
-                if (this.isSimulationNodeDatum(link.source)) {
-                    if (link.source.width) {
-                        sourceX += link.source.width / 2;
-                    } else {
-                        sourceX += 25; // The circle radius + border.
-                    }
+                if (source.width) {
+                    sourceX += source.width / 2;
+                } else {
+                    sourceX += 25; // The circle radius + border.
                 }
 
-                if (this.isSimulationNodeDatum(link.target)) {
-                    if (link.target.width) {
-                        targetX -= link.target.width / 2;
-                    } else {
-                        targetX -= 25; // The circle radius + border.
-                    }
+                if (target.width) {
+                    targetX -= target.width / 2;
+                } else {
+                    targetX -= 25; // The circle radius + border.
                 }
 
                 let xOffset = 0;
@@ -587,70 +836,244 @@ export class ATNGraphRenderer {
     }
 
     private transformLines(): void {
-        this.lines
-            .attr("x1", (link) => {
-                if (this.isATNLayoutNode(link.source)) {
-                    return link.source.x ?? 0;
+        this.lines.attr("d", (link, index) => {
+            const source = this.currentNodes?.[link.source];
+            const target = this.currentNodes?.[link.target];
+            if (!source || !target) {
+                return "";
+            }
+
+            const sourceX = source.x ?? 0;
+            const sourceY = source.y ?? 0;
+            const targetCenterX = target.x ?? 0;
+            const targetCenterY = target.y ?? 0;
+
+            if (this.backEdges.has(index)) {
+                return this.backEdgePath(sourceX, sourceY, target, index);
+            }
+
+            const route = this.edgeRoutes.get(index);
+            if (route) {
+                const laneY = route.label.y;
+                if (route.style === "vertical") {
+                    const targetAnchorY = target.type === ATNStateType.INVALID_TYPE
+                        ? targetCenterY + (laneY < targetCenterY ? -25 : 25)
+                        : targetCenterY;
+
+                    return this.roundedPath([
+                        { x: sourceX, y: sourceY },
+                        { x: sourceX, y: laneY },
+                        { x: targetCenterX, y: laneY },
+                        { x: targetCenterX, y: targetAnchorY },
+                    ]);
                 }
 
-                return 0;
-            })
-            .attr("y1", (link) => {
-                if (this.isATNLayoutNode(link.source)) {
-                    return link.source.y ?? 0;
+                if (route.style === "elbow") {
+                    const targetAnchorY = target.type === ATNStateType.INVALID_TYPE
+                        ? targetCenterY + (sourceY < targetCenterY ? -25 : 25)
+                        : targetCenterY;
+
+                    return this.roundedPath([
+                        { x: sourceX, y: sourceY },
+                        { x: targetCenterX, y: sourceY },
+                        { x: targetCenterX, y: targetAnchorY },
+                    ]);
                 }
 
-                return 0;
-            })
-            .attr("x2", (link) => {
-                if (this.isATNLayoutNode(link.target)) {
-                    link.target.endX = this.endCoordinate(true, link);
+                if (route.style === "elbowVertical") {
+                    const targetAnchorX = target.type === ATNStateType.INVALID_TYPE
+                        ? targetCenterX - (target.width ?? 0) / 2
+                        : targetCenterX;
 
-                    return link.target.endX;
+                    return this.roundedPath([
+                        { x: sourceX, y: sourceY },
+                        { x: sourceX, y: targetCenterY },
+                        { x: targetAnchorX, y: targetCenterY },
+                    ]);
                 }
 
-                return 0;
-            })
-            .attr("y2", (link) => {
-                if (this.isATNLayoutNode(link.target)) {
-                    link.target.endY = this.endCoordinate(false, link);
+                const targetAnchorX = target.type === ATNStateType.INVALID_TYPE
+                    ? targetCenterX - (target.width ?? 0) / 2
+                    : targetCenterX;
 
-                    return link.target.endY;
+                if (route.style === "channel") {
+                    const channelX = this.routeChannelX(route, sourceX, targetCenterX);
+
+                    return this.roundedPath([
+                        { x: sourceX, y: sourceY },
+                        { x: channelX, y: sourceY },
+                        { x: channelX, y: targetCenterY },
+                        { x: targetAnchorX, y: targetCenterY },
+                    ]);
                 }
 
-                return 0;
-            });
+                const layoutSource = this.layoutPositions?.[link.source];
+                const layoutTarget = this.layoutPositions?.[link.target];
+                const xOut = layoutSource ? sourceX + route.points[1].x - layoutSource.x : route.points[1].x;
+                const xIn = layoutTarget
+                    ? targetCenterX + route.points[4].x - layoutTarget.x
+                    : route.points[4].x;
+
+                return this.roundedPath([
+                    { x: sourceX, y: sourceY },
+                    { x: xOut, y: sourceY },
+                    { x: xOut, y: laneY },
+                    { x: xIn, y: laneY },
+                    { x: xIn, y: targetCenterY },
+                    { x: targetAnchorX, y: targetCenterY },
+                ]);
+            }
+
+            const targetX = this.endCoordinate(true, source, target);
+            const targetY = this.endCoordinate(false, source, target);
+
+            return `M ${sourceX} ${sourceY} L ${targetX} ${targetY}`;
+        });
     }
 
-    private dragStarted = (e: ATNGraphDragEvent) => {
-        if (!e.active) {
-            this.simulation.alphaTarget(0.3).restart();
+    private roundedPath(points: Array<{ x: number; y: number; }>, radius = 24): string {
+        const filtered: Array<{ x: number; y: number; }> = [];
+        for (const point of points) {
+            const previous = filtered[filtered.length - 1];
+            if (filtered.length === 0
+                || Math.abs(point.x - previous.x) > 0.01
+                || Math.abs(point.y - previous.y) > 0.01) {
+                filtered.push(point);
+            }
         }
 
+        if (filtered.length === 0) {
+            return "";
+        }
+
+        if (filtered.length === 1) {
+            return `M ${filtered[0].x} ${filtered[0].y}`;
+        }
+
+        let path = `M ${filtered[0].x} ${filtered[0].y}`;
+        for (let i = 1; i < filtered.length - 1; ++i) {
+            const previous = filtered[i - 1];
+            const corner = filtered[i];
+            const next = filtered[i + 1];
+            const toPreviousX = previous.x - corner.x;
+            const toPreviousY = previous.y - corner.y;
+            const toNextX = next.x - corner.x;
+            const toNextY = next.y - corner.y;
+            const previousLength = Math.hypot(toPreviousX, toPreviousY);
+            const nextLength = Math.hypot(toNextX, toNextY);
+            if (previousLength < 0.01 || nextLength < 0.01) {
+                path += ` L ${corner.x} ${corner.y}`;
+                continue;
+            }
+
+            const dot = (toPreviousX * toNextX + toPreviousY * toNextY) / (previousLength * nextLength);
+            if (dot <= -0.999 || dot >= 0.999) {
+                path += ` L ${corner.x} ${corner.y}`;
+                continue;
+            }
+
+            const cornerRadius = Math.min(radius, previousLength / 2, nextLength / 2);
+            const entryX = corner.x + (toPreviousX / previousLength) * cornerRadius;
+            const entryY = corner.y + (toPreviousY / previousLength) * cornerRadius;
+            const exitX = corner.x + (toNextX / nextLength) * cornerRadius;
+            const exitY = corner.y + (toNextY / nextLength) * cornerRadius;
+            path += ` L ${entryX} ${entryY} Q ${corner.x} ${corner.y} ${exitX} ${exitY}`;
+        }
+
+        const last = filtered[filtered.length - 1];
+        path += ` L ${last.x} ${last.y}`;
+
+        return path;
+    }
+
+    private routeChannelX(route: IATNEdgeRoute, sourceX: number, targetX: number): number {
+        const offset = route.channelOffsetX ?? 0;
+
+        return (route.channelAnchor === "source" ? sourceX : targetX) + offset;
+    }
+
+    private backEdgePath(sourceX: number, sourceY: number, target: IATNGraphLayoutNode, index: number): string {
+        const targetX = target.x ?? 0;
+        const targetY = target.y ?? 0;
+        const laneY = this.backEdgeLaneY(sourceY, targetY, index);
+        const radius = 24;
+        const sourceDirection = laneY >= sourceY ? 1 : -1;
+        const targetDirection = targetY >= laneY ? 1 : -1;
+        const sourceLeadY = laneY - sourceDirection * radius;
+        const targetLeadY = laneY + targetDirection * radius;
+        const targetAnchorY = target.type === ATNStateType.INVALID_TYPE
+            ? targetY - targetDirection * 25
+            : targetY;
+
+        return `M ${sourceX} ${sourceY} L ${sourceX} ${sourceLeadY} ` +
+            `C ${sourceX} ${laneY}, ${targetX} ${laneY}, ${targetX} ${targetLeadY} ` +
+            `L ${targetX} ${targetAnchorY}`;
+    }
+
+    private backEdgeLaneY(sourceY: number, targetY: number, index: number): number {
+        const laneOffset = 70 + ((index % 4) * 30);
+        if ((sourceY + targetY) / 2 >= 0) {
+            return this.snapToGrid(this.graphHeight / 2 + laneOffset);
+        }
+
+        return this.snapToGrid(-this.graphHeight / 2 - laneOffset);
+    }
+
+    private routeDragStarted = (event: ATNRouteDragEvent, route: IATNEdgeRoute): void => {
+        this.routeDragOffsetY = event.y - route.label.y;
+    };
+
+    private routeDragged = (event: ATNRouteDragEvent, route: IATNEdgeRoute): void => {
+        route.label.y = this.snapToGrid(event.y - this.routeDragOffsetY);
+        this.routeLaneOverrides.set(route.linkIndex, route.label.y);
+        this.updateVisuals();
+    };
+
+    private nodeMouseDown = (event: MouseEvent, node: IATNGraphLayoutNode): void => {
+        event.stopPropagation();
+        this.selectedNode = node;
+        this.updateSelection();
+    };
+
+    private backgroundMouseDown = (event: MouseEvent): void => {
+        if (event.target !== this.svg.node() || !this.selectedNode) {
+            return;
+        }
+
+        this.selectedNode = undefined;
+        this.updateSelection();
+    };
+
+    private dragStarted = (e: ATNGraphDragEvent) => {
         e.subject.fx = e.x;
         e.subject.fy = e.y;
     };
 
     private dragged = (e: ATNGraphDragEvent) => {
-        e.subject.fx = this.snapToGrid(e.x);
-        e.subject.fy = this.snapToGrid(e.y);
+        const x = this.snapToGrid(e.x);
+        const y = this.snapToGrid(e.y);
+        e.subject.x = x;
+        e.subject.y = y;
+        e.subject.fx = x;
+        e.subject.fy = y;
+        this.recomputeEdgeRoutes();
+        this.updateVisuals();
     };
 
     private doubleClicked = (_event: MouseEvent, data: unknown) => {
         const node = data as IATNGraphLayoutNode;
-        node.fx = undefined;
-        node.fy = undefined;
+        const index = this.currentNodes?.indexOf(node) ?? -1;
+        if (index >= 0 && this.layoutPositions) {
+            node.x = this.layoutPositions[index].x;
+            node.y = this.layoutPositions[index].y;
+            node.fx = undefined;
+            node.fy = undefined;
+            this.recomputeEdgeRoutes();
+            this.updateVisuals();
+        }
     };
 
     private snapToGrid(value: number): number {
         return Math.round(value / ATNGraphRenderer.gridSize) * ATNGraphRenderer.gridSize;
-    }
-
-    private isATNLayoutNode(node: string | number | IATNGraphLayoutNode): node is IATNGraphLayoutNode {
-        return (typeof node !== "string") && (typeof node !== "number");
-    }
-
-    private isSimulationNodeDatum(node: string | number | d3.SimulationNodeDatum): node is d3.SimulationNodeDatum {
-        return (typeof node !== "string") && (typeof node !== "number");
     }
 }

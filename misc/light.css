@@ -11,7 +11,6 @@
  * This style sheet is also used for exported svg files.
  */
 
-
 /* ATN graphs */
 
 .transition {
@@ -27,14 +26,14 @@
 
 .stateLabel {
     font: bold 11pt "Helvetica Neue", Arial, sans-serif;
-    fill: white;
+    fill: var(--vscode-editor-foreground, #202020);
     text-anchor: middle;
     pointer-events: none;
 }
 
 .stateTypeLabel {
     font: bold 7pt monospace;
-    fill: #EEE;
+    fill: var(--vscode-editor-foreground, #404040);
     text-anchor: middle;
     pointer-events: none;
 }
@@ -59,67 +58,83 @@
 }
 
 .state {
-    stroke: #505050;
+    --state-color: #AAA;
+
+    stroke: var(--state-color);
     stroke-width: 3px;
+    fill: color-mix(in srgb, var(--state-color) 25%, var(--vscode-editor-background, #FFFFFF) 75%);
     cursor: move;
     pointer-events: all;
-    /*filter: url(#black-glow);*/
 }
 
 .state.BASIC {
-    fill: #AAA;
+    --state-color: #AAA;
 }
 
 .state.START {
-    fill: #36bde0;
+    --state-color: #36bde0;
 }
 
 .state.BSTART {
-    fill: #f39900;
+    --state-color: #f39900;
 }
 
 .state.PBSTART {
-    fill: #98c000;
+    --state-color: #98c000;
 }
 
 .state.SBSTART {
-    fill: #607dbd;
+    --state-color: #607dbd;
 }
 
 .state.TSTART {
-    fill: #ffd300;
+    --state-color: #ffd300;
 }
 
 .state.STOP {
-    fill: #2baa5b;
+    --state-color: #2baa5b;
 }
 
 .state.BEND {
-    fill: #c2c269;
+    --state-color: #c2c269;
 }
 
 .state.SLBACK {
-    fill: #608b4e;
+    --state-color: #608b4e;
 }
 
 .state.SLENTRY {
-    fill: #a260cb;
+    --state-color: #a260cb;
 }
 
 .state.PLBACK {
-    fill: #517979;
+    --state-color: #517979;
 }
 
 .state.LEND {
-    fill: #9b90c3;
+    --state-color: #9b90c3;
 }
 
 .state.RULE {
-    fill: #b73645;
+    --state-color: #b73645;
 }
 
 .state.RULE.recursive {
-    fill: #36bde0;
+    --state-color: #36bde0;
+}
+
+.selectionOutline {
+    display: none;
+    fill: none;
+    stroke: var(--vscode-focusBorder, #007ACC);
+    stroke-width: 2px;
+    stroke-dasharray: 6 5;
+    stroke-linecap: round;
+    pointer-events: none;
+}
+
+.selectionOutline.selected {
+    display: inline;
 }
 
 

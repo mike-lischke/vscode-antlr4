@@ -5,7 +5,7 @@
 
 // Types for use in webview modules.
 
-import type { SimulationLinkDatum, SimulationNodeDatum } from "d3";
+import type { SimulationNodeDatum } from "d3";
 import type { SymbolKind } from "../types.js";
 
 export type IWebviewMessage = Record<string, unknown>;
@@ -86,6 +86,7 @@ export interface IATNGraphRendererData {
     graphData?: IATNGraphData;
     initialScale: number;
     initialTranslation: { x?: number; y?: number; };
+    edgeLanes?: Record<string, number>;
 }
 
 export interface IATNGraphUpdateMessageData {
@@ -100,6 +101,7 @@ export interface IATNStateSaveMessage extends IWebviewMessage {
     filePath: string;
     rule: string;
     transform: d3.ZoomTransform;
+    edgeLanes?: Record<string, number>;
 }
 
 export interface IATNNode {
@@ -127,13 +129,6 @@ export interface IATNGraphData {
 
 export interface IATNGraphLayoutNode extends SimulationNodeDatum, IATNNode {
     width?: number;
-    endX?: number;
-    endY?: number;
-}
-
-export interface IATNGraphLayoutLink extends SimulationLinkDatum<IATNGraphLayoutNode> {
-    type: number;
-    labels: Array<{ content: string; class?: string; }>;
 }
 
 export interface ICallGraphEntry {

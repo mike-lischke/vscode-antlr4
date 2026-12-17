@@ -181,6 +181,14 @@ input:focus {
     padding: 2px 6px;
 }
 
+.routeHandle {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 16px;
+    pointer-events: stroke;
+    cursor: ns-resize;
+}
+
 .glass {
     background: color-mix(in srgb, var(--vscode-editor-background) 90%, white transparent);
     border-radius: 0;

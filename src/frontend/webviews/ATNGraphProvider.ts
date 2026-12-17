@@ -6,8 +6,6 @@
 import * as fs from "fs-extra";
 import * as path from "path";
 
-import { ATNState } from "antlr4ng";
-
 import { TextEditor, Uri, Webview, window, workspace } from "vscode";
 
 import {
@@ -27,6 +25,7 @@ interface IATNStateEntry {
     scale: number;
     translation: { x: number | undefined; y: number | undefined; };
     statePositions: Record<number, IATNStatePosition>;
+    edgeLanes?: Record<string, number>;
 }
 
 type IATNStateMap = Record<string, IATNStateEntry | undefined>;
@@ -125,10 +124,20 @@ export class ATNGraphProvider extends WebviewProvider {
 
         // Convert the given translation back to what it was before applying the scaling, as that is what we need
         // to specify when we restore the translation.
+        const edgeLanes: Record<string, number> = {};
+        if (saveMessage.edgeLanes) {
+            for (const [linkIndex, laneY] of Object.entries(saveMessage.edgeLanes)) {
+                if (typeof laneY === "number") {
+                    edgeLanes[linkIndex] = laneY;
+                }
+            }
+        }
+
         const ruleEntry: IATNStateEntry = {
             scale,
             translation: { x: translateX / scale, y: translateY / scale },
             statePositions: {},
+            edgeLanes,
         };
 
         for (const node of saveMessage.nodes) {
@@ -175,41 +184,12 @@ export class ATNGraphProvider extends WebviewProvider {
 
         let initialScale = 0.5;
         let initialTranslation = {};
+        let edgeLanes: Record<string, number> | undefined;
 
-        const setPosition = (node: IATNGraphLayoutNode, position?: IATNStatePosition): void => {
-            // If no transformation data is available, give the start and end nodes a fixed vertical
-            // position and a horizontal initial position (which is not the same as a fixed position)
-            // to get the graph rendered near the svg center.
-            // The same positions are used when the user resets the transformation.
-            const fx = position?.fx;
-            const fy = position?.fy;
-            switch (node.type) {
-                case ATNState.RULE_START: {
-                    node.fy = fy ?? 0;
-                    if (fx !== undefined) {
-                        node.fx = fx;
-                    } else {
-                        node.x = -1000;
-                    }
-                    break;
-                }
-
-                case ATNState.RULE_STOP: {
-                    node.fy = fy ?? 0;
-                    if (fx !== undefined) {
-                        node.fx = fx;
-                    } else {
-                        node.x = 1000;
-                    }
-                    break;
-                }
-
-                default: {
-                    node.fx = position?.fx;
-                    node.fy = position?.fy;
-
-                    break;
-                }
+        const applySavedPosition = (node: IATNGraphLayoutNode, position?: IATNStatePosition): void => {
+            if (typeof position?.fx === "number" && typeof position.fy === "number") {
+                node.fx = position.fx;
+                node.fy = position.fy;
             }
         };
 
@@ -224,13 +204,10 @@ export class ATNGraphProvider extends WebviewProvider {
                         initialScale = ruleTransformation.scale;
 
                         initialTranslation = ruleTransformation.translation;
+                        edgeLanes = ruleTransformation.edgeLanes;
 
                         for (const node of graphData.nodes as IATNGraphLayoutNode[]) {
-                            setPosition(node, ruleTransformation.statePositions[node.id]);
-                        }
-                    } else {
-                        for (const node of graphData.nodes as IATNGraphLayoutNode[]) {
-                            setPosition(node);
+                            applySavedPosition(node, ruleTransformation.statePositions[node.id]);
                         }
                     }
                 }
@@ -246,6 +223,7 @@ export class ATNGraphProvider extends WebviewProvider {
             graphData,
             initialScale,
             initialTranslation,
+            edgeLanes,
         };
 
         return result;
