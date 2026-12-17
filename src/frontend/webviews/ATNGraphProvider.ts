@@ -144,7 +144,7 @@ export class ATNGraphProvider extends WebviewProvider {
 
     /**
      * Called when the webview must be updated. This can happen when:
-     * - The user switched to another editor, which holds an ANTLR4 grammar.
+     * - The user switched to another editor, which holds an antlr-ng grammar.
      * - The user moved the caret in an editor holding a grammar.
      * - New data was generated for the grammar in that editor.
      *

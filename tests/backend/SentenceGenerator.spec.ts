@@ -60,7 +60,7 @@ describe("SentenceGenerator", () => {
             expect(diagnostics).toHaveLength(0);
         }
 
-        // The ANTLR4 grammar is a split grammar, so we have to explicitly load the other part we need here.
+        // The antlr-ng grammar is a split grammar, so we have to explicitly load the other part we need here.
         await backend.generate("grammars/ANTLRv4Lexer.g4",
             { outputDir: "generated-sentence", loadOnly: true });
         result = await backend.generate("tests/backend/test-data/sentences.g4",
@@ -94,7 +94,7 @@ describe("SentenceGenerator", () => {
         }
     });
 
-    it("ANTLR4 lexer sentence generation", () => {
+    it("antlr-ng lexer sentence generation", () => {
         const lexerTokens = [
             "DOC_COMMENT",
             "BLOCK_COMMENT",

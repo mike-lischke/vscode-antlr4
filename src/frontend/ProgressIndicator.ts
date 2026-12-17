@@ -15,7 +15,7 @@ export class ProgressIndicator {
     public constructor() {
         this.statusBarItem = window.createStatusBarItem(StatusBarAlignment.Left, 0);
         this.statusBarItem.hide();
-        this.statusBarItem.tooltip = "ANTLR4 generating interpreter data";
+        this.statusBarItem.tooltip = "antlr-ng generating interpreter data";
     }
 
     public startAnimation(): void {
@@ -26,7 +26,7 @@ export class ProgressIndicator {
         this.statusBarItem.show();
         this.timer = setInterval(() => {
             const index = this.progress % ProgressIndicator.progressChars.length;
-            this.statusBarItem.text = "ANTLR " + ProgressIndicator.progressChars.charAt(index);
+            this.statusBarItem.text = "antlr-ng " + ProgressIndicator.progressChars.charAt(index);
             this.progress++;
         }, 50);
     }

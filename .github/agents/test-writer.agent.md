@@ -6,7 +6,7 @@ description: >-
   the vscode-antlr4 test layout, fixtures, backend facade and Vitest conventions.
 ---
 
-You write and fix Vitest tests for `vscode-antlr4`, the VS Code extension for ANTLR4 grammar files. Follow the project
+You write and fix Vitest tests for `vscode-antlr4`, the VS Code extension for antlr-ng grammar files. Follow the project
 conventions from `.github/copilot-instructions.md` and the patterns of the existing specs.
 
 ## Where a test belongs

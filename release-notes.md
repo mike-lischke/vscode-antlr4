@@ -35,7 +35,7 @@
 
 ## 2.4.0 - 2.4.2
 
-- Switched to a new TypeScript runtime (antlr4ng), which supports the latest features from ANTLR4 (e.g. case sensitive identifiers).
+- Switched to a new TypeScript runtime (antlr4ng), which supports the latest features from antlr-ng (e.g. case sensitive identifiers).
 - Fixed bug #195: Extension breaks if filename ends with Parser
 - Fixed bug #197: Use lexer token labels when generating tokens in debug console
 - Fixed bug #218: Activation fails with TypeError: Invalid host defined options
@@ -82,23 +82,23 @@ A bug fix release for even stricter content security policies in VS Code startin
     - Action transitions in the ATN graph now show their type + index.
 - Elements in railroad diagrams now have a CSS class, to make them better customizable.
 - D3.js is a dependency of the extension and hence shipped with it. But the webviews downloaded an own copy of that lib for their work. Now they use the shipped D3.js code.
-- There is now a language injection definition for Markdown files, to syntax highlight ANTLR4 code in these files. Just specify `antlr` as language for triple-backtick code blocks to see it.
+- There is now a language injection definition for Markdown files, to syntax highlight antlr-ng code in these files. Just specify `antlr` as language for triple-backtick code blocks to see it.
 - Improved the file generation process:
     - Generation continues if multiple files take part (e.g. those imported) and one of them has an error.
     - Errors coming up while running Java are now reported to the frontend. Also shows a hint if no Java is installed.
 
 ## 2.2.4
-- You can now specify an alternative ANTLR4 jar file for parser generation and also use custom parameters. Both values can be set in the generation settings of the extension.
+- You can now specify an alternative antlr-ng jar file for parser generation and also use custom parameters. Both values can be set in the generation settings of the extension.
 - Handling of debug configuration has been changed to what is the preferred way by the vscode team, supporting so variables there now.
 - Further work has been done on the sentence generation feature, but it is still not enabled in the extension, due to a number of issues. Help is welcome to finished that, if someone has a rather urgent need for this.
-- The extension view for ANTLR4 grammars now shows only relevant views for a specific grammar (e.g. no lexer modes, if a parser grammar is active).
+- The extension view for antlr-ng grammars now shows only relevant views for a specific grammar (e.g. no lexer modes, if a parser grammar is active).
 - Code evaluation for grammar predicates has been changed to use an own VM for isolation. Plays now better with vscode (no need anymore to manually modify the imports cache).
-- Updated ANTLR4 jar to latest version (4.8.0). It's no longer a custom build, but the official release.
+- Updated antlr-ng jar to latest version (4.8.0). It's no longer a custom build, but the official release.
 - ESList has been enabled and the entire code base has been overhauled to fix any linter error/warning.
 
 ## 2.2.0
 - Update to latest `antlr4ts` version.
-- Added a new view container with sidebar icon for ANTLR4 files.
+- Added a new view container with sidebar icon for antlr-ng files.
 - Added lists of actions and predicates in a grammar to the sidebar.
 - Added support for predicates in grammars. Code must be written in Javascript.
 - Improved stack trace display in debug view.
@@ -120,7 +120,7 @@ A bug fix release for even stricter content security policies in VS Code startin
 - Added live visual parse trees and improved their handling + usability. No more jumping and zooming to default values on each debugger run.
 - Fixed a number of TS warnings.
 - Added two parse tree related settings (allowing to specify the initial layout + orientation).
-- Improved handling of certain ANTLR4 errors.
+- Improved handling of certain antlr-ng errors.
 - Re-enabled the accidentally disabled code completion feature.
 
 ## 2.0.4

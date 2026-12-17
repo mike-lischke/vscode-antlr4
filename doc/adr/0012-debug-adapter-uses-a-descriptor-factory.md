@@ -27,7 +27,7 @@ the configuration provider.
 
 ## Consequences
 
-- VS Code offers `ANTLR4 Debug` as the default debugger for `.g4`/`.g` grammar files and can create a launch
+- VS Code offers `antlr-ng Debug` as the default debugger for `.g4`/`.g` grammar files and can create a launch
   configuration from the contributed initial configuration.
 - Debug configurations work without an open grammar editor, and each session owns its own adapter server.
 - The extension activates for ANTLR debug sessions through `onDebugResolve:antlr-debug` instead of loading the full

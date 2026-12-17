@@ -117,7 +117,7 @@ export const createAlignmentGrammar = (): void => {
  * @returns The character index in the text for the given position.
  */
 export const positionToIndex = (text: string, column: number, row: number): number => {
-    let currentRow = 1; // Remember: row numbers in ANTLR4 are one-based.
+    let currentRow = 1; // Remember: row numbers in antlr-ng are one-based.
     let currentColumn = 0;
 
     for (let i = 0; i < text.length; ++i) {

@@ -1,4 +1,4 @@
-# Debugging ANTLR4 grammars
+# Debugging antlr-ng grammars
 
 ## Introduction
 
@@ -33,7 +33,7 @@ As with all graphs in this extension, you can export it to an SVG file, along wi
 
 Grammars can contain code in the target language of the generated lexer/parser. This can be support code in named actions (e.g. `import` or `#include` statements), other code within rules to support the parsing process (unnamed actions) or semantic predicates, to guide the parser. The debugger will try to evaluate any such action/predicate code when it encounters it, using a standalone JS VM context. To make this work, however, this code must be written in JS.
 
-Executing this code alone makes not much sense, usually. It often requires the infrastructure (base lexer/parser classes and so on) to interact with them. However, the debugger uses the ANTLR4 interpreter classes, which do not have access to that infrastructure. Instead you have to provide a mock up, against which action and predicate code can be executed. The mock code should reside in a plain Javascript file (no module), which is loaded into the same JS VM context where the action code is evaluated (see the [Setup section](#setup) for how to enable it). On every launch of a debugging session a new JS context is created with the evaluated code of the specified action file using [`vm.runInNewContext`](https://nodejs.org/api/vm.html#vm_vm_runinnewcontext_code_contextobject_options). Because of that you can change your mock code between debugger runs to modify the parsing behavior.
+Executing this code alone makes not much sense, usually. It often requires the infrastructure (base lexer/parser classes and so on) to interact with them. However, the debugger uses the antlr-ng interpreter classes, which do not have access to that infrastructure. Instead you have to provide a mock up, against which action and predicate code can be executed. The mock code should reside in a plain Javascript file (no module), which is loaded into the same JS VM context where the action code is evaluated (see the [Setup section](#setup) for how to enable it). On every launch of a debugging session a new JS context is created with the evaluated code of the specified action file using [`vm.runInNewContext`](https://nodejs.org/api/vm.html#vm_vm_runinnewcontext_code_contextobject_options). Because of that you can change your mock code between debugger runs to modify the parsing behavior.
 
 For example:
 
@@ -66,7 +66,7 @@ A typical launch config looks like this:
     "version": "2.0.0",
     "configurations": [
         {
-            "name": "Debug ANTLR4 grammar",
+            "name": "Debug antlr-ng grammar",
             "type": "antlr-debug",
             "request": "launch",
             "input": "input.txt",
@@ -80,7 +80,7 @@ A typical launch config looks like this:
 }
 ```
 
-The value for `type` must be "antlr-debug" to denote a debug configuration for ANTLR4 grammars. For `request` "launch" must be set (attach is not supported and doesn't make sense, since we have no process to attach to). A name for the config is also mandatory, as is the name of the test input. The grammar file can be omitted to debug the ANTLR4 grammar in the active editor. The rest of the options is optional. The `actionFile` parameter refers to a file that must be structured as described in the [Actions and Semantic Predicates](#actions-and-semantic-predicates) section. All file entries can [use variables](https://code.visualstudio.com/docs/editor/variables-reference) to specify the file loaded in the current editor or specific folders etc.
+The value for `type` must be "antlr-debug" to denote a debug configuration for antlr-ng grammars. For `request` "launch" must be set (attach is not supported and doesn't make sense, since we have no process to attach to). A name for the config is also mandatory, as is the name of the test input. The grammar file can be omitted to debug the antlr-ng grammar in the active editor. The rest of the options is optional. The `actionFile` parameter refers to a file that must be structured as described in the [Actions and Semantic Predicates](#actions-and-semantic-predicates) section. All file entries can [use variables](https://code.visualstudio.com/docs/editor/variables-reference) to specify the file loaded in the current editor or specific folders etc.
 If the variables provided by visual studio are not sufficient, the project [Command Variable](https://marketplace.visualstudio.com/items?itemName=rioj7.command-variable) can help.
 
 Example:
@@ -89,7 +89,7 @@ Example:
     "version": "2.0.0",
     "configurations": [
         {
-            "name": "Debug ANTLR4 grammar",
+            "name": "Debug antlr-ng grammar",
             "type": "antlr-debug",
             "request": "launch",
             "input": "${fileDirname}/${fileBasenameNoExtension}.input.txt",
@@ -109,7 +109,7 @@ Example of the use of Command Variable:
     "version": "2.0.0",
     "configurations": [
         {
-            "name": "Debug ANTLR4 grammar",
+            "name": "Debug antlr-ng grammar",
             "type": "antlr-debug",
             "request": "launch",
             "input": "${fileDirname}/${fileBasenameNoExtension}.test.txt",
@@ -149,7 +149,7 @@ During debugging the following parsing details are shown:
 * Breakpoints - rule enter + exit breakpoints.
 
 #### Limitations
-1. The debugger uses the lexer and parser interpreters found in the ANTLR4 runtime. These interpreters use the same prediction engine as the standard classes, but cannot execute any target runtime code (except for action/predicate code as described above).
+1. The debugger uses the lexer and parser interpreters found in the antlr-ng runtime. These interpreters use the same prediction engine as the standard classes, but cannot execute any target runtime code (except for action/predicate code as described above).
 
 2. The interpreters are implemented in Typescript and transpiled to Javascript, hence you should not expect high performance parsing from the debugger. However, it should be good enough for normal error search.
 

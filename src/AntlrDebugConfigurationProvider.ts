@@ -27,7 +27,9 @@ export class AntlrDebugConfigurationProvider implements DebugConfigurationProvid
         if (!config.grammar) {
             const editor = window.activeTextEditor;
             if (!editor || !FrontendUtils.isGrammarFile(editor.document)) {
-                void window.showInformationMessage("The ANTLR debugger can only be started for ANTLR4 grammars.");
+                void window.showInformationMessage(
+                    "The ANTLR debugger can only be started for antlr-ng grammars.",
+                );
 
                 return undefined;
             }

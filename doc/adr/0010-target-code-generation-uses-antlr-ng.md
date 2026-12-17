@@ -5,7 +5,7 @@
 
 ## Context
 
-Target code generation and `.interp` interpreter data used to be produced by spawning Java with the ANTLR4 jar from
+Target code generation and `.interp` interpreter data used to be produced by spawning Java with the antlr-ng jar from
 `antlr4ng-cli`. That required a JDK on the user's machine, made generation asynchronous through a child process,
 and tied the extension to an external CLI and its text error format. The grammar already comes from the antlr-ng
 repository, and antlr-ng 2.0 provides a TypeScript API with target generators for all supported languages.

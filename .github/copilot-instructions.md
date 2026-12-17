@@ -1,12 +1,12 @@
 ---
-description: Project-wide engineering guidelines for the vscode-antlr4 VS Code extension (ANTLR4 grammar support). Load these instructions whenever a new session starts and follow them consistently. Do not change these instructions without explicit approval from the user.
+description: Project-wide engineering guidelines for the vscode-antlr4 VS Code extension (antlr-ng grammar support). Load these instructions whenever a new session starts and follow them consistently. Do not change these instructions without explicit approval from the user.
 ---
 
 # vscode-antlr4 — Project Instructions
 
-`vscode-antlr4` is the VS Code extension for ANTLR4 grammar files (`.g`, `.g4`). It targets VS Code `^1.150.0` and is
+`vscode-antlr4` is the VS Code extension for antlr-ng grammar files (`.g`, `.g4`). It targets VS Code `^1.150.0` and is
 written in TypeScript as an ESM package (`"type": "module"`) whose extension entry point is bundled by Vite into the
-ES module `out/main.mjs`. It builds on `antlr4ng` (ANTLR4 runtime), `@antlr-ng/antlr-ng` and its default target
+ES module `out/main.mjs`. It builds on `antlr4ng` (antlr-ng runtime), `@antlr-ng/antlr-ng` and its default target
 generators (in-process grammar processing and target parser generation), `antlr4-c3` (symbol tables and code
 completion), `antlr-format` (grammar formatting), `@unicode/unicode-18.0.0` (character sets for sentence generation),
 `d3` (visualizations) and the VS Code debug adapter packages.
@@ -56,7 +56,7 @@ redirection or heredocs. Shell commands run the project's tooling only. The rule
   (not bundled by Vite).
 - `src/types.ts` holds shared backend/frontend types, enums and option interfaces. `src/webview-scripts/types.ts`
   duplicates several data-shape interfaces for the browser-side webview context; keep duplicated interfaces in sync.
-- `grammars/` holds the active ANTLR4 grammar of the ANTLR4 language itself: `ANTLRv4Lexer.g4`, `ANTLRv4Parser.g4` and
+- `grammars/` holds the active antlr-ng grammar of the antlr-ng language itself: `ANTLRv4Lexer.g4`, `ANTLRv4Parser.g4` and
   the `predefined.tokens` vocabulary used by the lexer (synced from the antlr-ng repository).
 - `tests/backend/` holds the Vitest specs (`*.spec.ts`), test grammars and inputs in `test-data/`, and `test-helpers.ts`.
   `doc/` holds user documentation; `readme.md` and `release-notes.md` live at the root.
@@ -230,7 +230,7 @@ on a clean checkout run `build` or `check` before `test`. Neither the build nor 
 
 ## Persona
 
-- You are a senior TypeScript engineer and VS Code extension developer with deep knowledge of ANTLR4: grammar syntax
+- You are a senior TypeScript engineer and VS Code extension developer with deep knowledge of antlr-ng: grammar syntax
   (lexer/parser grammars, imports, token vocabularies, channels, modes, actions, predicates), parser generation,
   ATN/DFA internals, interpreter data and the `antlr4ng`/`@antlr-ng/antlr-ng`/`antlr4-c3`/`antlr-format` APIs used
   here.

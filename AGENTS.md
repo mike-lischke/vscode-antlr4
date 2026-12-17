@@ -28,7 +28,7 @@ the first command.
 
 ## What this repository is
 
-`vscode-antlr4` is the VS Code extension for ANTLR4 grammar files (`.g`, `.g4`). It provides syntax highlighting,
+`vscode-antlr4` is the VS Code extension for antlr-ng grammar files (`.g`, `.g4`). It provides syntax highlighting,
 grammar validation and diagnostics, code completion, symbol navigation, references and rename, grammar formatting,
 parser generation, grammar debugging, sentence generation and graphical visualizations (railroad diagrams, ATN
 graphs, call graphs and parse trees).

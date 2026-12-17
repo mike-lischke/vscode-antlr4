@@ -8,7 +8,7 @@ description: >-
 
 # Grammar Change Checklist
 
-The backend parses ANTLR4 grammars with a parser that is generated from this repository's own grammar definition. The
+The backend parses antlr-ng grammars with a parser that is generated from this repository's own grammar definition. The
 generated files live in `src/parser/` as ignored build output; after a grammar change they must be regenerated with
 `npm run generate` or `npm run check` (antlr-ng via `scripts/generate.ts`, no Java needed), and the extension must be
 rebuilt and verified.

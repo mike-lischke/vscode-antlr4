@@ -5,7 +5,7 @@
 
 ## Context
 
-The backend parses ANTLR4 grammar files (`*.g`, `*.g4`) with a parser for the ANTLR4 grammar language itself. The
+The backend parses antlr-ng grammar files (`*.g`, `*.g4`) with a parser for the antlr-ng grammar language itself. The
 parser is generated from the grammar definitions in `grammars/`: `ANTLRv4Lexer.g4` and `ANTLRv4Parser.g4` with the
 `predefined.tokens` vocabulary from the antlr-ng repository. Target code generation for user grammars is done in
 process with the `@antlr-ng/antlr-ng` library and its default target generators
@@ -25,7 +25,7 @@ parser into a gitignored `src/generated/`; that migration was dropped.
 - Generated files are never edited by hand. They are excluded from ESLint by name (`src/parser/ANTLRv4*.ts`). A
   grammar change means editing the `.g4` file, regenerating with `npm run generate`, rebuilding and fixing type errors
   in the backend consumers (`SourceContext`, `DetailsListener`, `SemanticListener`, `helpers.ts`, `SVGGenerator`).
-- The `ANTLRv4Lexer.g4` and `ANTLRv4Parser.g4` definitions mirror the ANTLR4 grammar from the antlr-ng repository,
+- The `ANTLRv4Lexer.g4` and `ANTLRv4Parser.g4` definitions mirror the antlr-ng grammar from the antlr-ng repository,
   using `tokenVocab = predefined` and the local `LexerAdaptor` import path.
 - Because the generated parser is checked in, a clean checkout builds and tests without a generation step. Target code
   generation and interpreter data (`.interp`) are produced in-process by antlr-ng; no JDK is needed for builds, tests

@@ -1,6 +1,6 @@
-# The ANTLR4 View
+# The antlr-ng View
 
-The extension adds an own icon to the action bar of vscode. This icon opens the ANTLR4 view which comprises a number of information views. Each view shows a different detail of the currently active grammar tab.
+The extension adds an own icon to the action bar of vscode. This icon opens the antlr-ng view which comprises a number of information views. Each view shows a different detail of the currently active grammar tab.
 
 ![](https://raw.githubusercontent.com/mike-lischke/vscode-antlr4/master/images/antlr4-view.png)
 
@@ -14,4 +14,4 @@ Note: the order of the tokens is usually defined by their definition order in th
 * Lexer Modes - a list of built-in and defined lexer modes (only filled for combined or lexer grammars).
 * Actions & Semantic Predicates - a list of all actions and semantic predicates defined in the grammar. Entries usually show the action text, but for multiline actions only a placeholder is shown. Selecting an entry jumps to the definition in code.
 
-All these lists are updated whenever a grammar is saved (which may take a few seconds, since the grammar must first be handled by ANTLR4).
+All these lists are updated whenever a grammar is saved (which may take a few seconds, since the grammar must first be handled by antlr-ng).

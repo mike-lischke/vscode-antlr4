@@ -71,8 +71,8 @@ export class GrammarDebugger extends EventEmitter {
 
         // The context list contains all dependencies of the main grammar (which is the first entry).
         // There can be only one context with lexer data (either the main context if that represents a combined
-        // grammar) or a dedicated lexer context. Parser data is merged into one set (by ANTLR4) even if there
-        // are sub grammars. We need sub grammar contexts for breakpoint validation and call stacks.
+        // grammar) or a dedicated lexer context. Parser data is merged into one set (by antlr-ng)
+        // even if there are sub grammars. We need sub grammar contexts for breakpoint validation and call stacks.
         if (this.isValid) {
             // Set up the required structures with an empty input stream.
             // On start we will replace that with the actual input.
@@ -318,7 +318,7 @@ export class GrammarDebugger extends EventEmitter {
     }
 
     public tokenTypeName(token: Token): string {
-        // For implicit tokens we use the same approach like ANTLR4 does for the naming.
+        // For implicit tokens we use the same approach like antlr-ng does for the naming.
         return this.lexer.vocabulary.getSymbolicName(token.type) ?? `T__${token.type}`;
     }
 

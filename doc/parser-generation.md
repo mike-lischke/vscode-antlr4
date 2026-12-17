@@ -8,7 +8,7 @@ There are a number of settings, which control the generation process. See [the r
 
 ## The Generation Process
 
-Parser and lexer files are generated in-process by [antlr-ng](https://github.com/mike-lischke/antlr-ng), which is bundled with the extension. No separate Java installation or ANTLR4 jar is required. The default target generators shipped with antlr-ng support TypeScript, Java, C++, C#, Go, Python3, Dart, Swift and PHP. The target language is taken from the grammar's `language` option or the `antlr4.generation.language` setting; without either, Java is used.
+Parser and lexer files are generated in-process by [antlr-ng](https://github.com/mike-lischke/antlr-ng), which is bundled with the extension. No separate Java installation or antlr-ng jar is required. The default target generators shipped with antlr-ng support TypeScript, Java, C++, C#, Go, Python3, Dart, Swift and PHP. The target language is taken from the grammar's `language` option or the `antlr4.generation.language` setting; without either, Java is used.
 
 The entire process runs in the background after a grammar has been saved and can take a few seconds for larger grammars. While the generation is in progress a dot animation is shown in the status bar of vscode.
 

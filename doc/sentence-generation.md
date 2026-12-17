@@ -8,7 +8,7 @@ For testing, validation or other tasks it is often useful to create random sente
 
 ## Usage
 
-Open an ANTLR4 grammar in VS Code and wait until internal parser generation is done (which takes usually just a second or two). Once the interpreter data was generated (which is also required for debugging) you can right click in a rule and select the `Generate Valid Input for Rule` menu entry. This will start the process and prints the generated strings for the selected rule to the `ANTLR4 Sentence Generation` output channel. It uses default settings, unless a configuration file is found.
+Open an antlr-ng grammar in VS Code and wait until internal parser generation is done (which takes usually just a second or two). Once the interpreter data was generated (which is also required for debugging) you can right click in a rule and select the `Generate Valid Input for Rule` menu entry. This will start the process and prints the generated strings for the selected rule to the `antlr-ng Sentence Generation` output channel. It uses default settings, unless a configuration file is found.
 
 A generated sentence is a single line with no formatting (as whitespaces are usually put on a hidden channel), and a single space character between every token. Such a string must be parsable with the grammar it was created from, but not necessarily using the same rules that have been used to create it, because often multiple rules can match the same (partial) input.
 
@@ -85,7 +85,7 @@ Like for the [Grammar Debugger](grammar-debugging.md) also the sentence generato
 
 ## Unicode
 
-ANTLR4 supports the [full Unicode range](https://github.com/antlr/antlr4/blob/master/doc/unicode.md). It is possible to construct lexer tokens from any code point defined in the Unicode standard. Especially typical identifier lexer rules encompass a large range of code points. Picking a random value from the range 0x00000-0x10FFFF can however lead to very unsatisfying results.
+antlr-ng supports the [full Unicode range](https://github.com/antlr/antlr4/blob/master/doc/unicode.md). It is possible to construct lexer tokens from any code point defined in the Unicode standard. Especially typical identifier lexer rules encompass a large range of code points. Picking a random value from the range 0x00000-0x10FFFF can however lead to very unsatisfying results.
 
 - Not all code points are assigned. There are many unused entries.
 - There a code points which serve special purposes (control codes, surrogates, combining marks, box drawing, mathematical symbols and more). These are not printable on their own or produce unexpected output.

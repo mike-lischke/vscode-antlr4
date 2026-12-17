@@ -232,8 +232,8 @@ export class DetailsListener extends ANTLRv4ParserListener {
         while (run) {
             switch (run.ruleIndex) {
                 case ANTLRv4Parser.RULE_optionValue: {
-                    // The grammar allows to assign a native action block to an option variable, but ANTLR4 itself
-                    // doesn't accept that. So we ignore it here too.
+                    // The grammar allows to assign a native action block to an option variable, but
+                    // antlr-ng itself doesn't accept that. So we ignore it here too.
                     return;
                 }
 

@@ -41,7 +41,7 @@ import { AntlrSymbolProvider } from "./frontend/SymbolProvider.js";
 
 import { Log, LogLevel } from "./backend/Log.js";
 
-const outputChannel = window.createOutputChannel("ANTLR4 Output");
+const outputChannel = window.createOutputChannel("antlr-ng Output");
 
 /** This is the main extension class. */
 export class ExtensionHost {
@@ -188,7 +188,7 @@ export class ExtensionHost {
         );
 
         // Sentence generation.
-        const sentenceOutputChannel = window.createOutputChannel("ANTLR4 Sentence Generation");
+        const sentenceOutputChannel = window.createOutputChannel("antlr-ng Sentence Generation");
         context.subscriptions.push(commands.registerTextEditorCommand("antlr.tools.generateSentences",
             (textEditor: TextEditor, _edit: TextEditorEdit) => {
                 const grammarFileName = textEditor.document.uri.fsPath;
@@ -217,7 +217,7 @@ export class ExtensionHost {
                 const [ruleName] = this.backend.ruleFromPosition(grammarFileName, caret.character, caret.line + 1);
 
                 if (!ruleName) {
-                    Log.error(["ANTLR4 sentence generation: no rule selected"]);
+                    Log.error(["antlr-ng sentence generation: no rule selected"]);
 
                     return;
                 }

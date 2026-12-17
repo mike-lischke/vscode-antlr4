@@ -83,7 +83,7 @@ const symbolCodeTypeMap = new Map<SymbolKind, vscode.SymbolKind>([
  *
  * @param kind The kind of symbol for which the vscode kind is needed.
  *
- * @returns The vscode symbol kind for the given ANTLR4 kind.
+ * @returns The vscode symbol kind for the given antlr-ng kind.
  */
 export const translateSymbolKind = (kind: SymbolKind): vscode.SymbolKind => {
     return symbolCodeTypeMap.get(kind) ?? vscode.SymbolKind.Null;
