@@ -52,7 +52,6 @@ export class ExtensionHost {
     ]);
 
     private static readonly antlrSelector = { language: "antlr", scheme: "file" };
-    private static readonly diagnosticTypeMap = new Map<DiagnosticType, DiagnosticSeverity>();
 
     private readonly importDir: string | undefined;
     private readonly backend: AntlrFacade;
@@ -347,7 +346,7 @@ export class ExtensionHost {
             const startRow = entry.range.start.row === 0 ? 0 : entry.range.start.row - 1;
             const endRow = entry.range.end.row === 0 ? 0 : entry.range.end.row - 1;
             const range = new Range(startRow, entry.range.start.column, endRow, entry.range.end.column);
-            const diagnostic = new Diagnostic(range, entry.message, ExtensionHost.diagnosticTypeMap.get(entry.type));
+            const diagnostic = new Diagnostic(range, entry.message, ExtensionHost.diagnosticMap.get(entry.type));
             diagnostics.push(diagnostic);
         }
         this.diagnosticCollection.set(document.uri, diagnostics);

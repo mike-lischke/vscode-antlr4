@@ -34,9 +34,9 @@ export class AntlrReferenceProvider implements ReferenceProvider {
                         result.push(location);
                     }
                 }
-
-                resolve(result);
             }
+
+            resolve(result);
         });
     }
 }

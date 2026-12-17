@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { AntlrFacade } from "../../src/backend/facade.js";
 import { CodeActionType, GrammarType, SymbolKind } from "../../src/types.js";
 
-describe("AntlrFacade API", () => {
+describe("AntlrFacade", () => {
     const parserFile = "tests/backend/test-data/TParser.g4";
     const lexerFile = "tests/backend/test-data/TLexer.g4";
     const combinedFile = "tests/backend/test-data/t.g4";

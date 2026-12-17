@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AntlrFacade } from "../../src/backend/facade.js";
 import { IRuleMappings } from "../../src/types.js";
 
-describe.skip("Sentence Generation", () => {
+describe.skip("SentenceGenerator", () => {
     const backend = new AntlrFacade(".", process.cwd()); // Search path is cwd for this test.
 
     /**

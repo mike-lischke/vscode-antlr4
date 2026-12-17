@@ -105,7 +105,7 @@ export class SemanticListener extends ANTLRv4ParserListener {
         } else {
             // Otherwise we haven't come across this symbol yet.
             this.seenSymbols.set(name, tokenRef.symbol);
-            void this.resolveAndReportDuplicate(name, tokenRef);
+            this.resolveAndReportDuplicate(name, tokenRef);
         }
     };
 
@@ -123,7 +123,7 @@ export class SemanticListener extends ANTLRv4ParserListener {
             this.reportDuplicateSymbol(name, ruleRef.symbol, seenSymbol);
         } else {
             this.seenSymbols.set(name, ruleRef.symbol);
-            void this.resolveAndReportDuplicate(name, ruleRef);
+            this.resolveAndReportDuplicate(name, ruleRef);
         }
     };
 
@@ -192,10 +192,10 @@ export class SemanticListener extends ANTLRv4ParserListener {
         this.diagnostics.push(entry);
     }
 
-    private async resolveAndReportDuplicate(name: string, ruleRef: TerminalNode): Promise<void> {
+    private resolveAndReportDuplicate(name: string, ruleRef: TerminalNode): void {
         // Check if there are dependencies which already have this symbol, expressed by the fact
         // that the found symbol is not defined in the main symbol table.
-        const symbol = await this.symbolTable.resolve(name);
+        const symbol = this.symbolTable.resolveSync(name);
         if (symbol) {
             if (symbol.root !== this.symbolTable) {
                 let start: Token | null = null;
@@ -207,6 +207,5 @@ export class SemanticListener extends ANTLRv4ParserListener {
                 this.reportDuplicateSymbol(name, ruleRef.symbol, start ?? undefined);
             }
         }
-
     }
 }

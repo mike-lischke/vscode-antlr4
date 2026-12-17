@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 
 import { AntlrFacade } from "../../src/backend/facade.js";
 
-describe("Debugger", () => {
+describe("GrammarDebugger", () => {
     const backend = new AntlrFacade(".", process.cwd()); // Search path is cwd for this test.
 
     it("Run interpreter", async () => {

@@ -5,19 +5,23 @@
 
 interface IWaiter<T> {
     timeout: ReturnType<typeof setTimeout> | null;
-    resolve: (noRemove: boolean, value?: T) => void;
+    resolve: (noRemove: boolean, value?: T, timedOut?: boolean) => void;
 }
 
-type SignalResult<T> = T extends undefined ? boolean : T extends void ? boolean : T;
+type SemaphoreResult<T> = T extends undefined ? boolean : T;
 
 /**
- * A class that allows signal and wait operations.
+ * A class that implements a semaphore behavior, which allows multiple consumers to wait for an event.
+ * Useful for code that needs to wait for a specific condition.
  *
  * @param T The type of the value that is passed to the waiters.
  */
-export class Signal<T = void> {
+export class Semaphore<T = void> {
+    // Indicates whether the semaphore is done (no more waiters will be accepted).
+    private done = false;
+
     // The list of waiters (promises) that are waiting for a notification.
-    #waiters: Array<IWaiter<T>> = [];
+    private waiters: Array<IWaiter<T>> = [];
 
     /**
      * Adds a new waiter to the semaphore, to be notified when one of the notification methods is called.
@@ -27,12 +31,16 @@ export class Signal<T = void> {
      * @returns A promise that resolves to true if triggered by a notification, otherwise false (in case of a timeout).
      *          If a value was specified in the notification, the promise resolves to that value.
      */
-    public wait(timeout?: number): Promise<SignalResult<T>> {
+    public wait(timeout?: number): Promise<SemaphoreResult<T>> {
+        if (this.done) {
+            return Promise.resolve(true as SemaphoreResult<T>);
+        }
+
         const waiter: IWaiter<T> = { timeout: null, resolve: () => { /**/ } };
-        this.#waiters.push(waiter);
-        const promise = new Promise<SignalResult<T>>((resolve) => {
+        this.waiters.push(waiter);
+        const promise = new Promise<SemaphoreResult<T>>((resolve) => {
             let resolved = false;
-            waiter.resolve = (noRemove: boolean, value?: T) => {
+            waiter.resolve = (noRemove: boolean, value?: T, timedOut = false) => {
                 if (resolved) {
                     return;
                 }
@@ -44,16 +52,18 @@ export class Signal<T = void> {
                 }
 
                 if (!noRemove) {
-                    const pos = this.#waiters.indexOf(waiter);
+                    const pos = this.waiters.indexOf(waiter);
                     if (pos > -1) {
-                        this.#waiters.splice(pos, 1);
+                        this.waiters.splice(pos, 1);
                     }
                 }
 
-                if (value === undefined) {
-                    resolve(true as SignalResult<T>);
+                if (timedOut) {
+                    resolve(false as SemaphoreResult<T>);
+                } else if (value === undefined) {
+                    resolve(true as SemaphoreResult<T>);
                 } else {
-                    resolve(value as SignalResult<T>);
+                    resolve(value as SemaphoreResult<T>);
                 }
             };
         });
@@ -61,7 +71,7 @@ export class Signal<T = void> {
         if (timeout !== undefined && timeout > 0 && isFinite(timeout)) {
             waiter.timeout = setTimeout(() => {
                 waiter.timeout = null;
-                waiter.resolve(false);
+                waiter.resolve(false, undefined, true);
             }, timeout);
         }
 
@@ -74,8 +84,10 @@ export class Signal<T = void> {
      * @param value An optional value that is passed to the waiter.
      */
     public notify(value?: T): void {
-        const waiter = this.#waiters.pop();
+        const waiter = this.waiters.pop();
         waiter?.resolve(true, value);
+
+        this.done = this.waiters.length === 0;
     }
 
     /**
@@ -84,12 +96,14 @@ export class Signal<T = void> {
      * @param value An optional value that is passed to the waiters.
      */
     public notifyAll(value?: T): void {
-        const list = this.#waiters.reverse();
-        this.#waiters = [];
+        const list = this.waiters.reverse();
+        this.waiters = [];
 
         let waiter;
         while ((waiter = list.pop()) !== undefined) {
             waiter.resolve(true, value);
         }
+
+        this.done = true;
     }
 }

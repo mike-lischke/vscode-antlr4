@@ -23,11 +23,7 @@ export class GrammarLexerInterpreter extends LexerInterpreter {
         super(grammarFileName, lexerData.vocabulary, lexerData.ruleNames, lexerData.channels, lexerData.modes,
             lexerData.atn, input);
 
-        this.mainContext.symbolTable.getNestedSymbolsOfType(LexerPredicateSymbol).then((symbols) => {
-            this.predicates = symbols;
-        }).catch(() => {
-            this.predicates = [];
-        });
+        this.predicates = this.mainContext.symbolTable.getNestedSymbolsOfTypeSync(LexerPredicateSymbol);
     }
 
     public override sempred(_localctx: ParserRuleContext | null, ruleIndex: number, predIndex: number): boolean {

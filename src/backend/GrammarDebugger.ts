@@ -144,6 +144,7 @@ export class GrammarDebugger extends EventEmitter {
                 this.sendEvent("error", reason);
             });*/
             this.parseTree = this.parser.parse(startRuleIndex);
+            this.sendEvent("end");
         } else {
             this.breakPoints.forEach((breakPoint) => {
                 this.validateBreakPoint(breakPoint);
@@ -312,7 +313,7 @@ export class GrammarDebugger extends EventEmitter {
      * @returns A string representation of the stack frame.
      */
     public getStackInfo(index: number): string {
-        if (!this.parser || index < 0 || index > this.parser.callStack.length) {
+        if (!this.parser || index < 0 || index >= this.parser.callStack.length) {
             return "Invalid Stack Frame";
         }
         const frame = this.parser.callStack[this.parser.callStack.length - index - 1];
@@ -322,7 +323,7 @@ export class GrammarDebugger extends EventEmitter {
 
     public async getVariables(index: number): Promise<Array<[string, string]>> {
         const result: Array<[string, string]> = [];
-        if (!this.parser || index < 0 || index > this.parser.callStack.length) {
+        if (!this.parser || index < 0 || index >= this.parser.callStack.length) {
             return [];
         }
         const frame = this.parser.callStack[this.parser.callStack.length - index - 1];

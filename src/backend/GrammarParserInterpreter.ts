@@ -56,11 +56,7 @@ export class GrammarParserInterpreter extends ParserInterpreter {
 
         super(mainContext.fileName, parserData.vocabulary, parserData.ruleNames, parserData.atn, input);
 
-        this.mainContext.symbolTable.getNestedSymbolsOfType(ParserPredicateSymbol).then((symbols) => {
-            this.predicates = symbols;
-        }).catch(() => {
-            this.predicates = [];
-        });
+        this.predicates = this.mainContext.symbolTable.getNestedSymbolsOfTypeSync(ParserPredicateSymbol);
 
     }
 

@@ -19,7 +19,7 @@ import { GrammarDebugger, IGrammarBreakPoint } from "../backend/GrammarDebugger.
 import { ParseTreeProvider } from "./webviews/ParseTreeProvider.js";
 import { AntlrFacade } from "../backend/facade.js";
 import { IParseTreeNode } from "../types.js";
-import { Signal } from "./Signal.js";
+import { Semaphore } from "./Semaphore.js";
 
 /**
  * Interface that reflects the arguments as specified in package.json.
@@ -53,7 +53,7 @@ export class AntlrDebugSession extends DebugSession {
 
     private debugger: GrammarDebugger | undefined;
     private parseTreeProvider?: ParseTreeProvider;
-    private configurationDone = new Signal();
+    private configurationDone = new Semaphore<boolean>();
 
     private showTextualParseTree = false;
     private showGraphicalParseTree = false;
@@ -140,6 +140,7 @@ export class AntlrDebugSession extends DebugSession {
                 void window.showInformationMessage(
                     "Cannot find file for semantic predicate evaluation. No evaluation will take place.",
                 );
+                args.actionFile = "";
             }
         }
 
@@ -334,21 +335,31 @@ export class AntlrDebugSession extends DebugSession {
     protected override scopesRequest(response: DebugProtocol.ScopesResponse,
         args: DebugProtocol.ScopesArguments): void {
         // Cache a few values that stay the same during a single request for scopes and variables.
-        if (this.debugger) {
-            this.tokens = this.debugger.tokenList;
-            this.debugger.getVariables(args.frameId).then((values) => {
-                this.variables = values;
-                const scopes: Scope[] = [];
-                scopes.push(new Scope("Globals", varRef.globals, true));
-                //scopes.push(new Scope(this.debugger.getStackInfo(args.frameId), VarRef.Context, false));
-                response.body = {
-                    scopes,
-                };
-                this.sendResponse(response);
-            }).catch(() => {
-                this.sendResponse(response);
-            });
+        if (!this.debugger) {
+            response.body = {
+                scopes: [],
+            };
+            this.sendResponse(response);
+
+            return;
         }
+
+        this.tokens = this.debugger.tokenList;
+        this.debugger.getVariables(args.frameId).then((values) => {
+            this.variables = values;
+            const scopes: Scope[] = [];
+            scopes.push(new Scope("Globals", varRef.globals, true));
+            //scopes.push(new Scope(this.debugger.getStackInfo(args.frameId), VarRef.Context, false));
+            response.body = {
+                scopes,
+            };
+            this.sendResponse(response);
+        }).catch(() => {
+            response.body = {
+                scopes: [],
+            };
+            this.sendResponse(response);
+        });
     }
 
     protected override variablesRequest(response: DebugProtocol.VariablesResponse,

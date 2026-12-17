@@ -40,7 +40,7 @@ redirection or heredocs. Shell commands run the project's tooling only. The rule
   `SentenceGenerator`, `SVGGenerator`, `Unicode`, `InterpreterDataReader` and `parser-symbols/` support it.
 - `src/frontend/` contains the VS Code-facing layer: providers (hover, definition, document symbols, code lens,
   completion, formatting, rename, references), tree data providers (imports, symbols, channels, modes, actions), the
-  debug adapter (`AntlrDebugAdapter`), `FrontendUtils`, `Log`, `Signal`, `ProgressIndicator` and `webviews/` panel
+  debug adapter (`AntlrDebugAdapter`), `FrontendUtils`, `Log`, `Semaphore`, `ProgressIndicator` and `webviews/` panel
   providers.
 - `src/webview-scripts/` is the browser-side TypeScript for the webviews: ATN graph renderer, call graph renderer,
   parse tree renderer, graph export and shared webview types. The providers load the Vite-bundled scripts from
@@ -126,7 +126,7 @@ Follow `eslint.config.mjs` and `tsconfig.json`; the rules below capture what the
 - Declare fields before constructors and constructors before methods; static members before instance members; keep
   overloads adjacent (`@typescript-eslint/member-ordering`).
 - Every member carries an explicit accessibility modifier (`public`, `protected`, `private`); `#private` fields are
-  fine for hard runtime encapsulation (see `Log.ts`, `Signal.ts`). Do not prefix identifiers with `_`; a leading
+  fine for hard runtime encapsulation (see `Log.ts`). Do not prefix identifiers with `_`; a leading
   underscore is only for parameters that must stay in a signature although they are unused.
 - The active lint configuration is the flat `eslint.config.mjs`. `eslint.config.js` was replaced by it; do not add
   another ESLint configuration.

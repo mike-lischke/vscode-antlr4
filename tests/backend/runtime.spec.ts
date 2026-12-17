@@ -17,6 +17,7 @@ describe("Runtime interpreters", () => {
     const lexerFile = "tests/backend/test-data/TLexer.g4";
     const sentencesFile = "tests/backend/test-data/sentences.g4";
     const debuggerFile = "tests/backend/test-data/debugger.g4";
+    const lexerPredicateFile = "tests/backend/test-data/lexerPredicate.g4";
     const actionFile = "tests/backend/test-data/actions.js";
 
     const settle = (): Promise<void> => {
@@ -31,6 +32,7 @@ describe("Runtime interpreters", () => {
         await backend.generate(lexerFile, { outputDir, loadOnly: true });
         await backend.generate(sentencesFile, { outputDir, language: "CSharp" });
         await backend.generate(debuggerFile, { outputDir, language: "CSharp" });
+        await backend.generate(lexerPredicateFile, { outputDir, language: "CSharp" });
     }, 30000);
 
     afterAll(() => {
@@ -38,6 +40,7 @@ describe("Runtime interpreters", () => {
         backend.releaseGrammar(lexerFile);
         backend.releaseGrammar(sentencesFile);
         backend.releaseGrammar(debuggerFile);
+        backend.releaseGrammar(lexerPredicateFile);
         fs.rmSync(outputDir, { recursive: true, force: true });
     });
 
@@ -85,6 +88,8 @@ describe("Runtime interpreters", () => {
             ["EOF"], "Lexer error (1, 1): token recognition error at: '`'\n",
         ]);
         expect(backend.lexTestInput(lexerFile, "")).toEqual([["EOF"], ""]);
+        expect(backend.lexTestInput(lexerPredicateFile, "a")).toEqual([["A", "EOF"], ""]);
+        expect(backend.lexTestInput(lexerPredicateFile, "a", actionFile)).toEqual([["B", "EOF"], ""]);
     });
 
     it("Runs the parser interpreter", () => {
@@ -99,6 +104,7 @@ describe("Runtime interpreters", () => {
         ]);
         expect(backend.parseTestInput(debuggerFile, "(1)", "start")).toEqual([]);
         expect(backend.parseTestInput(debuggerFile, "(", "start")).toHaveLength(1);
+        expect(backend.parseTestInput(debuggerFile, "(1)", "start", actionFile)).not.toEqual([]);
 
         // A split parser context has no lexer data of its own.
         expect(backend.parseTestInput(parserFile, "a = b;", "stat")).toEqual(["No interpreter data available"]);
@@ -295,6 +301,7 @@ describe("Runtime interpreters", () => {
         expect(debuggerInstance.currentTokenIndex).toBe(0);
         expect(debuggerInstance.getStackInfo(0)).toBe("Context value");
         expect(debuggerInstance.getStackInfo(1)).toBe("Context start");
+        expect(debuggerInstance.getStackInfo(2)).toBe("Invalid Stack Frame");
         expect(debuggerInstance.getStackInfo(5)).toBe("Invalid Stack Frame");
         expect(debuggerInstance.currentParseTree?.name).toBe("start");
         events.length = 0;
@@ -340,16 +347,25 @@ describe("Runtime interpreters", () => {
             return child.name;
         })).toEqual(["value"]);
         expect(await debuggerInstance.getVariables(0)).toEqual([]);
+        expect(await debuggerInstance.getVariables(1)).toEqual([]);
+        expect(debuggerInstance.getStackInfo(1)).toBe("Invalid Stack Frame");
     });
 
-    it("Parses input in the debugger without stopping", () => {
+    it("Parses input in the debugger without stopping", async () => {
         const debuggerInstance = backend.createDebugger(debuggerFile, "", outputDir);
         expect(debuggerInstance).toBeDefined();
         if (!debuggerInstance) {
             return;
         }
 
+        const events: string[] = [];
+        debuggerInstance.on("end", () => {
+            events.push("end");
+        });
+
         debuggerInstance.start(0, "(1)", true);
+        await settle();
+        expect(events).toEqual(["end"]);
         expect(debuggerInstance.errorCount).toBe(0);
         expect(debuggerInstance.tokenList.map((token) => {
             return token.text;
