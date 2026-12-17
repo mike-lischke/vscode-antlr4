@@ -25,6 +25,8 @@ export type IWebviewMessage = Record<string, unknown>;
  */
 export class WebviewProvider {
     private static readonly graphTypes = new Set(["rrd", "atn", "call-graph", "parse-tree"]);
+    private static readonly webviewSources = new Map<WebviewPanel, Uri>();
+    private static activeWebviewPanel: WebviewPanel | undefined;
 
     protected currentRule: string | undefined;
     protected currentRuleIndex: number | undefined;
@@ -34,6 +36,32 @@ export class WebviewProvider {
 
     public constructor(protected backend: AntlrFacade, protected context: ExtensionContext) { }
 
+    public static getActiveGrammarUri(): Uri | undefined {
+        const activePanel = WebviewProvider.activeWebviewPanel;
+        if (activePanel) {
+            return WebviewProvider.webviewSources.get(activePanel);
+        }
+
+        const sources = new Map<string, Uri>();
+        for (const [panel, uri] of WebviewProvider.webviewSources) {
+            if (panel.visible) {
+                sources.set(uri.toString(), uri);
+            }
+        }
+
+        if (sources.size === 0) {
+            for (const uri of WebviewProvider.webviewSources.values()) {
+                sources.set(uri.toString(), uri);
+            }
+        }
+
+        if (sources.size === 1) {
+            return sources.values().next().value;
+        }
+
+        return undefined;
+    }
+
     public showWebview(uri: Uri, options: IWebviewShowOptions): void {
         const uriString = uri.toString();
 
@@ -41,6 +69,7 @@ export class WebviewProvider {
             const [existingPanel] = this.webViewMap.get(uriString)!;
             existingPanel.title = options.title;
             this.webViewMap.set(uriString, [existingPanel, options]);
+            existingPanel.reveal(undefined, false);
             if (!this.updateContent(uri)) {
                 existingPanel.webview.html = this.generateContent(existingPanel.webview, uri, options);
             }
@@ -53,12 +82,30 @@ export class WebviewProvider {
             retainContextWhenHidden: true,
         });
         this.webViewMap.set(uriString, [panel, options]);
+        WebviewProvider.webviewSources.set(panel, uri);
+        if (panel.active) {
+            WebviewProvider.activeWebviewPanel = panel;
+        }
+
+        const stateListener = panel.onDidChangeViewState((event) => {
+            if (event.webviewPanel.active) {
+                WebviewProvider.activeWebviewPanel = event.webviewPanel;
+            } else if (WebviewProvider.activeWebviewPanel === event.webviewPanel) {
+                WebviewProvider.activeWebviewPanel = undefined;
+            }
+        });
 
         panel.onDidDispose(() => {
+            stateListener.dispose();
             this.webViewMap.delete(uriString);
+            WebviewProvider.webviewSources.delete(panel);
+            if (WebviewProvider.activeWebviewPanel === panel) {
+                WebviewProvider.activeWebviewPanel = undefined;
+            }
         });
 
         panel.webview.html = this.generateContent(panel.webview, uri, options);
+        panel.reveal(undefined, false);
 
         const messageListener = panel.webview.onDidReceiveMessage((message: IWebviewMessage) => {
             if (this.handleMessage(message)) {
@@ -217,6 +264,17 @@ export class WebviewProvider {
                 panel.webview.html = this.generateContent(panel.webview, editor.document.uri, options);
             }
         }
+    }
+
+    public revealWebview(uri: Uri): boolean {
+        const entry = this.webViewMap.get(uri.toString());
+        if (!entry) {
+            return false;
+        }
+
+        entry[0].reveal(undefined, false);
+
+        return true;
     }
 
     protected generateContent(_webview: Webview, _source: Uri, _options: IWebviewShowOptions): string {

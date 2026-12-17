@@ -7,3 +7,4 @@ vscode-antlr4-*.vsix
 src/parser/ANTLRv4*
 *.tsbuildinfo
 *.tgz
+.vscode/numbered-bookmarks.json

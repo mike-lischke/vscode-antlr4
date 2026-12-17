@@ -614,10 +614,13 @@ export class AntlrDebugSession extends DebugSession {
                 }
             }
 
+            const grammarUri = Uri.file(grammar);
             if (this.showGraphicalParseTree) {
-                this.parseTreeProvider?.showWebview(Uri.file(grammar), {
+                this.parseTreeProvider?.showWebview(grammarUri, {
                     title: "Parse Tree: " + path.basename(grammar),
                 });
+            } else if (this.parseTreeProvider?.revealWebview(grammarUri)) {
+                this.parseTreeProvider.updateContent(grammarUri);
             }
 
             this.sendEvent(new TerminatedEvent());
