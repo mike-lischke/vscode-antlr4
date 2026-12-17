@@ -250,13 +250,15 @@ export class WebviewProvider {
         ];
 
         const defaults = baseStyles.map((link) => {
-            return `<link rel="stylesheet" type="text/css" href="${link}">`;
+            return `<link rel="stylesheet" type="text/css" href="${this.escapeHtml(link)}">`;
         }).join("\n");
 
         const paths = workspace.getConfiguration("antlr4").customCSS as string | string[];
         if (paths && Array.isArray(paths) && paths.length > 0) {
             return defaults + "\n" + paths.map((stylePath) => {
-                return `<link rel="stylesheet" href="${webView.asWebviewUri(Uri.parse(stylePath)).toString()}" ` +
+                const href = webView.asWebviewUri(Uri.parse(stylePath)).toString();
+
+                return `<link rel="stylesheet" href="${this.escapeHtml(href)}" ` +
                     "type=\"text/css\" media=\"screen\" />";
             }).join("\n");
         }
@@ -266,8 +268,30 @@ export class WebviewProvider {
 
     protected getScripts(nonce: string, scripts: string[]): string {
         return scripts.map((source) => {
-            return `<script type="module" src="${source}" nonce="${nonce}"></script>`;
+            return `<script type="module" src="${this.escapeHtml(source)}" nonce="${nonce}"></script>`;
         }).join("\n");
+    }
+
+    protected escapeHtml(value: string): string {
+        return value
+            .replaceAll("&", "&amp;")
+            .replaceAll("<", "&lt;")
+            .replaceAll(">", "&gt;")
+            .replaceAll("\"", "&quot;")
+            .replaceAll("'", "&#39;");
+    }
+
+    protected serializeForScript(value: unknown): string {
+        if (value === undefined) {
+            return "null";
+        }
+
+        const serialized = JSON.stringify(value);
+
+        return serialized
+            .replace(/</g, "\\u003c")
+            .replace(/\u2028/g, "\\u2028")
+            .replace(/\u2029/g, "\\u2029");
     }
 
     protected generateNonce(): string {

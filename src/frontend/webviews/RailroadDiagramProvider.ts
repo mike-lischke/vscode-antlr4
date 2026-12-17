@@ -71,7 +71,8 @@ export class RailroadDiagramProvider extends WebviewProvider {
             diagram += `
                 <div class="header">
                     <div class="graphTitle rrd-graph-color">RRD</div>
-                    <div class="saveHTMLButton" onClick="graphExport.exportToHTML('rrd', '${baseName}');"
+                    <div class="saveHTMLButton" data-name="${this.escapeHtml(baseName)}"
+                        onClick="graphExport.exportToHTML('rrd', this.dataset.name);"
                         title="Save all diagrams to an HTML page"
                     >
                     </div>
@@ -98,15 +99,20 @@ export class RailroadDiagramProvider extends WebviewProvider {
                     || symbol.kind === SymbolKind.ParserRule
                     || symbol.kind === SymbolKind.FragmentLexerToken) {
                     const [code, wrapped] = this.backend.getRRDScript(fileName, symbol.name, stripPattern, wrapAfter);
-                    const name = symbol.name;
+                    const name = this.serializeForScript(symbol.name);
 
                     diagram += `Options.INTERNAL_ALIGNMENT = ${wrapped ? "'left'" : "'center'"};
-                        const ${name} = document.createElement("h3"); ${name}.textContent = ` +
-                        `"${symbol.name}"; ${name}.id = "${name}"; parent.appendChild(${name});
-                        const ${name}SVG = ${code}.addTo(parent);
-                        ${name}SVG.setAttribute("id", "${name}");
-                        ${name}SVG.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-                        ${name}SVG.setAttribute("xmlns:xlink", "http://www.w3.org/1999/xlink");
+                        {
+                            const name = ${name};
+                            const heading = document.createElement("h3");
+                            heading.textContent = name;
+                            heading.id = name;
+                            parent.appendChild(heading);
+                            const svg = ${code}.addTo(parent);
+                            svg.setAttribute("id", name);
+                            svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+                            svg.setAttribute("xmlns:xlink", "http://www.w3.org/1999/xlink");
+                        }
                         `;
                 }
             }
@@ -117,11 +123,12 @@ export class RailroadDiagramProvider extends WebviewProvider {
             diagram += `
                 <div class="header">
                     <div class="graphTitle rrd-graph-color">RRD</div>
-                    <div class="saveSVGButton" onClick="graphExport.exportToSVG('rrd', '${this.currentRule}');"
+                    <div class="saveSVGButton" data-name="${this.escapeHtml(this.currentRule)}"
+                        onClick="graphExport.exportToSVG('rrd', this.dataset.name);"
                         title="Save this diagram to an SVG file"
                     ></div>
 
-                    <label class="ruleLabel">${this.currentRule}</label>
+                    <label class="ruleLabel">${this.escapeHtml(this.currentRule)}</label>
                     <div class="badge" title="The index of this rule in the grammar">${this.currentRuleIndex}</div>
                 </div>
                 <div id="container">

@@ -161,7 +161,8 @@ export class SVGGenerator extends ANTLRv4ParserVisitor<string> {
                 return this.visitLexerAltList(ctx.lexerBlock()!.lexerAltList());
             }
         } else if (ctx.QUESTION()) {
-            return "new Comment('" + ctx.actionBlock()!.getText() + "?', { cls: 'rrd-predicate' })";
+            return "new Comment('" + this.escapeText(ctx.actionBlock()!.getText()) +
+                "?', { cls: 'rrd-predicate' })";
         } else {
             return "new Comment('{ action code }')";
         }
@@ -241,14 +242,15 @@ export class SVGGenerator extends ANTLRv4ParserVisitor<string> {
         } else if (ctx.ebnf()) {
             return this.visitEbnf(ctx.ebnf()!);
         } else if (ctx.QUESTION()) {
-            return "new Comment('" + ctx.actionBlock()!.getText() + "?', { cls: 'rrd-predicate' })";
+            return "new Comment('" + this.escapeText(ctx.actionBlock()!.getText()) +
+                "?', { cls: 'rrd-predicate' })";
         } else {
             return "new Comment('{ action code }')";
         }
     };
 
     public override visitElementOptions = (ctx: ElementOptionsContext): string => {
-        return "new Comment('" + ctx.getText() + "')";
+        return "new Comment('" + this.escapeText(ctx.getText()) + "')";
     };
 
     public override visitLabeledElement = (ctx: LabeledElementContext): string => {
@@ -383,14 +385,14 @@ export class SVGGenerator extends ANTLRv4ParserVisitor<string> {
             }
 
             case ANTLRv4Lexer.TOKEN_REF: {
-                const content = node.getText().replace(this.#stripPattern, "");
+                const content = this.escapeText(node.getText()).replace(this.#stripPattern, "");
                 this.#nestedCharLength = content.length;
 
                 return `new Terminal('${content}')`;
             }
 
             default: {
-                const content = node.getText().replace(this.#stripPattern, "");
+                const content = this.escapeText(node.getText()).replace(this.#stripPattern, "");
                 this.#nestedCharLength = content.length;
 
                 return `new NonTerminal('${content}')`;
@@ -403,13 +405,22 @@ export class SVGGenerator extends ANTLRv4ParserVisitor<string> {
     }
 
     private escapeTerminal(node: TerminalNode): string {
-        // Escape the backslashes.
-        let text = node.getText().replace(/\\/g, "\\\\");
+        return this.escapeText(node.getText());
+    }
 
-        // Escape the quotes.
-        text = text.replace(/'/g, "\\'");
+    private escapeText(text: string): string {
+        let result = text
+            .replace(/\\/g, "\\\\")
+            .replace(/'/g, "\\'")
+            .replace(/\r/g, "\\r")
+            .replace(/\n/g, "\\n")
+            .replace(/\u2028/g, "\\u2028")
+            .replace(/\u2029/g, "\\u2029");
 
-        return text;
+        // Prevent text from terminating the inline script element.
+        result = result.replace(/<(?=\/|!)/g, "\\u003c");
+
+        return result;
     }
 
 }

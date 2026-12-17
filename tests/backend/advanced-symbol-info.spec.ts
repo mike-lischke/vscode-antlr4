@@ -57,4 +57,19 @@ describe("Advanced Symbol Information", () => {
             expect(element.literals.has("return")).toBeTruthy();
         }
     });
+
+    it("Escapes grammar text in RRD scripts", () => {
+        const file = "tests/backend/test-data/rrdEscaping.g4";
+        backend.loadGrammar(file, "grammar rrdEscaping;\n" +
+            "start: { value === '</script>' && value !== 'a' }? 'a';\n");
+
+        try {
+            const [diagram] = backend.getRRDScript(file, "start", new RegExp("$^"), 0);
+            expect(diagram).toContain("\\u003c/script>");
+            expect(diagram).toContain("\\'a\\'");
+            expect(diagram).not.toContain("</script>");
+        } finally {
+            backend.releaseGrammar(file);
+        }
+    });
 });

@@ -80,7 +80,8 @@ export class ATNGraphProvider extends WebviewProvider {
                 <body>
                     <div class="header">
                         <span class="graphTitle atn-graph-color">ATN</span>
-                        <div class="saveSVGButton" onClick="graphExport.exportToSVG('atn', '${name}');"
+                        <div class="saveSVGButton" data-name="${this.escapeHtml(name)}"
+                            onClick="graphExport.exportToSVG('atn', this.dataset.name);"
                             title="Save this diagram to an SVG file"
                         ></div>
                         <div onClick="atnGraphRenderer.resetTransformation();"
@@ -89,7 +90,7 @@ export class ATNGraphProvider extends WebviewProvider {
                                 vertical-align: middle; margin-left: 8px;"
                         >↺</div>
 
-                        <label class="ruleLabel">${name}</label>
+                        <label class="ruleLabel">${this.escapeHtml(name)}</label>
                         <div class="badge" title="The index of this rule in the grammar">${this.currentRuleIndex}</div>
                     </div>
 
@@ -134,7 +135,7 @@ export class ATNGraphProvider extends WebviewProvider {
 
                         graphExport = new GraphExport();
                         atnGraphRenderer = new ATNGraphRenderer(vscode);
-                        atnGraphRenderer.render(${JSON.stringify(graphData)});
+                        atnGraphRenderer.render(${this.serializeForScript(graphData)});
                     </script>
                 </body>
             </html>
@@ -170,11 +171,14 @@ export class ATNGraphProvider extends WebviewProvider {
         }
 
         const saveMessage = message as IATNStateSaveMessage;
+        if (typeof saveMessage.filePath !== "string") {
+            return true;
+        }
 
         // This is the bounce back from the script code for our call to `cacheATNLayout` triggered from
         // the `update()` function.
-        const hash = FrontendUtils.hashForPath(saveMessage.uri.fsPath);
-        const basePath = path.dirname(saveMessage.uri.fsPath);
+        const hash = FrontendUtils.hashForPath(saveMessage.filePath);
+        const basePath = path.dirname(saveMessage.filePath);
         const atnCachePath = path.join(basePath, ".antlr/cache");
 
         let fileEntry = ATNGraphProvider.cachedATNTransformations[hash];
@@ -205,7 +209,7 @@ export class ATNGraphProvider extends WebviewProvider {
             fs.writeFileSync(path.join(atnCachePath, hash + ".atn"), JSON.stringify(fileEntry),
                 { encoding: "utf-8" });
         } catch {
-            void window.showErrorMessage(`Couldn't write ATN state data for: ${saveMessage.uri.fsPath} (${hash})`);
+            void window.showErrorMessage(`Couldn't write ATN state data for: ${saveMessage.filePath} (${hash})`);
         }
 
         return true;
@@ -299,7 +303,7 @@ export class ATNGraphProvider extends WebviewProvider {
         }
 
         const result = {
-            uri,
+            filePath: uri.fsPath,
             ruleName,
             maxLabelCount,
             graphData,

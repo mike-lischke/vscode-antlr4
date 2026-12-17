@@ -80,7 +80,8 @@ export class ParseTreeProvider extends WebviewProvider implements IDebuggerConsu
                                 vertical-align: middle;">+</span>
                         </a>&nbsp;&nbsp;
                         Save to SVG
-                        <a onClick="graphExport.exportToSVG('parse-tree', '${basename(uri.fsPath)}');">
+                        <a data-name="${this.escapeHtml(basename(uri.fsPath))}"
+                            onClick="graphExport.exportToSVG('parse-tree', this.dataset.name);">
                             <span class="parse-tree-save-image" />
                         </a>
                     </span>
@@ -108,7 +109,7 @@ export class ParseTreeProvider extends WebviewProvider implements IDebuggerConsu
                     graphExport = new GraphExport();
 
                     parseTreeRenderer.loadNewTree({
-                        parseTreeData: ${JSON.stringify(graph)},
+                        parseTreeData: ${this.serializeForScript(graph)},
                         useCluster: ${clustered.toString()},
                         horizontal: ${horizontal.toString()},
                         width: 1000,

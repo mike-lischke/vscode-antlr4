@@ -121,15 +121,9 @@ export class ExtensionHost {
         for (const document of workspace.textDocuments) {
             if (FrontendUtils.isGrammarFile(document)) {
                 const antlrPath = path.join(path.dirname(document.fileName), ".antlr");
-                try {
-                    void this.backend.generate(document.fileName,
-                        { outputDir: antlrPath, loadOnly: true, generateIfNeeded: !doNotGenerate });
-                    ATNGraphProvider.addStatesForGrammar(antlrPath, document.fileName);
-
-                    this.processDiagnostic(document);
-                } catch (error) {
+                void this.initializeDocument(document, antlrPath, !doNotGenerate).catch((error: unknown) => {
                     Log.error([error]);
-                }
+                });
             }
         }
     }
@@ -272,6 +266,12 @@ export class ExtensionHost {
 
         context.subscriptions.push(workspace.onDidCloseTextDocument((document: TextDocument) => {
             if (FrontendUtils.isGrammarFile(document)) {
+                const timer = this.changeTimers.get(document.fileName);
+                if (timer) {
+                    clearTimeout(timer);
+                    this.changeTimers.delete(document.fileName);
+                }
+
                 this.backend.releaseGrammar(document.fileName);
                 this.diagnosticCollection.set(document.uri, []);
             }
@@ -290,12 +290,7 @@ export class ExtensionHost {
 
                 this.changeTimers.set(fileName, setTimeout(() => {
                     this.changeTimers.delete(fileName);
-                    this.backend.reparse(fileName);
-
-                    this.diagramProvider.update(window.activeTextEditor!);
-                    this.callGraphProvider.update(window.activeTextEditor!);
-                    this.processDiagnostic(event.document);
-                    this.codeLensProvider.refresh();
+                    this.processDocumentUpdate(event.document);
                 }, 300));
             }
         }));
@@ -305,6 +300,8 @@ export class ExtensionHost {
                 const timer = this.changeTimers.get(document.fileName);
                 if (timer) {
                     clearTimeout(timer);
+                    this.changeTimers.delete(document.fileName);
+                    this.processDocumentUpdate(document);
                 }
 
                 this.regenerateBackgroundData(document);
@@ -332,6 +329,46 @@ export class ExtensionHost {
                 Log.updateLogLevel(level);
             }
         }));
+    }
+
+    private async initializeDocument(document: TextDocument, antlrPath: string,
+        generateIfNeeded: boolean): Promise<void> {
+        try {
+            await this.backend.generate(document.fileName, {
+                outputDir: antlrPath,
+                loadOnly: true,
+                generateIfNeeded,
+            });
+
+            ATNGraphProvider.addStatesForGrammar(antlrPath, document.fileName);
+        } catch (error) {
+            Log.error([error]);
+        } finally {
+            this.processDiagnostic(document);
+        }
+    }
+
+    private findEditor(document: TextDocument): TextEditor | undefined {
+        if (window.activeTextEditor?.document.fileName === document.fileName) {
+            return window.activeTextEditor;
+        }
+
+        return window.visibleTextEditors.find((editor) => {
+            return editor.document.fileName === document.fileName;
+        });
+    }
+
+    private processDocumentUpdate(document: TextDocument): void {
+        this.backend.reparse(document.fileName);
+
+        const editor = this.findEditor(document);
+        if (editor) {
+            this.diagramProvider.update(editor);
+            this.callGraphProvider.update(editor);
+        }
+
+        this.processDiagnostic(document);
+        this.codeLensProvider.refresh();
     }
 
     /**

@@ -5,8 +5,6 @@
 
 // Types for use in webview modules.
 
-import type { Uri } from "vscode";
-
 import type { SimulationLinkDatum, SimulationNodeDatum } from "d3";
 import type { SymbolKind } from "../types.js";
 
@@ -82,7 +80,7 @@ export interface IParseTreeNode {
 }
 
 export interface IATNGraphRendererData {
-    uri: Uri;
+    filePath: string;
     ruleName?: string;
     maxLabelCount: number;
     graphData?: IATNGraphData;
@@ -99,7 +97,7 @@ export interface IATNGraphUpdateMessageData {
 export interface IATNStateSaveMessage extends IWebviewMessage {
     command: "saveATNState";
     nodes: IATNGraphLayoutNode[];
-    uri: Uri;
+    filePath: string;
     rule: string;
     transform: d3.ZoomTransform;
 }

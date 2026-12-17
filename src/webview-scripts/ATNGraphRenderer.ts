@@ -3,8 +3,6 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
-import type { Uri } from "vscode";
-
 import type {
     IATNGraphData, IATNNode, IATNGraphLayoutNode, IATNLink, IATNGraphLayoutLink, IATNGraphRendererData, IVSCode,
     IATNGraphUpdateMessageData, IATNStateSaveMessage,
@@ -63,7 +61,7 @@ export class ATNGraphRenderer {
     private linkLabels!: ATNLinkTextSelection;
     private simulation!: d3.Simulation<IATNGraphLayoutNode, undefined>;
 
-    private uri!: Uri;
+    private filePath!: string;
     private ruleName!: string;
     private currentNodes?: IATNGraphLayoutNode[];
     private maxLabelCount!: number;
@@ -117,7 +115,7 @@ export class ATNGraphRenderer {
             const args: IATNStateSaveMessage = {
                 command: "saveATNState",
                 nodes: this.currentNodes,
-                uri: this.uri,
+                filePath: this.filePath,
                 rule: this.ruleName,
                 transform: d3.zoomTransform(this.topGroup!.node()!),
             };
@@ -161,7 +159,7 @@ export class ATNGraphRenderer {
 
         this.svg.style("display", "block");
 
-        this.uri = data.uri;
+        this.filePath = data.filePath;
         this.ruleName = data.ruleName;
 
         this.maxLabelCount = data.maxLabelCount;

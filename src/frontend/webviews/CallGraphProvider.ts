@@ -51,7 +51,8 @@ export class CallGraphProvider extends WebviewProvider {
                 <div id="header" class="header">
                     <span class="graphTitle call-graph-color">Call Graph</span>
 
-                    <div class="saveSVGButton" onClick="graphExport.exportToSVG('call-graph', '${baseName}');"
+                    <div class="saveSVGButton" data-name="${this.escapeHtml(baseName)}"
+                        onClick="graphExport.exportToSVG('call-graph', this.dataset.name);"
                         title="Save this diagram to an SVG file"
                     ></div>
 
@@ -92,7 +93,7 @@ export class CallGraphProvider extends WebviewProvider {
                     import { CallGraphRenderer } from "${rendererScriptPath}";
                     import { GraphExport, vscode } from "${exportScriptPath}";
 
-                    const data = ${JSON.stringify(data)};
+                    const data = ${this.serializeForScript(data)};
                     callGraphRenderer = new CallGraphRenderer(vscode, data);
                     graphExport = new GraphExport();
 
