@@ -9,7 +9,8 @@ import {
     DebugAdapterDescriptor, DebugAdapterDescriptorFactory, DebugAdapterServer, DebugSession, ProviderResult,
 } from "vscode";
 
-import { AntlrFacade } from "./backend/facade.js";
+import type { IDebugService } from "./backend/DebugService.js";
+import type { IAntlrLanguageService } from "./language-service/api/index.js";
 import { AntlrDebugSession } from "./frontend/AntlrDebugAdapter.js";
 import { ParseTreeProvider } from "./frontend/webviews/ParseTreeProvider.js";
 import { DebugInputProvider } from "./frontend/webviews/DebugInputProvider.js";
@@ -18,16 +19,16 @@ import { DebugInputProvider } from "./frontend/webviews/DebugInputProvider.js";
  * Creates a debug adapter server for each ANTLR debug session.
  */
 export class AntlrDebugAdapterFactory implements DebugAdapterDescriptorFactory {
-    public constructor(private backend: AntlrFacade, private parseTreeProvider: ParseTreeProvider,
-        private inputProvider: DebugInputProvider) { }
+    public constructor(private debugService: IDebugService, private languageService: IAntlrLanguageService,
+        private parseTreeProvider: ParseTreeProvider, private inputProvider: DebugInputProvider) { }
 
     public createDebugAdapterDescriptor(session: DebugSession): ProviderResult<DebugAdapterDescriptor> {
         return new Promise<DebugAdapterDescriptor>((resolve, reject) => {
             const server = net.createServer((socket) => {
                 server.close();
 
-                const debugSession = new AntlrDebugSession(session.workspaceFolder, this.backend,
-                    this.inputProvider, [this.parseTreeProvider]);
+                const debugSession = new AntlrDebugSession(session.workspaceFolder, this.debugService,
+                    this.languageService, this.inputProvider, [this.parseTreeProvider]);
                 debugSession.setRunAsServer(true);
                 debugSession.start(socket, socket);
             });

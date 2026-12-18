@@ -24,7 +24,7 @@ parser into a gitignored `src/generated/`; that migration was dropped.
   class from `./LexerAdaptor.js`; lexer behavior belongs in the grammar or in `LexerAdaptor`, never in generated files.
 - Generated files are never edited by hand. They are excluded from ESLint by name (`src/parser/ANTLRv4*.ts`). A
   grammar change means editing the `.g4` file, regenerating with `npm run generate`, rebuilding and fixing type errors
-  in the backend consumers (`SourceContext`, `DetailsListener`, `SemanticListener`, `helpers.ts`, `SVGGenerator`).
+  in the backend consumers (`SourceContext`, `DetailsListener`, `helpers.ts`, `SVGGenerator`).
 - The `ANTLRv4Lexer.g4` and `ANTLRv4Parser.g4` definitions mirror the antlr-ng grammar from the antlr-ng repository,
   using `tokenVocab = predefined` and the local `LexerAdaptor` import path.
 - Because the generated parser is checked in, a clean checkout builds and tests without a generation step. Target code

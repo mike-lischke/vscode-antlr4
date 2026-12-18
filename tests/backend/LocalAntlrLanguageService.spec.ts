@@ -1,0 +1,263 @@
+/*
+ * Copyright (c) Mike Lischke. All rights reserved.
+ * Licensed under the MIT License. See License.txt in the project root for license information.
+ */
+
+import * as fs from "fs";
+import * as path from "path";
+import { pathToFileURL } from "node:url";
+
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+    CodeActionType, DiagnosticSeverity, GrammarType, IAnalysisChangedEvent, IDiagnosticsChangedEvent, SymbolKind,
+} from "../../src/language-service/api/index.js";
+import { LocalAntlrLanguageService } from "../../src/language-service/LocalAntlrLanguageService.js";
+
+describe("LocalAntlrLanguageService", () => {
+    const tGrammar = "tests/backend/test-data/t.g4";
+    const parserGrammar = "tests/backend/test-data/TParser.g4";
+
+    let service: LocalAntlrLanguageService;
+
+    const toUri = (fileName: string): string => {
+        return pathToFileURL(path.resolve(fileName)).toString();
+    };
+
+    const openGrammar = (fileName: string, source?: string): string => {
+        const uri = toUri(fileName);
+        const text = source ?? fs.readFileSync(fileName, "utf8");
+        service.didOpen({ uri, languageId: "antlr", version: 1, text });
+
+        return uri;
+    };
+
+    beforeAll(() => {
+        LocalAntlrLanguageService.initialize();
+    });
+
+    beforeEach(async () => {
+        service = new LocalAntlrLanguageService();
+        await service.initialize({ initializationOptions: { baseDir: process.cwd() } });
+    });
+
+    afterEach(() => {
+        service.dispose();
+    });
+
+    it("Returns document symbols and positions with 0-based lines", async () => {
+        const uri = openGrammar(tGrammar);
+        const symbols = await service.getDocumentSymbols(uri);
+        const rule = symbols.find((symbol) => {
+            return symbol.name === "x";
+        });
+
+        expect(rule).toBeDefined();
+        expect(rule?.kind).toBe(SymbolKind.ParserRule);
+        expect(rule?.uri).toBe(uri);
+        expect(rule?.definition?.text).toBe("x: A | B | C;");
+        expect(rule?.definition?.range.start).toEqual({ line: 1, character: 0 });
+
+        const token = await service.getSymbolAtPosition(uri, { line: 1, character: 7 });
+        expect(token?.name).toBe("B");
+        expect(token?.kind).toBe(SymbolKind.LexerRule);
+        expect(token?.definition?.range.start).toEqual({ line: 6, character: 0 });
+        expect(token?.definition?.range.end).toEqual({ line: 6, character: 7 });
+
+        const definition = await service.getDefinition(uri, { line: 1, character: 7 });
+        expect(definition?.uri).toBe(uri);
+        expect(definition?.range.start).toEqual({ line: 6, character: 0 });
+    });
+
+    it("Computes references and rename edits across positions", async () => {
+        const uri = openGrammar(tGrammar);
+        const references = await service.getReferences(uri, { line: 1, character: 7 });
+        expect(references.length).toBeGreaterThanOrEqual(2);
+        for (const reference of references) {
+            expect(reference.uri).toBe(uri);
+            expect(reference.range.start.line).toBeGreaterThanOrEqual(0);
+            expect(reference.range.end.character - reference.range.start.character).toBe(1);
+        }
+
+        const rename = await service.getRenameEdits(uri, { line: 1, character: 7 }, "BB");
+        expect(rename).toBeDefined();
+        expect(rename?.changes[uri].length).toBe(references.length);
+        expect(rename?.changes[uri].every((edit) => {
+            return edit.newText === "BB";
+        })).toBe(true);
+        expect(await service.getReferenceCount(uri, "B")).toBeGreaterThan(0);
+    });
+
+    it("Applies incremental changes and emits analysis events after the debounce", async () => {
+        vi.useFakeTimers();
+        try {
+            const uri = openGrammar("tests/backend/test-data/in-memory-change.g4", "grammar A;\na: 'x';\n");
+            const events: IAnalysisChangedEvent[] = [];
+            const disposable = service.onDidChangeAnalysis((event) => {
+                events.push(event);
+            });
+
+            service.didChange({ uri, version: 2 }, [{ text: "grammar A;\na: 'x';\n" }]);
+            service.didChange({ uri, version: 3 }, [{
+                range: { start: { line: 2, character: 0 }, end: { line: 2, character: 0 } },
+                text: "b: 'y';\n",
+            }]);
+
+            vi.advanceTimersByTime(300);
+
+            const symbols = await service.getDocumentSymbols(uri);
+            expect(symbols.map((symbol) => {
+                return symbol.name;
+            })).toEqual(expect.arrayContaining(["a", "b"]));
+            expect(events.some((event) => {
+                return event.uri === uri && event.version === 3 && event.state === "valid";
+            })).toBe(true);
+
+            disposable.dispose();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it("Maps antlr-ng diagnostics to 0-based LSP diagnostics and fires events", async () => {
+        const outputDir = "generated-language-service-diagnostics";
+        const uri = openGrammar(tGrammar);
+        const events: IDiagnosticsChangedEvent[] = [];
+        const disposable = service.onDidChangeDiagnostics((event) => {
+            events.push(event);
+        });
+
+        try {
+            await service.generate(uri, { outputDir, language: "Java" });
+            const diagnostics = await service.getDiagnostics(uri);
+            expect(diagnostics).toHaveLength(2);
+            expect(diagnostics[0]).toMatchObject({
+                severity: DiagnosticSeverity.Error,
+                message: "BLAH is not a recognized channel name",
+                source: "antlr-ng",
+                range: {
+                    start: { line: 7, character: 18 },
+                    end: { line: 7, character: 22 },
+                },
+            });
+            expect(diagnostics[1]).toMatchObject({
+                severity: DiagnosticSeverity.Warning,
+                message: "implicit definition of token ZZ in parser",
+                range: {
+                    start: { line: 2, character: 3 },
+                    end: { line: 2, character: 5 },
+                },
+            });
+            expect(events.some((event) => {
+                return event.uri === uri && event.diagnostics.length === 2;
+            })).toBe(true);
+        } finally {
+            disposable.dispose();
+            fs.rmSync(outputDir, { recursive: true, force: true });
+        }
+    });
+
+    it("Provides grammar info and an analysis snapshot after generation", async () => {
+        const outputDir = "generated-language-service-info";
+        const source = [
+            "grammar languageOption;",
+            "",
+            "options {",
+            "\tlanguage = TypeScript;",
+            "}",
+            "",
+            "start: ID;",
+            "",
+            "ID: [a-z]+;",
+            "WS: [ \\t\\r\\n]+ -> skip;",
+        ].join("\n");
+        const uri = openGrammar("tests/backend/test-data/languageOption.g4", source);
+
+        try {
+            await service.generate(uri, { outputDir, language: "TypeScript" });
+
+            const info = await service.getGrammarInfo(uri);
+            expect(info.type).toBe(GrammarType.Combined);
+            expect(info.name).toBe("languageOption");
+            expect(info.uri).toBe(uri);
+            expect(info.rules.some((rule) => {
+                return rule.name === "start" && rule.kind === SymbolKind.ParserRule && rule.index === 0;
+            })).toBe(true);
+            expect(info.rules.some((rule) => {
+                return rule.name === "ID" && rule.kind === SymbolKind.LexerRule;
+            })).toBe(true);
+            expect(info.vocabulary?.maxTokenType).toBeGreaterThanOrEqual(2);
+            expect(info.tokens.some((token) => {
+                return token.name === "ID";
+            })).toBe(true);
+            expect(info.modes).toContain("DEFAULT_MODE");
+            expect(info.channels.length).toBeGreaterThan(0);
+
+            const snapshot = await service.getAnalysisSnapshot(uri);
+            expect(snapshot.state).toBe("valid");
+            expect(snapshot.diagnostics).toEqual([]);
+            expect(snapshot.lexer?.ruleNames).toEqual(expect.arrayContaining(["ID", "WS"]));
+            expect(snapshot.lexer?.serializedATN.length).toBeGreaterThan(0);
+            expect(snapshot.parser?.ruleNames).toEqual(["start"]);
+            expect(snapshot.parser?.serializedATN.length).toBeGreaterThan(0);
+
+            const ruleAtPosition = await service.getRuleAtPosition(uri, { line: 6, character: 0 });
+            expect(ruleAtPosition).toEqual({ name: "start", index: 0 });
+
+            const graph = await service.getATNGraph(uri, "start");
+            expect(graph).toBeDefined();
+            expect(graph?.nodes.length).toBeGreaterThan(0);
+
+            const diagram = await service.getRailroadDiagram(uri, "start", {});
+            expect(diagram.diagram.kind).toBe("diagram");
+            expect(diagram.wrapped).toBe(false);
+        } finally {
+            fs.rmSync(outputDir, { recursive: true, force: true });
+        }
+    });
+
+    it("Returns completion items and formatting edits", async () => {
+        const source = "grammar F;\nmain: A|B ;\nA:'a';\nB:'b';\n";
+        const formatUri = openGrammar("tests/backend/test-data/formatTest.g4", source);
+        const edits = await service.formatDocument(formatUri, { indentWidth: 4, columnLimit: 80 }, {
+            start: { line: 0, character: 0 },
+            end: { line: 4, character: 0 },
+        });
+        expect(edits).toHaveLength(1);
+        expect(edits[0].newText).toBe("grammar F;\nmain: A | B;\nA: 'a';\nB: 'b';");
+        expect(edits[0].range).toEqual({
+            start: { line: 0, character: 0 },
+            end: { line: 4, character: 0 },
+        });
+
+        const completionSource = [
+            "grammar completionTest;",
+            "options { }",
+            "main:  ;",
+            "expr: id (Plus id)*;",
+            "id: ID;",
+            "ID: [a-z]+;",
+            "INT: [0-9]+;",
+            "Plus: '+';",
+            "WS: [ \\t\\r\\n]+ -> skip;",
+        ].join("\n");
+        const completionUri = openGrammar("tests/backend/test-data/completionTest.g4", completionSource);
+        const candidates = await service.getCompletion(completionUri, { line: 1, character: 10 });
+        expect(candidates).toHaveLength(7);
+        expect(candidates.map((candidate) => {
+            return candidate.label;
+        })).toEqual(expect.arrayContaining(["superClass", "language", "tokenVocab"]));
+    });
+
+    it("Lists actions with type filtering", async () => {
+        const uri = openGrammar(parserGrammar);
+        const actions = await service.getActions(uri);
+        expect(actions.length).toBeGreaterThan(0);
+
+        const namedActions = await service.getActions(uri, CodeActionType.GlobalNamed);
+        expect(namedActions.length).toBeGreaterThan(0);
+        expect(namedActions.every((action) => {
+            return action.kind === SymbolKind.GlobalNamedAction;
+        })).toBe(true);
+    });
+});

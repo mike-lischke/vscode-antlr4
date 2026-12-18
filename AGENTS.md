@@ -33,11 +33,11 @@ grammar validation and diagnostics, code completion, symbol navigation, referenc
 parser generation, grammar debugging, sentence generation and graphical visualizations (railroad diagrams, ATN
 graphs and parse trees).
 
-The extension is written in TypeScript. It has a VS Code-independent backend under `src/backend/`, VS Code-facing
-providers and commands under `src/frontend/` and `src/ExtensionHost.ts`, and browser-side webview scripts under
-`src/webview-scripts/`. It builds on `antlr4ng` (runtime), `@antlr-ng/antlr-ng` and its default target generators
-(in-process grammar processing and target parser generation), `antlr4-c3` (symbol tables and code completion) and
-`antlr-format` (grammar formatting).
+The extension is written in TypeScript. It has a VS Code-independent backend under `src/backend/`, a transport-neutral
+language service layer under `src/language-service/`, VS Code-facing providers and commands under `src/frontend/` and
+`src/ExtensionHost.ts`, and browser-side webview scripts under `src/webview-scripts/`. It builds on `antlr4ng`
+(runtime), `@antlr-ng/antlr-ng` and its default target generators (in-process grammar processing and target parser
+generation), `antlr4-c3` (symbol tables and code completion) and `antlr-format` (grammar formatting).
 
 ## Generated code
 
@@ -83,6 +83,10 @@ you make a decision that later work should not silently undo.
 
 Source code, comments, documentation and commit messages are written in English. Reply to the user in the language
 they write in.
+
+When the product or tool is mentioned, always use the brand name `antlr-ng`; do not refer to it as ANTLR or ANTLR4.
+Technical identifiers stay unchanged (for example the ANTLR grammar language, ANTLRv4 parser and generated files, the
+`antlr4.*` settings and commands, and package names) unless a rename is explicitly requested.
 
 ## Documentation
 

@@ -4,40 +4,29 @@
  */
 
 import {
-    TextDocument, Position, CancellationToken, Range, Uri, ProviderResult, WorkspaceEdit, RenameProvider,
+    TextDocument, Position, CancellationToken, Uri, WorkspaceEdit, RenameProvider,
 } from "vscode";
 
-import { AntlrFacade } from "../backend/facade.js";
+import type { IAntlrLanguageService } from "../language-service/api/index.js";
+import { toVSCodeRange } from "./frontend-utilities.js";
 
 export class AntlrRenameProvider implements RenameProvider {
-    public constructor(private backend: AntlrFacade) { }
+    public constructor(private service: IAntlrLanguageService) { }
 
-    public provideRenameEdits(document: TextDocument, position: Position, newName: string,
-        _token: CancellationToken): ProviderResult<WorkspaceEdit> {
+    public async provideRenameEdits(document: TextDocument, position: Position, newName: string,
+        _token: CancellationToken): Promise<WorkspaceEdit | undefined> {
+        const workspaceEdit = await this.service.getRenameEdits(document.uri.toString(), position, newName);
+        if (!workspaceEdit) {
+            return undefined;
+        }
 
-        return new Promise((resolve) => {
-            const info = this.backend.symbolInfoAtPosition(document.fileName, position.character, position.line + 1,
-                false);
-
-            if (info) {
-                const result = new WorkspaceEdit();
-                const occurrences = this.backend.getSymbolOccurrences(document.fileName, info.name);
-                for (const symbol of occurrences) {
-                    if (symbol.definition) {
-                        const range = new Range(
-                            symbol.definition.range.start.row - 1,
-                            symbol.definition.range.start.column,
-                            symbol.definition.range.end.row - 1,
-                            symbol.definition.range.start.column + info.name.length,
-                        );
-                        result.replace(Uri.file(symbol.source), range, newName);
-                    }
-                }
-                resolve(result);
-            } else {
-                resolve(undefined);
+        const result = new WorkspaceEdit();
+        for (const [uri, edits] of Object.entries(workspaceEdit.changes)) {
+            for (const edit of edits) {
+                result.replace(Uri.parse(uri), toVSCodeRange(edit.range), edit.newText);
             }
+        }
 
-        });
+        return result;
     }
 }

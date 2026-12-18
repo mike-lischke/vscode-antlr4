@@ -51,8 +51,8 @@ export class ATNGraphProvider extends WebviewProvider {
         }
     }
 
-    public override generateContent(webview: Webview, uri: Uri): string {
-        const graphData = this.prepareRenderData(uri);
+    public override async generateContent(webview: Webview, uri: Uri): Promise<string> {
+        const graphData = await this.prepareRenderData(uri);
 
         const basePath = FrontendUtils.getOutPath("", this.context, webview) + "/";
         const rendererScriptPath = FrontendUtils.getOutPath("webview-scripts/ATNGraphRenderer.mjs", this.context,
@@ -89,17 +89,7 @@ export class ATNGraphProvider extends WebviewProvider {
      * @param forced If true update regardless of the selected rule (e.g. when new ATN data was generated).
      */
     public override update(editor: TextEditor, forced = false): void {
-        // Keep track of the currently selected rule in the given editor and trigger a visual update
-        // if the ATN graph is currently visible.
-        const caret = editor.selection.active;
-        const [selectedRule, selectedRuleIndex] =
-            this.backend.ruleFromPosition(editor.document.fileName, caret.character, caret.line + 1);
-
-        if (this.currentRule !== selectedRule || forced) {
-            this.currentRule = selectedRule;
-            this.currentRuleIndex = selectedRuleIndex;
-            super.update(editor);
-        }
+        void this.updateForEditor(editor, forced);
     }
 
     protected override handleMessage(message: IWebviewMessage): boolean {
@@ -162,8 +152,8 @@ export class ATNGraphProvider extends WebviewProvider {
         return true;
     }
 
-    protected override updateContent(uri: Uri): boolean {
-        const graphData = this.prepareRenderData(uri);
+    protected override async updateContent(uri: Uri): Promise<boolean> {
+        const graphData = await this.prepareRenderData(uri);
 
         this.sendMessage(uri, {
             command: "updateATNTreeData",
@@ -174,7 +164,21 @@ export class ATNGraphProvider extends WebviewProvider {
         return true;
     }
 
-    private prepareRenderData(uri: Uri): IATNGraphRendererData {
+    private async updateForEditor(editor: TextEditor, forced: boolean): Promise<void> {
+        // Keep track of the currently selected rule in the given editor and trigger a visual update
+        // if the ATN graph is currently visible.
+        const caret = editor.selection.active;
+        const ruleAtPosition = await this.service.getRuleAtPosition(editor.document.uri.toString(),
+            { line: caret.line, character: caret.character });
+
+        if (this.currentRule !== ruleAtPosition?.name || forced) {
+            this.currentRule = ruleAtPosition?.name;
+            this.currentRuleIndex = ruleAtPosition?.index;
+            super.update(editor);
+        }
+    }
+
+    private async prepareRenderData(uri: Uri): Promise<IATNGraphRendererData> {
         const ruleName = this.currentRule ? this.currentRule.replace(/\$/g, "$$") : undefined;
 
         const configuration = workspace.getConfiguration("antlr4.atn");
@@ -197,7 +201,7 @@ export class ATNGraphProvider extends WebviewProvider {
         let graphData: IATNGraphData | undefined;
         if (ruleName) {
             try {
-                graphData = this.backend.getATNGraph(uri.fsPath, ruleName);
+                graphData = await this.service.getATNGraph(uri.toString(), ruleName);
 
                 if (graphData) {
                     const ruleTransformation = fileTransformations[ruleName];

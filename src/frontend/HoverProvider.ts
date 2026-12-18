@@ -3,31 +3,29 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
-import { TextDocument, Position, CancellationToken, Hover, ProviderResult, HoverProvider } from "vscode";
+import { TextDocument, Position, CancellationToken, Hover, HoverProvider, Uri } from "vscode";
 
-import { AntlrFacade } from "../backend/facade.js";
+import type { IAntlrLanguageService } from "../language-service/api/index.js";
 
 import { symbolDescriptionFromEnum } from "./Symbol.js";
 
 import * as path from "path";
 
 export class AntlrHoverProvider implements HoverProvider {
-    public constructor(private backend: AntlrFacade) { }
+    public constructor(private service: IAntlrLanguageService) { }
 
-    public provideHover(document: TextDocument, position: Position, _token: CancellationToken): ProviderResult<Hover> {
-        return new Promise((resolve) => {
-            const info = this.backend.symbolInfoAtPosition(document.fileName, position.character, position.line + 1,
-                true);
-            if (!info) {
-                resolve(undefined);
-            } else {
-                const description = symbolDescriptionFromEnum(info.kind);
+    public async provideHover(document: TextDocument, position: Position,
+        _token: CancellationToken): Promise<Hover | undefined> {
+        const info = await this.service.getSymbolAtPosition(document.uri.toString(), position);
+        if (!info) {
+            return undefined;
+        }
 
-                resolve(new Hover([
-                    "**" + description + "**\ndefined in: " + path.basename(info.source),
-                    { language: "antlr", value: (info.definition ? info.definition.text : "") },
-                ]));
-            }
-        });
+        const description = symbolDescriptionFromEnum(info.kind);
+
+        return new Hover([
+            "**" + description + "**\ndefined in: " + path.basename(Uri.parse(info.uri).fsPath),
+            { language: "antlr", value: (info.definition ? info.definition.text : "") },
+        ]);
     }
 }

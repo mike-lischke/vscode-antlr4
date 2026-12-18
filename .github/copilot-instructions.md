@@ -24,85 +24,6 @@ redirection or heredocs. Shell commands run the project's tooling only. The rule
 
 ---
 
-## Architecture
-
-### Extension shape
-
-- `src/extension.ts` is the entry point: `activate` creates the `ExtensionHost` and calls `AntlrFacade.initialize()`.
-- `src/ExtensionHost.ts` is the VS Code glue: it registers providers, tree views, commands, diagnostics, webview
-  commands and the debug configuration provider, owns change timers, and delegates all grammar work to `AntlrFacade`.
-- `src/backend/` is VS Code-independent and must not import `vscode`. `facade.ts` (`AntlrFacade`) is the backend API and
-  owns the per-file `SourceContext` cache; `SourceContext.ts` parses a grammar, builds its symbol table and
-  diagnostics, manages imports/token vocabularies, formats, generates target code and interpreter data in-process with
-  antlr-ng, and answers symbol/ATN/reference queries. Listeners and interpreters (`DetailsListener`, `SemanticListener`,
-  `GenerationListener`, `GrammarLexerInterpreter`, `GrammarParserInterpreter`, `ContextErrorListener`, …),
-  `AntlrNgFileSystem`, `GrammarDebugger`, `Log`,
-  `SentenceGenerator`, `SVGGenerator`, `Unicode`, `InterpreterDataReader` and `parser-symbols/` support it.
-- `src/frontend/` contains the VS Code-facing layer: providers (hover, definition, document symbols, code lens,
-  completion, formatting, rename, references), tree data providers (imports, symbols, channels, modes, actions), the
-  debug adapter (`AntlrDebugAdapter`), `FrontendUtils`, `Semaphore`, `ProgressIndicator` and `webviews/` panel
-  providers.
-- `src/webview-scripts/` is the browser-side TypeScript for the webviews: ATN graph renderer, parse tree renderer,
-  graph export and shared webview types. The providers load the Vite-bundled scripts from
-  `out/webview-scripts/*.mjs` via `FrontendUtils.getOutPath`. Webview scripts are included in the root `tsconfig.json`
-  and bundled as separate ES module entries by Vite (`vite.config.ts`).
-- `src/parser/` holds the generated ANTLRv4 lexer/parser/listener/visitor (`ANTLRv4Lexer.ts`, `ANTLRv4Parser.ts`,
-  `ANTLRv4ParserListener.ts`, `ANTLRv4ParserVisitor.ts`, matching `.interp`/`.tokens` files) as ignored build output
-  and the hand-written `LexerAdaptor.ts` base class of the generated lexer. The generated files are produced by
-  `npm run generate` from `grammars/`; never edit them by hand.
-- `src/generated/` is a gitignored folder left over from an earlier setup. The current build and tests do not import
-  it; do not rely on or edit it.
-- `misc/` (repository root) holds CSS and SVG/PNG assets copied with the extension (not bundled by Vite).
-- `src/types.ts` holds shared backend/frontend types, enums and option interfaces. `src/webview-scripts/types.ts`
-  duplicates several data-shape interfaces for the browser-side webview context; keep duplicated interfaces in sync.
-- `grammars/` holds the active antlr-ng grammar of the antlr-ng language itself: `ANTLRv4Lexer.g4`, `ANTLRv4Parser.g4` and
-  the `predefined.tokens` vocabulary used by the lexer (synced from the antlr-ng repository).
-- `tests/backend/` holds the Vitest specs (`*.spec.ts`), test grammars and inputs in `test-data/`, and `test-helpers.ts`.
-  `doc/` holds user documentation; `readme.md` and `release-notes.md` live at the root.
-
-### Data flow
-
-```
-VS Code events / user commands
-  → ExtensionHost / frontend providers / debug adapter / webview providers
-    → AntlrFacade (per-file SourceContext cache, dependency graph, generation, formatting)
-      → SourceContext
-        → generated ANTLRv4Lexer/ANTLRv4Parser (grammar syntax tree)
-        → ContextSymbolTable + listeners (antlr4-c3 symbols, diagnostics, actions, references)
-        → antlr-ng Tool + default target generators (target parser generation and .interp interpreter data)
-        → antlr-format GrammarFormatter (formatting)
-        → GrammarDebugger / SentenceGenerator / SVGGenerator / ATN graph data
-  ← diagnostics, symbol info, completion, parse trees, webview data
-```
-
-- `AntlrFacade` methods take grammar file names as keys and return plain data (`ISymbolInfo`, diagnostics, graph data,
-  generated file names). Keep the facade backend-only.
-- `SourceContext` loads dependencies (imported grammars, token vocabularies) through the facade; `loadGrammar`
-  refcounts contexts and `releaseGrammar` releases them. Keep that bookkeeping tuple/refcount logic intact.
-- Positions in `ILexicalRange` and token info follow ANTLR conventions: rows are 1-based, columns are 0-based. VS Code
-  uses 0-based line numbers, so convert at the frontend boundary (for example in `ExtensionHost` when creating
-  `Range` objects). Do not mix the two conventions in one layer.
-
-### Generated code contract
-
-- `src/parser/` generated files are produced by `npm run generate` from `grammars/ANTLRv4Lexer.g4` and
-  `grammars/ANTLRv4Parser.g4` using the antlr-ng configuration in `scripts/generate.ts` through the antlr-ng API (no
-  Java). Generated output consists of `ANTLRv4Lexer.ts`, `ANTLRv4Parser.ts`, `ANTLRv4ParserListener.ts`,
-  `ANTLRv4ParserVisitor.ts` and the matching `.interp`/`.tokens` files.
-- The generated files are ignored by Git (`src/parser/ANTLRv4*`). `npm run build` and `npm run check` run `generate`
-  first; on a clean checkout run one of them before type checking or `npm run test`.
-- Never edit generated files by hand. Change the grammar (and if needed `src/parser/LexerAdaptor.ts` as the hand-written
-  lexer superclass), regenerate with `npm run generate` and rebuild.
-- `src/parser/LexerAdaptor.ts` is the base class of the generated `ANTLRv4Lexer` (`ANTLRv4Lexer.g4` sets
-  `superClass = LexerAdaptor` and imports it from `./LexerAdaptor.js`). Keep grammar options and imports aligned.
-- Target code generation at runtime uses `@antlr-ng/antlr-ng` in-process (`Tool.generate` with the default target
-  generators from `@antlr-ng/antlr-ng-default-generators`); `AntlrNgFileSystem` adapts the file system and
-  `GenerationListener` converts antlr-ng `Issue`s into diagnostics. No JDK is needed.
-- Tests generate target code into temporary folders (`generated-general`, `generated-debugger`, …) and clean them up;
-  never edit those artifacts or commit them.
-
----
-
 ## Coding Conventions
 
 Follow `eslint.config.mjs` and `tsconfig.json`; the rules below capture what they enforce plus the house style.
@@ -212,6 +133,14 @@ Vite bundle (`npm run bundle`). The extension package entry is `./out/main.mjs` 
 CI (`.github/workflows/nodejs.yml`) runs on push/pull request to `main` with Node 24.x and 26.x: `npm ci`,
 `npm run check` and `npm test`. `check` generates the ignored ANTLRv4 parser files before the type check and build;
 on a clean checkout run `build` or `check` before `test`. Neither the build nor the tests need a JDK.
+
+---
+
+## Branding
+
+- Always use the brand name `antlr-ng` when the product or tool is mentioned; do not refer to it as ANTLR or ANTLR4.
+- Technical identifiers stay unchanged (for example the ANTLR grammar language, ANTLRv4 parser and generated files, the
+  `antlr4.*` settings and commands, and package names) unless a rename is explicitly requested.
 
 ---
 

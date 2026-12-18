@@ -7,7 +7,7 @@ import * as path from "path";
 
 import { TreeItem, TreeItemCollapsibleState, Command, Uri } from "vscode";
 
-import { ILexicalRange, CodeActionType } from "../types.js";
+import { CodeActionType, IRange } from "../language-service/api/index.js";
 import { IRangeHolder } from "./FrontendUtils.js";
 import { ActionsRootEntry } from "./ActionsRootEntry.js";
 
@@ -28,7 +28,7 @@ export class ActionChildEntry extends TreeItem implements IRangeHolder {
         public readonly parent: ActionsRootEntry,
         label: string,
         type: CodeActionType,
-        public readonly range?: ILexicalRange,
+        public readonly range?: IRange,
         command?: Command) {
 
         super(label, TreeItemCollapsibleState.None);

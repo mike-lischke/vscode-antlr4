@@ -5,13 +5,21 @@
 
 import { ProviderResult, TextEditor, TreeItem, TreeView } from "vscode";
 
-import { CodeActionType } from "../types.js";
+import { CodeActionType, SymbolKind } from "../language-service/api/index.js";
 import { ActionChildEntry } from "./ActionChildEntry.js";
 import { ActionsRootEntry } from "./ActionsRootEntry.js";
 import { AntlrTreeDataProvider } from "./AntlrTreeDataProvider.js";
 import { FrontendUtils } from "./FrontendUtils.js";
 
 export class ActionsProvider extends AntlrTreeDataProvider<TreeItem> {
+    private static readonly actionKindToType = new Map<SymbolKind, CodeActionType>([
+        [SymbolKind.GlobalNamedAction, CodeActionType.GlobalNamed],
+        [SymbolKind.LocalNamedAction, CodeActionType.LocalNamed],
+        [SymbolKind.ParserAction, CodeActionType.ParserAction],
+        [SymbolKind.LexerAction, CodeActionType.LexerAction],
+        [SymbolKind.ParserPredicate, CodeActionType.ParserPredicate],
+        [SymbolKind.LexerPredicate, CodeActionType.LexerPredicate],
+    ]);
 
     public actionTree!: TreeView<TreeItem>;
 
@@ -33,14 +41,14 @@ export class ActionsProvider extends AntlrTreeDataProvider<TreeItem> {
         const position = editor.selection.active;
 
         let action = FrontendUtils.findInListFromPosition(this.globalNamedActions, position.character,
-            position.line + 1);
+            position.line);
 
         action ??= FrontendUtils.findInListFromPosition(this.localNamedActions, position.character,
-            position.line + 1);
-        action ??= FrontendUtils.findInListFromPosition(this.parserActions, position.character, position.line + 1);
-        action ??= FrontendUtils.findInListFromPosition(this.lexerActions, position.character, position.line + 1);
-        action ??= FrontendUtils.findInListFromPosition(this.parserPredicates, position.character, position.line + 1);
-        action ??= FrontendUtils.findInListFromPosition(this.lexerPredicates, position.character, position.line + 1);
+            position.line);
+        action ??= FrontendUtils.findInListFromPosition(this.parserActions, position.character, position.line);
+        action ??= FrontendUtils.findInListFromPosition(this.lexerActions, position.character, position.line);
+        action ??= FrontendUtils.findInListFromPosition(this.parserPredicates, position.character, position.line);
+        action ??= FrontendUtils.findInListFromPosition(this.lexerPredicates, position.character, position.line);
 
         if (action) {
             void this.actionTree.reveal(action, { select: true });
@@ -55,112 +63,99 @@ export class ActionsProvider extends AntlrTreeDataProvider<TreeItem> {
         return element instanceof ActionChildEntry ? element.parent : undefined;
     }
 
-    public override getChildren(element?: TreeItem): ProviderResult<TreeItem[]> {
-        if (!this.currentFile) {
-            return null;
+    public override async getChildren(element?: TreeItem): Promise<TreeItem[] | undefined> {
+        if (!this.currentUri) {
+            return undefined;
         }
 
         if (!element) {
             return this.createRootEntries();
         }
 
-        return new Promise((resolve, reject) => {
-            if (!this.currentFile) {
-                resolve(undefined);
+        let listType: CodeActionType;
+        let parent: ActionsRootEntry;
+        let list: ActionChildEntry[];
 
-                return;
+        switch (element.id) {
+            case "parserActions": {
+                this.parserActions = [];
+                list = this.parserActions;
+                listType = CodeActionType.ParserAction;
+                parent = this.parserActionsRoot;
+
+                break;
             }
 
-            try {
-                let listType: CodeActionType;
-                let parent: ActionsRootEntry;
-                let list: ActionChildEntry[];
+            case "lexerActions": {
+                this.lexerActions = [];
+                list = this.lexerActions;
+                listType = CodeActionType.LexerAction;
+                parent = this.lexerActionsRoot;
 
-                switch (element.id) {
-                    case "parserActions": {
-                        this.parserActions = [];
-                        list = this.parserActions;
-                        listType = CodeActionType.ParserAction;
-                        parent = this.parserActionsRoot;
+                break;
+            }
 
-                        break;
-                    }
+            case "parserPredicates": {
+                this.parserPredicates = [];
+                list = this.parserPredicates;
+                listType = CodeActionType.ParserPredicate;
+                parent = this.parserPredicatesRoot;
 
-                    case "lexerActions": {
-                        this.lexerActions = [];
-                        list = this.lexerActions;
-                        listType = CodeActionType.LexerAction;
-                        parent = this.lexerActionsRoot;
+                break;
+            }
 
-                        break;
-                    }
+            case "lexerPredicates": {
+                this.lexerPredicates = [];
+                list = this.lexerPredicates;
+                listType = CodeActionType.LexerPredicate;
+                parent = this.lexerPredicatesRoot;
 
-                    case "parserPredicates": {
-                        this.parserPredicates = [];
-                        list = this.parserPredicates;
-                        listType = CodeActionType.ParserPredicate;
-                        parent = this.parserPredicatesRoot;
+                break;
+            }
 
-                        break;
-                    }
+            case "globalNamedActions": {
+                this.globalNamedActions = [];
+                list = this.globalNamedActions;
+                listType = CodeActionType.GlobalNamed;
+                parent = this.globalNamedActionsRoot;
 
-                    case "lexerPredicates": {
-                        this.lexerPredicates = [];
-                        list = this.lexerPredicates;
-                        listType = CodeActionType.LexerPredicate;
-                        parent = this.lexerPredicatesRoot;
+                break;
+            }
 
-                        break;
-                    }
+            default: {
+                this.localNamedActions = [];
+                list = this.localNamedActions;
+                listType = CodeActionType.LocalNamed;
+                parent = this.localNamedActionsRoot;
 
-                    case "globalNamedActions": {
-                        this.globalNamedActions = [];
-                        list = this.globalNamedActions;
-                        listType = CodeActionType.GlobalNamed;
-                        parent = this.globalNamedActionsRoot;
+                break;
+            }
+        }
 
-                        break;
-                    }
+        const actions = await this.service.getActions(this.currentUri, listType);
 
-                    default: {
-                        this.localNamedActions = [];
-                        list = this.localNamedActions;
-                        listType = CodeActionType.LocalNamed;
-                        parent = this.localNamedActionsRoot;
-
-                        break;
-                    }
+        actions.forEach((action, index) => {
+            let caption = action.name.length > 0 ? action.name : String(index);
+            if (action.description) {
+                if (action.description.includes("\n")) {
+                    caption += ": <multi line block>";
+                } else {
+                    caption += ": " + action.description;
                 }
-
-                const actions = this.backend.listActions(this.currentFile, listType);
-
-                actions.forEach((action, index) => {
-                    let caption = action.name.length > 0 ? action.name : String(index);
-                    if (action.description) {
-                        if (action.description.includes("\n")) {
-                            caption += ": <multi line block>";
-                        } else {
-                            caption += ": " + action.description;
-                        }
-                    }
-
-                    const range = action.definition ? action.definition.range : undefined;
-                    const command = {
-                        title: "Select Grammar Range",
-                        command: "antlr.selectGrammarRange",
-                        arguments: [range],
-                    };
-
-                    const item = new ActionChildEntry(parent, caption.trim(), listType, range, command);
-                    list.push(item);
-                });
-
-                resolve(list);
-            } catch (e) {
-                const message = e instanceof Error ? e.message : String(e);
-                reject(new Error(message));
             }
+
+            const range = action.definition ? action.definition.range : undefined;
+            const command = {
+                title: "Select Grammar Range",
+                command: "antlr.selectGrammarRange",
+                arguments: [range],
+            };
+
+            const item = new ActionChildEntry(parent, caption.trim(), listType, range, command);
+            list.push(item);
         });
+
+        return list;
     }
 
     /**
@@ -168,72 +163,71 @@ export class ActionsProvider extends AntlrTreeDataProvider<TreeItem> {
      *
      * @returns A promise resolving to a list of root tree items.
      */
-    private createRootEntries(): ProviderResult<TreeItem[]> {
-        return new Promise((resolve, reject) => {
-            if (!this.currentFile) {
-                return null;
+    private async createRootEntries(): Promise<TreeItem[]> {
+        if (!this.currentUri) {
+            return [];
+        }
+
+        const rootList: ActionsRootEntry[] = [];
+        const counts = new Map<CodeActionType, number>();
+        const allActions = await this.service.getActions(this.currentUri);
+        for (const action of allActions) {
+            const actionType = ActionsProvider.actionKindToType.get(action.kind);
+            if (actionType !== undefined) {
+                counts.set(actionType, (counts.get(actionType) ?? 0) + 1);
             }
+        }
 
-            try {
-                const rootList: ActionsRootEntry[] = [];
+        if ((counts.get(CodeActionType.GlobalNamed) ?? 0) > 0) {
+            this.globalNamedActionsRoot = new ActionsRootEntry("Global Named Actions", "globalNamedActions");
+            this.globalNamedActionsRoot.tooltip = "Code which is embedded into the generated files " +
+                "at specific locations (like the head of the file).\n\n" +
+                "This code does not take part in the parsing process and is not represented in the ATN.";
+            rootList.push(this.globalNamedActionsRoot);
+        }
 
-                const counts = this.backend.getActionCounts(this.currentFile);
+        if ((counts.get(CodeActionType.LocalNamed) ?? 0) > 0) {
+            this.localNamedActionsRoot = new ActionsRootEntry("Local Named Actions", "localNamedActions");
+            this.localNamedActionsRoot.tooltip = "Code which is embedded into the generated parser code " +
+                "for a rule, like initialization code (@init). \n\n" +
+                "This code is directly executed during the parsing process, but is not represented in the ATN.";
+            rootList.push(this.localNamedActionsRoot);
+        }
 
-                if ((counts.get(CodeActionType.GlobalNamed) ?? 0) > 0) {
-                    this.globalNamedActionsRoot = new ActionsRootEntry("Global Named Actions", "globalNamedActions");
-                    this.globalNamedActionsRoot.tooltip = "Code which is embedded into the generated files " +
-                        "at specific locations (like the head of the file).\n\n" +
-                        "This code does not take part in the parsing process and is not represented in the ATN.";
-                    rootList.push(this.globalNamedActionsRoot);
-                }
+        if ((counts.get(CodeActionType.ParserAction) ?? 0) > 0) {
+            this.parserActionsRoot = new ActionsRootEntry("Parser Actions", "parserActions");
+            this.parserActionsRoot.tooltip = "Code which is embedded into the generated parser " +
+                "code and executed as part of the parsing process. There are also transitions in the ATN for " +
+                "each action, but they are not used from the generated parser (all action indices are -1).";
+            rootList.push(this.parserActionsRoot);
+        }
 
-                if ((counts.get(CodeActionType.LocalNamed) ?? 0) > 0) {
-                    this.localNamedActionsRoot = new ActionsRootEntry("Local Named Actions", "localNamedActions");
-                    this.localNamedActionsRoot.tooltip = "Code which is embedded into the generated parser code " +
-                        "for a rule, like initialization code (@init). \n\n" +
-                        "This code is directly executed during the parsing process, but is not represented in the ATN.";
-                    rootList.push(this.localNamedActionsRoot);
-                }
+        if ((counts.get(CodeActionType.LexerAction) ?? 0) > 0) {
+            this.lexerActionsRoot = new ActionsRootEntry("Lexer Actions", "lexerActions");
+            this.lexerActionsRoot.tooltip = "Lexer rules are executed in a state machine without " +
+                "any embedded code. However lexer actions are held in generated private methods addressed " +
+                "by an action index given in the action transition between 2 ATN nodes.";
+            rootList.push(this.lexerActionsRoot);
+        }
 
-                if ((counts.get(CodeActionType.ParserAction) ?? 0) > 0) {
-                    this.parserActionsRoot = new ActionsRootEntry("Parser Actions", "parserActions");
-                    this.parserActionsRoot.tooltip = "Code which is embedded into the generated parser " +
-                        "code and executed as part of the parsing process. There are also transitions in the ATN for " +
-                        "each action, but they are not used from the generated parser (all action indices are -1).";
-                    rootList.push(this.parserActionsRoot);
-                }
+        if ((counts.get(CodeActionType.ParserPredicate) ?? 0) > 0) {
+            this.parserPredicatesRoot = new ActionsRootEntry("Parser Predicates", "parserPredicates");
+            this.parserPredicatesRoot.tooltip = "Semantic predicates are code snippets which can enable or " +
+                "disable a specific alternative in a rule. They are generated in separate methods and are " +
+                "addressed by an index just like lexer actions.\n\n" +
+                "The ATN representation of a predicate is a predicate transition between 2 ATN nodes.";
+            rootList.push(this.parserPredicatesRoot);
+        }
 
-                if ((counts.get(CodeActionType.LexerAction) ?? 0) > 0) {
-                    this.lexerActionsRoot = new ActionsRootEntry("Lexer Actions", "lexerActions");
-                    this.lexerActionsRoot.tooltip = "Lexer rules are executed in a state machine without " +
-                        "any embedded code. However lexer actions are held in generated private methods addressed " +
-                        "by an action index given in the action transition between 2 ATN nodes.";
-                    rootList.push(this.lexerActionsRoot);
-                }
+        if ((counts.get(CodeActionType.LexerPredicate) ?? 0) > 0) {
+            this.lexerPredicatesRoot = new ActionsRootEntry("Lexer Predicates", "lexerPredicates");
+            this.lexerPredicatesRoot.tooltip = "Semantic predicates are code snippets which can enable or " +
+                "disable a specific alternative in a rule. They are generated in separate methods and are " +
+                "addressed by an index just like lexer actions.\n\n" +
+                "The ATN representation of a predicate is a predicate transition between 2 ATN nodes.";
+            rootList.push(this.lexerPredicatesRoot);
+        }
 
-                if ((counts.get(CodeActionType.ParserPredicate) ?? 0) > 0) {
-                    this.parserPredicatesRoot = new ActionsRootEntry("Parser Predicates", "parserPredicates");
-                    this.parserPredicatesRoot.tooltip = "Semantic predicates are code snippets which can enable or " +
-                        "disable a specific alternative in a rule. They are generated in separate methods and are " +
-                        "addressed by an index just like lexer actions.\n\n" +
-                        "The ATN representation of a predicate is a predicate transition between 2 ATN nodes.";
-                    rootList.push(this.parserPredicatesRoot);
-                }
-
-                if ((counts.get(CodeActionType.LexerPredicate) ?? 0) > 0) {
-                    this.lexerPredicatesRoot = new ActionsRootEntry("Lexer Predicates", "lexerPredicates");
-                    this.lexerPredicatesRoot.tooltip = "Semantic predicates are code snippets which can enable or " +
-                        "disable a specific alternative in a rule. They are generated in separate methods and are " +
-                        "addressed by an index just like lexer actions.\n\n" +
-                        "The ATN representation of a predicate is a predicate transition between 2 ATN nodes.";
-                    rootList.push(this.lexerPredicatesRoot);
-                }
-
-                resolve(rootList);
-            } catch (e) {
-                const message = e instanceof Error ? e.message : String(e);
-                reject(new Error(message));
-            }
-        });
+        return rootList;
     }
 }

@@ -39,7 +39,7 @@ rebuilt and verified.
   or the hand-written `src/parser/LexerAdaptor.ts` (the lexer superclass declared via `superClass = LexerAdaptor` and
   imported in the lexer grammar's `@header`).
 - If the generated grammar changes rule/context names, update every backend consumer: `SourceContext.ts`, listeners
-  (`DetailsListener`, `SemanticListener`), `helpers.ts`, `SVGGenerator.ts` and the symbol classes under
+  (`DetailsListener`), `helpers.ts`, `SVGGenerator.ts` and the symbol classes under
   `src/backend/parser-symbols/`. TypeScript errors from the build will point at stale context names.
 
 ## 3. Build and verify

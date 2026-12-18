@@ -4,16 +4,17 @@
  */
 
 import {
-    workspace, CodeLensProvider, TextDocument, CancellationToken, CodeLens, Range, EventEmitter, Event, ProviderResult,
+    workspace, CodeLensProvider, TextDocument, CancellationToken, CodeLens, EventEmitter, Event,
 } from "vscode";
-import { AntlrFacade } from "../backend/facade.js";
-import { SymbolKind } from "../types.js";
+import { SymbolKind } from "../language-service/api/index.js";
+import type { IAntlrLanguageService } from "../language-service/api/index.js";
 import { SymbolCodeLens } from "./SymbolCodeLens.js";
+import { toVSCodeRange } from "./frontend-utilities.js";
 
 export class AntlrCodeLensProvider implements CodeLensProvider {
     private changeEvent = new EventEmitter<void>();
 
-    public constructor(private backend: AntlrFacade) { }
+    public constructor(private service: IAntlrLanguageService) { }
 
     public get onDidChangeCodeLenses(): Event<void> {
         return this.changeEvent.event;
@@ -23,50 +24,44 @@ export class AntlrCodeLensProvider implements CodeLensProvider {
         this.changeEvent.fire();
     }
 
-    public provideCodeLenses(document: TextDocument, _token: CancellationToken): ProviderResult<CodeLens[]> {
-        return new Promise((resolve) => {
-            if (workspace.getConfiguration("antlr4.referencesCodeLens").enabled !== true) {
-                resolve(null);
-            } else {
-                const symbols = this.backend.listTopLevelSymbols(document.fileName, false);
-                const lenses = [];
-                for (const symbol of symbols) {
-                    if (!symbol.definition) {
-                        continue;
-                    }
+    public async provideCodeLenses(document: TextDocument,
+        _token: CancellationToken): Promise<CodeLens[] | null> {
+        if (workspace.getConfiguration("antlr4.referencesCodeLens").enabled !== true) {
+            return null;
+        }
 
-                    switch (symbol.kind) {
-                        case SymbolKind.FragmentLexerToken:
-                        case SymbolKind.LexerRule:
-                        case SymbolKind.LexerMode:
-                        case SymbolKind.ParserRule: {
-                            const range = new Range(
-                                symbol.definition.range.start.row - 1,
-                                symbol.definition.range.start.column,
-                                symbol.definition.range.end.row - 1,
-                                symbol.definition.range.end.column,
-                            );
-                            const lens = new SymbolCodeLens(symbol, range, document.fileName);
-                            lenses.push(lens);
+        const uri = document.uri.toString();
+        const symbols = await this.service.getDocumentSymbols(uri);
+        const lenses: CodeLens[] = [];
+        for (const symbol of symbols) {
+            if (!symbol.definition) {
+                continue;
+            }
 
-                            break;
-                        }
+            switch (symbol.kind) {
+                case SymbolKind.FragmentLexerToken:
+                case SymbolKind.LexerRule:
+                case SymbolKind.LexerMode:
+                case SymbolKind.ParserRule: {
+                    const lens = new SymbolCodeLens(symbol, toVSCodeRange(symbol.definition.range), uri);
+                    lenses.push(lens);
 
-                        default:
-                    }
+                    break;
                 }
 
-                resolve(lenses);
+                default:
             }
-        });
+        }
+
+        return lenses;
     }
 
-    public resolveCodeLens(codeLens: CodeLens, _token: CancellationToken): ProviderResult<CodeLens> {
+    public async resolveCodeLens(codeLens: CodeLens, _token: CancellationToken): Promise<CodeLens> {
         if (!(codeLens instanceof SymbolCodeLens)) {
             return codeLens;
         }
 
-        const refs = this.backend.countReferences(codeLens.documentName, codeLens.symbol.name);
+        const refs = await this.service.getReferenceCount(codeLens.documentUri, codeLens.symbol.name);
         codeLens.command = {
             title: (refs === 1) ? "1 reference" : `${refs} references`,
             command: "",

@@ -37,14 +37,10 @@ import {
     IGenerationOptions, ISentenceGenerationOptions, ISymbolInfo, PredicateFunction, SymbolKind,
 } from "../types.js";
 
-import { ContextErrorListener } from "./ContextErrorListener.js";
-import { ContextLexerErrorListener } from "./ContextLexerErrorListener.js";
-
 import { AntlrNgFileSystem } from "./AntlrNgFileSystem.js";
 import { DetailsListener } from "./DetailsListener.js";
 import { GenerationListener } from "./GenerationListener.js";
 import { IInterpreterData, InterpreterDataReader } from "./InterpreterDataReader.js";
-import { SemanticListener } from "./SemanticListener.js";
 import { SVGGenerator } from "./SVGGenerator.js";
 
 import {
@@ -98,16 +94,10 @@ export class SourceContext implements ISourceContext {
 
     private references: SourceContext[] = []; // Contexts referencing us.
 
-    // Result related fields.
-    //private diagnostics: DiagnosticEntry[] = [];
-    private semanticAnalysisDone = false; // Includes determining reference counts.
-
     // Grammar parsing infrastructure.
     private lexer: ANTLRv4Lexer;
     private tokenStream: CommonTokenStream;
     private parser: ANTLRv4Parser;
-    private errorListener: ContextErrorListener = new ContextErrorListener(this.diagnostics);
-    private lexerErrorListener: ContextLexerErrorListener = new ContextLexerErrorListener(this.diagnostics);
 
     // Grammar data.
     private grammarLexerData: IInterpreterData | undefined;
@@ -138,14 +128,12 @@ export class SourceContext implements ISourceContext {
 
         // There won't be lexer errors actually. They are silently bubbled up and will cause parser errors.
         this.lexer.removeErrorListeners();
-        this.lexer.addErrorListener(this.lexerErrorListener);
 
         this.tokenStream = new CommonTokenStream(this.lexer);
 
         this.parser = new ANTLRv4Parser(this.tokenStream);
         this.parser.buildParseTrees = true;
         this.parser.removeErrorListeners();
-        this.parser.addErrorListener(this.errorListener);
     }
 
     public static initialize(): void {
@@ -154,6 +142,10 @@ export class SourceContext implements ISourceContext {
 
     public get isInterpreterDataLoaded(): boolean {
         return this.grammarLexerData !== undefined || this.grammarParserData !== undefined;
+    }
+
+    public get sourceText(): string {
+        return this.source;
     }
 
     /**
@@ -692,9 +684,6 @@ export class SourceContext implements ISourceContext {
         this.grammarParserData = undefined;
         this.grammarParserRuleMap.clear();
 
-        this.semanticAnalysisDone = false;
-        this.diagnostics.length = 0;
-
         this.symbolTable.clear();
         this.symbolTable.addDependencies(SourceContext.globalSymbols);
 
@@ -736,14 +725,12 @@ export class SourceContext implements ISourceContext {
     }
 
     public getContextInfo(): IContextDetails {
-        this.runSemanticAnalysisIfNeeded();
+        this.info.unreferencedRules = this.symbolTable.getUnreferencedSymbols();
 
         return this.info;
     }
 
     public getDiagnostics(): IDiagnosticEntry[] {
-        this.runSemanticAnalysisIfNeeded();
-
         return this.diagnostics;
     }
 
@@ -755,8 +742,6 @@ export class SourceContext implements ISourceContext {
      * @param wrapAfter The number of characters after sequences are wrapped (if > 0).
      */
     public getRRDScript(ruleName: string, strip: RegExp, wrapAfter: number): [IRRDDiagramNode, boolean] {
-        this.runSemanticAnalysisIfNeeded();
-
         let result: [IRRDDiagramNode, boolean] | undefined;
         if (this.tree) {
             result = this.svgGenerator.generate(this.tree, ruleName, strip, wrapAfter);
@@ -807,8 +792,6 @@ export class SourceContext implements ISourceContext {
     }
 
     public getReferenceCount(symbol: string): number {
-        this.runSemanticAnalysisIfNeeded();
-
         let result = this.symbolTable.getReferenceCount(symbol);
 
         for (const reference of this.references) {
@@ -918,9 +901,12 @@ export class SourceContext implements ISourceContext {
 
         const fileList: string[] = [];
         const grammarFiles: string[] = [];
+        const sourceOverrides = new Map<string, string>();
         for (const dependency of dependencies) {
+            const resolvedFileName = path.resolve(baseDir, dependency.fileName);
             fileList.push(dependency.fileName);
-            grammarFiles.push(path.resolve(baseDir, dependency.fileName));
+            grammarFiles.push(resolvedFileName);
+            sourceOverrides.set(resolvedFileName, dependency.sourceText);
         }
 
         const outputDir = loadOutputDir ?? path.dirname(path.resolve(baseDir, this.fileName));
@@ -929,7 +915,7 @@ export class SourceContext implements ISourceContext {
         const generators = this.createTargetGenerators(language);
         const libDir = options.libDir?.length ? path.resolve(baseDir, options.libDir) : baseDir;
 
-        const tool = new Tool(new AntlrNgFileSystem());
+        const tool = new Tool(new AntlrNgFileSystem(sourceOverrides));
         const listener = new GenerationListener(dependencies, tool.errorManager, baseDir);
         tool.errorManager.addListener(listener);
 
@@ -1624,17 +1610,6 @@ export class SourceContext implements ISourceContext {
         return constructors.map((candidate) => {
             return new candidate();
         });
-    }
-
-    private runSemanticAnalysisIfNeeded() {
-        if (!this.semanticAnalysisDone && this.tree) {
-            this.semanticAnalysisDone = true;
-            //this.diagnostics.length = 0; Don't, we would lose our syntax errors from last parse run.
-
-            const semanticListener = new SemanticListener(this.diagnostics, this.symbolTable);
-            ParseTreeWalker.DEFAULT.walk(semanticListener, this.tree);
-            this.info.unreferencedRules = this.symbolTable.getUnreferencedSymbols();
-        }
     }
 
     /**

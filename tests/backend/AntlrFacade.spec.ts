@@ -3,12 +3,13 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
+import * as fs from "fs";
 import * as path from "path";
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { AntlrFacade } from "../../src/backend/facade.js";
-import { CodeActionType, GrammarType, SymbolKind } from "../../src/types.js";
+import { CodeActionType, DiagnosticType, GrammarType, SymbolKind } from "../../src/types.js";
 
 describe("AntlrFacade", () => {
     const parserFile = "tests/backend/test-data/TParser.g4";
@@ -16,6 +17,10 @@ describe("AntlrFacade", () => {
     const combinedFile = "tests/backend/test-data/t.g4";
 
     let backend: AntlrFacade;
+
+    beforeAll(() => {
+        AntlrFacade.initialize();
+    });
 
     beforeEach(() => {
         backend = new AntlrFacade(".", process.cwd());
@@ -111,19 +116,43 @@ describe("AntlrFacade", () => {
         backend.releaseGrammar(parserFile);
     });
 
-    it("Reports grammar diagnostics and errors", () => {
-        backend.loadGrammar(combinedFile);
-        expect(backend.getDiagnostics(combinedFile)).toHaveLength(2);
-        expect(backend.hasErrors(combinedFile)).toBe(true);
+    it("Reports antlr-ng grammar diagnostics and errors", async () => {
+        const outputDir = "generated-facade-diagnostics";
+        try {
+            backend.loadGrammar(combinedFile);
+            expect(backend.getDiagnostics(combinedFile)).toEqual([]);
 
-        backend.loadGrammar(parserFile);
-        expect(backend.getDiagnostics(parserFile)).toEqual([]);
-        expect(backend.hasErrors(parserFile)).toBe(false);
-        expect(backend.getDiagnostics(lexerFile)).toEqual([]);
-        expect(backend.hasErrors(lexerFile)).toBe(false);
+            await backend.generate(combinedFile, { outputDir, language: "Java" });
+            const diagnostics = backend.getDiagnostics(combinedFile);
+            expect(diagnostics).toHaveLength(2);
+            expect(diagnostics[0]).toMatchObject({
+                type: DiagnosticType.Error,
+                message: "BLAH is not a recognized channel name",
+                range: {
+                    start: { row: 8, column: 18 },
+                    end: { row: 8, column: 22 },
+                },
+            });
+            expect(diagnostics[1]).toMatchObject({
+                type: DiagnosticType.Warning,
+                message: "implicit definition of token ZZ in parser",
+                range: {
+                    start: { row: 3, column: 3 },
+                    end: { row: 3, column: 5 },
+                },
+            });
+            expect(backend.hasErrors(combinedFile)).toBe(true);
 
-        backend.releaseGrammar(combinedFile);
-        backend.releaseGrammar(parserFile);
+            backend.loadGrammar(parserFile);
+            expect(backend.getDiagnostics(parserFile)).toEqual([]);
+            expect(backend.hasErrors(parserFile)).toBe(false);
+            expect(backend.getDiagnostics(lexerFile)).toEqual([]);
+            expect(backend.hasErrors(lexerFile)).toBe(false);
+        } finally {
+            backend.releaseGrammar(combinedFile);
+            backend.releaseGrammar(parserFile);
+            fs.rmSync(outputDir, { recursive: true, force: true });
+        }
     });
 
     it("Lists actions and predicates with counts", () => {

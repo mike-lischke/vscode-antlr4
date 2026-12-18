@@ -8,7 +8,7 @@ import { basename, join } from "path";
 
 import { ExtensionContext, TextEditor, Uri, ViewColumn, Webview, WebviewPanel, window, workspace } from "vscode";
 
-import { AntlrFacade } from "../../backend/facade.js";
+import type { IAntlrLanguageService } from "../../language-service/api/index.js";
 import { FrontendUtils } from "../FrontendUtils.js";
 import { applyHtmlTemplate } from "./HtmlTemplate.js";
 
@@ -34,7 +34,7 @@ export class WebviewProvider {
     // Keep track of all created panels, to avoid duplicates.
     private webViewMap = new Map<string, [WebviewPanel, IWebviewShowOptions]>();
 
-    public constructor(protected backend: AntlrFacade, protected context: ExtensionContext) { }
+    public constructor(protected service: IAntlrLanguageService, protected context: ExtensionContext) { }
 
     public static getActiveGrammarUri(): Uri | undefined {
         const activePanel = WebviewProvider.activeWebviewPanel;
@@ -70,9 +70,7 @@ export class WebviewProvider {
             existingPanel.title = options.title;
             this.webViewMap.set(uriString, [existingPanel, options]);
             existingPanel.reveal(undefined, false);
-            if (!this.updateContent(uri)) {
-                existingPanel.webview.html = this.generateContent(existingPanel.webview, uri, options);
-            }
+            void this.refreshPanel(existingPanel, uri, options);
 
             return;
         }
@@ -104,7 +102,7 @@ export class WebviewProvider {
             }
         });
 
-        panel.webview.html = this.generateContent(panel.webview, uri, options);
+        void this.loadPanel(panel, uri, options);
         panel.reveal(undefined, false);
 
         const messageListener = panel.webview.onDidReceiveMessage((message: IWebviewMessage) => {
@@ -258,11 +256,10 @@ export class WebviewProvider {
     }
 
     public update(editor: TextEditor): void {
-        if (this.webViewMap.has(editor.document.uri.toString())) {
-            const [panel, options] = this.webViewMap.get(editor.document.uri.toString())!;
-            if (!this.updateContent(editor.document.uri)) {
-                panel.webview.html = this.generateContent(panel.webview, editor.document.uri, options);
-            }
+        const uriString = editor.document.uri.toString();
+        if (this.webViewMap.has(uriString)) {
+            const [panel, options] = this.webViewMap.get(uriString)!;
+            void this.refreshPanel(panel, editor.document.uri, options);
         }
     }
 
@@ -277,7 +274,8 @@ export class WebviewProvider {
         return true;
     }
 
-    protected generateContent(_webview: Webview, _source: Uri, _options: IWebviewShowOptions): string {
+    protected generateContent(_webview: Webview, _source: Uri,
+        _options: IWebviewShowOptions): string | Promise<string> {
         return "";
     }
 
@@ -299,7 +297,7 @@ export class WebviewProvider {
         `;
     }
 
-    protected updateContent(_uri: Uri): boolean {
+    protected updateContent(_uri: Uri): boolean | Promise<boolean> {
         return false;
     }
 
@@ -378,5 +376,16 @@ export class WebviewProvider {
 
     protected generateNonce(): string {
         return randomBytes(16).toString("hex");
+    }
+
+    private async refreshPanel(panel: WebviewPanel, uri: Uri, options: IWebviewShowOptions): Promise<void> {
+        const updated = await this.updateContent(uri);
+        if (!updated) {
+            panel.webview.html = await this.generateContent(panel.webview, uri, options);
+        }
+    }
+
+    private async loadPanel(panel: WebviewPanel, uri: Uri, options: IWebviewShowOptions): Promise<void> {
+        panel.webview.html = await this.generateContent(panel.webview, uri, options);
     }
 }

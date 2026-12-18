@@ -19,6 +19,7 @@ of the outcome.
 | [0011](0011-generated-parser-files-are-build-output.md) | Generated parser files are build output |
 | [0012](0012-debug-adapter-uses-a-descriptor-factory.md) | The debug adapter uses a descriptor factory |
 | [0013](0013-railroad-diagrams-use-own-layout-engine.md) | Railroad diagrams use the extension's own layout engine |
+| [0014](0014-pre-language-service.md) | Pre-language-service architecture |
 
 The operational rules for agents and contributors are in [../../AGENTS.md](../../AGENTS.md) and
 [../../.github/copilot-instructions.md](../../.github/copilot-instructions.md); the ADRs explain *why* those rules

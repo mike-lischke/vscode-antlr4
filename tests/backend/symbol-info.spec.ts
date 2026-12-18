@@ -51,65 +51,75 @@ describe("Symbol Info Retrieval (t.g4)", () => {
         }
     });
 
-    it("Diagnostics 1", () => {
-        const diagnostics = backend.getDiagnostics("tests/backend/test-data/t.g4");
-        expect(diagnostics).toHaveLength(2);
+    it("Reports antlr-ng diagnostics", async () => {
+        const file = "tests/backend/test-data/t.g4";
+        const outputDir = "generated-symbol-info-diagnostics";
+        try {
+            await backend.generate(file, { outputDir, language: "Java" });
+            const diagnostics = backend.getDiagnostics(file);
+            expect(diagnostics).toHaveLength(2);
 
-        expect(diagnostics[0].message).toEqual("Unknown token reference 'ZZ'");
-        expect(diagnostics[0].range.start.column).toEqual(3);
-        expect(diagnostics[0].range.start.row).toEqual(3);
-        expect(diagnostics[0].range.end.column).toEqual(5);
-        expect(diagnostics[0].range.end.row).toEqual(3);
+            expect(diagnostics[0].message).toEqual("BLAH is not a recognized channel name");
+            expect(diagnostics[0].range.start.column).toEqual(18);
+            expect(diagnostics[0].range.start.row).toEqual(8);
+            expect(diagnostics[0].range.end.column).toEqual(22);
+            expect(diagnostics[0].range.end.row).toEqual(8);
 
-        expect(diagnostics[1].message).toEqual("Unknown channel 'BLAH'");
-        expect(diagnostics[1].range.start.column).toEqual(18);
-        expect(diagnostics[1].range.start.row).toEqual(8);
-        expect(diagnostics[1].range.end.column).toEqual(22);
-        expect(diagnostics[1].range.end.row).toEqual(8);
+            expect(diagnostics[1].message).toEqual("implicit definition of token ZZ in parser");
+            expect(diagnostics[1].range.start.column).toEqual(3);
+            expect(diagnostics[1].range.start.row).toEqual(3);
+            expect(diagnostics[1].range.end.column).toEqual(5);
+            expect(diagnostics[1].range.end.row).toEqual(3);
+        } finally {
+            fs.rmSync(outputDir, { recursive: true, force: true });
+        }
     });
 
-    it("reparse", () => {
-        backend.loadGrammar("tests/backend/test-data/t.g4");
+    it("Reports antlr-ng diagnostics for in-memory changes", async () => {
+        const file = "tests/backend/test-data/t.g4";
+        const outputDir = "generated-symbol-info-diagnostics";
+        backend.loadGrammar(file);
         try {
-            backend.setText("tests/backend/test-data/t.g4", "grammar A; a:: b \n| c; c: b+;");
-            backend.reparse("tests/backend/test-data/t.g4");
-            let diagnostics = backend.getDiagnostics("tests/backend/test-data/t.g4");
+            backend.setText(file, "grammar A; a:: b \n| c; c: b+;");
+            backend.reparse(file);
+            await backend.generate(file, { outputDir, language: "Java" });
+            let diagnostics = backend.getDiagnostics(file);
 
-            expect(diagnostics).toHaveLength(4);
-
-            expect(diagnostics[0].message).toEqual("mismatched input '::' expecting {'[', " +
+            expect(diagnostics).toHaveLength(3);
+            expect(diagnostics[0].message).toEqual("syntax error: mismatched input '::' expecting {'[', " +
                 "OPTIONS, 'returns', 'locals', 'throws', ':', '@'}");
             expect(diagnostics[0].range.start.column).toEqual(12);
             expect(diagnostics[0].range.start.row).toEqual(1);
             expect(diagnostics[0].range.end.column).toEqual(14);
             expect(diagnostics[0].range.end.row).toEqual(1);
 
-            expect(diagnostics[1].message).toEqual("mismatched input '|' expecting {'[', " +
+            expect(diagnostics[1].message).toEqual("syntax error: mismatched input '|' expecting {'[', " +
                 "OPTIONS, 'returns', 'locals', 'throws', ':', '@'}");
             expect(diagnostics[1].range.start.column).toEqual(0);
             expect(diagnostics[1].range.start.row).toEqual(2);
             expect(diagnostics[1].range.end.column).toEqual(1);
             expect(diagnostics[1].range.end.row).toEqual(2);
 
-            backend.setText("tests/backend/test-data/t.g4", "grammar A; a: b \n| c; c: b+;");
-            backend.reparse("tests/backend/test-data/t.g4");
-            diagnostics = backend.getDiagnostics("tests/backend/test-data/t.g4");
+            backend.setText(file, "grammar A; a: b \n| c; c: b+;");
+            backend.reparse(file);
+            await backend.generate(file, { outputDir, language: "Java" });
+            diagnostics = backend.getDiagnostics(file);
 
             expect(diagnostics).toHaveLength(2);
-
-            expect(diagnostics[0].message).toEqual("Unknown parser rule 'b'");
+            expect(diagnostics[0].message).toEqual("reference to undefined rule: b");
             expect(diagnostics[0].range.start.column).toEqual(14);
             expect(diagnostics[0].range.start.row).toEqual(1);
             expect(diagnostics[0].range.end.column).toEqual(15);
             expect(diagnostics[0].range.end.row).toEqual(1);
 
-            expect(diagnostics[1].message).toEqual("Unknown parser rule 'b'");
+            expect(diagnostics[1].message).toEqual("reference to undefined rule: b");
             expect(diagnostics[1].range.start.column).toEqual(8);
             expect(diagnostics[1].range.start.row).toEqual(2);
             expect(diagnostics[1].range.end.column).toEqual(9);
             expect(diagnostics[1].range.end.row).toEqual(2);
         } finally {
-            backend.releaseGrammar("tests/backend/test-data/t.g4");
+            backend.releaseGrammar(file);
+            fs.rmSync(outputDir, { recursive: true, force: true });
         }
     });
 

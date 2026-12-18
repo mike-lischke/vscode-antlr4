@@ -17,7 +17,7 @@ export class ParseTreeProvider extends WebviewProvider implements IDebuggerConsu
 
     public debugger!: GrammarDebugger;
 
-    public debuggerStopped(uri: Uri): void {
+    public refresh(uri: Uri): void {
         this.updateContent(uri);
     }
 

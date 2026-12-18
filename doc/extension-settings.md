@@ -14,11 +14,11 @@ The vscode-antlr4 extension can be configured in many ways to support your prefe
 This is a settings object named **antlr4.generation** with the following members:
 
 * **mode**, string enum (default: "internal"), determines what code generation pattern should be followed:
-    * **none**: don't generate any code, not even for internal use (note: this value will disable grammar debugging)
-    * **internal**: allow code generation for internal use (e.g. for full error detection and interpreter data)
+    * **none**: don't generate any code, not even for internal use (note: this disables grammar debugging and diagnostics, since both come from the antlr-ng generation run)
+    * **internal**: allow code generation for internal use (e.g. for diagnostics and interpreter data)
     * **external**: generate code also for external use, depending on the other generation options
 * **outputDir**, string (default: undefined), determines the output folder where to place generated code (considered only if **mode** is set to `external`)
-* **importDir**, string (default: undefined), location to import grammars from (relative to the grammar that is being saved, or an absolute path), used also for internal code generation
+* **importDir**, string (default: undefined), location to import grammars from (relative to the grammar that is being edited, or an absolute path), used also for internal code generation
 * **package**, string (default: undefined), package/namespace for generated code (used only in external mode)
 * **language**, string (default: undefined), specifies the target language for the generated code, overriding what is specified in the grammar (used only in external mode). If neither this setting nor the grammar specifies a language, Java is used.
 * **listeners**, boolean (default: true), also create listeners on code generation (used only in external mode)

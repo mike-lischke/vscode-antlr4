@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-16
+- **Superseded in part by:** [0014](0014-pre-language-service.md)
 
 ## Context
 
@@ -23,7 +24,12 @@ repository, and antlr-ng 2.0 provides a TypeScript API with target generators fo
   `tokenVocab`.
 - antlr-ng reports structured `Issue` objects through its `ErrorManager`; `GenerationListener` converts them into the
   extension's diagnostics. Issues without a grammar file (tool failures such as internal errors) reject the
-  generation run as before.
+  generation run as before. These antlr-ng issues are the only grammar diagnostics; the earlier lightweight
+  `ContextErrorListener`/`SemanticListener` analysis path was removed. Reference counts are updated while building
+  the symbol table in `DetailsListener`.
+- Generation runs automatically after a short debounce on every editor change, not only on save. `SourceContext`
+  passes the current in-memory source of all participating grammars to `AntlrNgFileSystem`, so antlr-ng analyzes
+  unsaved editor content and diagnostics appear without saving first.
 - The `javaHomeOverride`, `alternativeJar` and `additionalParameters` settings are removed because they only described
   the external Java invocation.
 - `npm run generate` runs `scripts/generate.ts`, which defines the repository's antlr-ng configuration inline and calls
@@ -42,7 +48,8 @@ repository, and antlr-ng 2.0 provides a TypeScript API with target generators fo
   but no external jar lookup can fail at runtime.
 - Adding a new target language means adding a generator to the runtime list in `SourceContext` (or configuring a
   generator package), not installing a jar.
-- Diagnostics come from antlr-ng issues directly instead of parsing CLI output.
+- Diagnostics come from antlr-ng issues directly instead of parsing CLI output, and refresh while editing without
+  requiring a save. Because generation must run for diagnostics, generation mode `none` produces no diagnostics.
 
 ## Alternatives
 

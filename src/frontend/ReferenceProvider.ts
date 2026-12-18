@@ -4,39 +4,21 @@
  */
 
 import {
-    TextDocument, Position, Location, CancellationToken, Range, Uri, ProviderResult, ReferenceProvider,
-    ReferenceContext,
+    TextDocument, Position, Location, CancellationToken, Uri, ReferenceProvider, ReferenceContext,
 } from "vscode";
 
-import { AntlrFacade } from "../backend/facade.js";
+import type { IAntlrLanguageService } from "../language-service/api/index.js";
+import { toVSCodeRange } from "./frontend-utilities.js";
 
 export class AntlrReferenceProvider implements ReferenceProvider {
-    public constructor(private backend: AntlrFacade) { }
+    public constructor(private service: IAntlrLanguageService) { }
 
-    public provideReferences(document: TextDocument, position: Position, _context: ReferenceContext,
-        _token: CancellationToken): ProviderResult<Location[]> {
-        return new Promise((resolve) => {
-            const info = this.backend.symbolInfoAtPosition(document.fileName, position.character, position.line + 1,
-                false);
+    public async provideReferences(document: TextDocument, position: Position, _context: ReferenceContext,
+        _token: CancellationToken): Promise<Location[]> {
+        const references = await this.service.getReferences(document.uri.toString(), position);
 
-            const result: Location[] = [];
-            if (info) {
-                const occurrences = this.backend.getSymbolOccurrences(document.fileName, info.name);
-                for (const symbol of occurrences) {
-                    if (symbol.definition) {
-                        const range = new Range(
-                            symbol.definition.range.start.row - 1,
-                            symbol.definition.range.start.column,
-                            symbol.definition.range.end.row - 1,
-                            symbol.definition.range.start.column + info.name.length,
-                        );
-                        const location = new Location(Uri.file(symbol.source), range);
-                        result.push(location);
-                    }
-                }
-            }
-
-            resolve(result);
+        return references.map((reference) => {
+            return new Location(Uri.parse(reference.uri), toVSCodeRange(reference.range));
         });
     }
 }

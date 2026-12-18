@@ -8,7 +8,7 @@ import * as path from "path";
 
 import { Uri, Webview, window } from "vscode";
 
-import { SymbolKind } from "../../types.js";
+import { SymbolKind } from "../../language-service/api/index.js";
 import type { ISentenceGenerationOptions } from "../../types.js";
 import type { ISentenceGenerationRule } from "../../webview-scripts/types.js";
 import {
@@ -31,9 +31,10 @@ export class SentenceGenerationProvider extends WebviewProvider {
         this.currentRule = ruleName;
     }
 
-    public override generateContent(webview: Webview, uri: Uri, _options: IWebviewShowOptions): string {
+    public override async generateContent(webview: Webview, uri: Uri,
+        _options: IWebviewShowOptions): Promise<string> {
         const filePath = uri.fsPath;
-        const rules = this.collectRules(filePath);
+        const rules = await this.collectRules(uri.toString());
         const initialData: ISentenceGenerationInitialData = {
             filePath,
             rules,
@@ -59,7 +60,7 @@ export class SentenceGenerationProvider extends WebviewProvider {
     protected override handleMessage(message: Record<string, unknown>): boolean {
         switch (message.command) {
             case "generateSentences": {
-                this.generateSentences(message);
+                void this.generateSentences(message);
 
                 return true;
             }
@@ -76,9 +77,9 @@ export class SentenceGenerationProvider extends WebviewProvider {
         }
     }
 
-    protected override updateContent(uri: Uri): boolean {
+    protected override async updateContent(uri: Uri): Promise<boolean> {
         const filePath = uri.fsPath;
-        const rules = this.collectRules(filePath);
+        const rules = await this.collectRules(uri.toString());
 
         return this.sendMessage(uri, {
             command: "updateGrammar",
@@ -88,10 +89,10 @@ export class SentenceGenerationProvider extends WebviewProvider {
         });
     }
 
-    private collectRules(filePath: string): ISentenceGenerationRule[] {
+    private async collectRules(uri: string): Promise<ISentenceGenerationRule[]> {
         const parserRules: ISentenceGenerationRule[] = [];
         const lexerRules: ISentenceGenerationRule[] = [];
-        for (const symbol of this.backend.listTopLevelSymbols(filePath, false)) {
+        for (const symbol of await this.service.getDocumentSymbols(uri)) {
             switch (symbol.kind) {
                 case SymbolKind.ParserRule: {
                     parserRules.push({ name: symbol.name, kind: "parser" });
@@ -143,7 +144,7 @@ export class SentenceGenerationProvider extends WebviewProvider {
         void this.context.workspaceState.update(this.storageKey(filePath), options);
     }
 
-    private generateSentences(message: Record<string, unknown>): void {
+    private async generateSentences(message: Record<string, unknown>): Promise<void> {
         const filePath = message.filePath;
         if (typeof filePath !== "string") {
             return;
@@ -181,26 +182,14 @@ export class SentenceGenerationProvider extends WebviewProvider {
         this.saveOptions(filePath, validation.options);
 
         const sentences: string[] = [];
-        let errorMessage: string | undefined;
         const start = Date.now();
         try {
-            this.backend.generateSentence(filePath, rule, options, (sentence, _index, isError) => {
-                if (isError) {
-                    errorMessage ??= sentence;
-
-                    return;
-                }
-
+            const iterable = this.service.generateSentences(Uri.file(filePath).toString(), rule, options);
+            for await (const sentence of iterable) {
                 sentences.push(sentence);
-            });
+            }
         } catch (error: unknown) {
             this.sendGenerationError(filePath, error instanceof Error ? error.message : String(error));
-
-            return;
-        }
-
-        if (errorMessage !== undefined) {
-            this.sendGenerationError(filePath, errorMessage);
 
             return;
         }

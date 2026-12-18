@@ -54,7 +54,7 @@ What is needed to debug a grammar?
 
 * The grammar obviously, either as combined grammar (with parser and lexer rules in a single file) or separate grammars. Note: grammars which require a special setup (e.g. a different base class than the standard `Lexer` and `Parser` classes) could be a problem. It depends on what code is used from such base classes. Maybe you can emulate that also using the mentioned action/predicate JS file.
 * Code generation must be enabled in the vscode-antlr4 settings or no interpreter data is generated. In the user preferences set ['antlr4.generation']['mode'] to either 'internal' or 'external' (default is 'internal').
-* The interpreter data must be generated and current. Simply save your grammar in vscode to accomplish that.
+* The interpreter data must be generated and current. Editing or saving your grammar in vscode refreshes it automatically after a short delay.
 * Test input entered in the **Input** view in the Run and Debug sidebar. If no input is available when a debug session starts, the view opens and waits for the test input before parsing begins. The input is saved per workspace. The view is always shown in the Run and Debug sidebar and can be moved to the desired position by dragging it.
 * Optionally an action file for semantic predicates. Action files are only evaluated when the workspace is trusted.
 * A launch config in vscode to configure your debug sessions.

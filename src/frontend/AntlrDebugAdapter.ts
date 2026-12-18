@@ -16,9 +16,11 @@ import * as path from "path";
 import { CommonToken } from "antlr4ng";
 
 import { GrammarDebugger, IGrammarBreakPoint } from "../backend/GrammarDebugger.js";
+import type { IDebugService } from "../backend/DebugService.js";
 import { ParseTreeProvider } from "./webviews/ParseTreeProvider.js";
 import { DebugInputProvider } from "./webviews/DebugInputProvider.js";
-import { AntlrFacade } from "../backend/facade.js";
+import { DiagnosticSeverity } from "../language-service/api/index.js";
+import type { IAntlrLanguageService } from "../language-service/api/index.js";
 import { IParseTreeNode } from "../types.js";
 import { Semaphore } from "./Semaphore.js";
 
@@ -38,8 +40,8 @@ export interface ILaunchRequestArguments extends DebugProtocol.LaunchRequestArgu
 export interface IDebuggerConsumer {
     debugger: GrammarDebugger;
 
-    updateContent(uri: Uri): void;
-    debuggerStopped(uri: Uri): void; // Called after each stop of the debugger (step, pause, breakpoint).
+    /** Called when the debugger state changed and the consumer should refresh its view. */
+    refresh(uri: Uri): void;
 }
 
 const varRef = {
@@ -67,13 +69,15 @@ export class AntlrDebugSession extends DebugSession {
      * We configure the default implementation of a debug adapter here.
      *
      * @param folder The current workspace folder for resolving file paths.
-     * @param backend Our extension backend.
+     * @param debugService The host-side debug service, separate from the language service.
+     * @param languageService The language service used to query diagnostics.
      * @param inputProvider The provider for the test input in the debug view.
      * @param consumers A list of consumers that need a notification on certain events during debug.
      */
     public constructor(
         private folder: WorkspaceFolder | undefined,
-        private backend: AntlrFacade,
+        private debugService: IDebugService,
+        private languageService: IAntlrLanguageService,
         private inputProvider: DebugInputProvider,
         private consumers: IDebuggerConsumer[]) {
         super();
@@ -178,24 +182,36 @@ export class AntlrDebugSession extends DebugSession {
         }
 
         this.releaseGrammar();
-        this.backend.loadGrammar(args.grammar);
+        const document = workspace.textDocuments.find((candidate) => {
+            return candidate.uri.fsPath === args.grammar;
+        });
+        this.debugService.loadGrammar(args.grammar, document?.getText());
         this.loadedGrammar = args.grammar;
 
-        if (this.backend.hasErrors(args.grammar)) {
-            this.releaseGrammar();
-            this.sendErrorResponse(response, {
-                id: 1,
-                format: "Could not launch debug session: the grammar contains issues.",
-            });
+        const grammarUri = Uri.file(args.grammar).toString();
+        void this.languageService.getDiagnostics(grammarUri).then((diagnostics) => {
+            if (diagnostics.some((diagnostic) => {
+                return diagnostic.severity === DiagnosticSeverity.Error;
+            })) {
+                this.releaseGrammar();
+                this.sendErrorResponse(response, {
+                    id: 1,
+                    format: "Could not launch debug session: the grammar contains issues.",
+                });
 
-            return;
-        }
+                return;
+            }
 
+            this.continueLaunch(response, args);
+        });
+    }
+
+    protected continueLaunch(response: DebugProtocol.LaunchResponse, args: ILaunchRequestArguments): void {
         try {
             this.setup(args.grammar, args.actionFile);
             for (const consumer of this.consumers) {
                 consumer.debugger = this.debugger!;
-                consumer.updateContent(Uri.file(args.grammar));
+                consumer.refresh(Uri.file(args.grammar));
             }
             this.sendEvent(new InitializedEvent()); // Now we can accept breakpoints.
         } catch (e) {
@@ -540,7 +556,7 @@ export class AntlrDebugSession extends DebugSession {
 
     private setup(grammar: string, actionFile: string) {
         const basePath = path.dirname(grammar);
-        this.debugger = this.backend.createDebugger(grammar, actionFile, path.join(basePath, ".antlr"));
+        this.debugger = this.debugService.createDebugger(grammar, actionFile, path.join(basePath, ".antlr"));
         if (!this.debugger) {
             throw Error("Debugger creation failed. There are grammar errors.");
         }
@@ -620,7 +636,7 @@ export class AntlrDebugSession extends DebugSession {
                     title: "Parse Tree: " + path.basename(grammar),
                 });
             } else if (this.parseTreeProvider?.revealWebview(grammarUri)) {
-                this.parseTreeProvider.updateContent(grammarUri);
+                this.parseTreeProvider.refresh(grammarUri);
             }
 
             this.sendEvent(new TerminatedEvent());
@@ -638,7 +654,7 @@ export class AntlrDebugSession extends DebugSession {
 
     private releaseGrammar(): void {
         if (this.loadedGrammar) {
-            this.backend.releaseGrammar(this.loadedGrammar);
+            this.debugService.releaseGrammar(this.loadedGrammar);
             this.loadedGrammar = undefined;
         }
     }
@@ -686,7 +702,7 @@ export class AntlrDebugSession extends DebugSession {
 
     private notifyConsumers(uri: Uri) {
         for (const consumer of this.consumers) {
-            consumer.debuggerStopped(uri);
+            consumer.refresh(uri);
         }
     }
 

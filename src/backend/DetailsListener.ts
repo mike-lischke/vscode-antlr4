@@ -15,7 +15,7 @@ import {
     ChannelsSpecContext, DelegateGrammarContext, EbnfSuffixContext, ElementContext, LabeledElementContext,
     LexerAltContext, LexerCommandContext, LexerElementContext, LexerRuleBlockContext, LexerRuleSpecContext,
     ModeSpecContext, OptionContext, OptionsSpecContext, OptionValueContext, ParserRuleSpecContext,
-    RuleBlockContext, RulerefContext, TerminalDefContext, TokensSpecContext,
+    RuleBlockContext, RulerefContext, SetElementContext, TerminalDefContext, TokensSpecContext,
 } from "../parser/ANTLRv4Parser.js";
 import { ANTLRv4ParserListener } from "../parser/ANTLRv4ParserListener.js";
 
@@ -169,6 +169,7 @@ export class DetailsListener extends ANTLRv4ParserListener {
         let token = ctx.TOKEN_REF();
         if (token) {
             this.addNewSymbol(TokenReferenceSymbol, ctx, token.getText());
+            this.symbolTable.incrementSymbolRefCount(token.getText());
         } else {
             // Must be a string literal then.
             token = ctx.STRING_LITERAL();
@@ -182,6 +183,14 @@ export class DetailsListener extends ANTLRv4ParserListener {
     public override exitRuleref = (ctx: RulerefContext): void => {
         const token = ctx.RULE_REF();
         this.addNewSymbol(RuleReferenceSymbol, ctx, token.getText());
+        this.symbolTable.incrementSymbolRefCount(token.getText());
+    };
+
+    public override exitSetElement = (ctx: SetElementContext): void => {
+        const token = ctx.TOKEN_REF();
+        if (token) {
+            this.symbolTable.incrementSymbolRefCount(token.getText());
+        }
     };
 
     public override exitModeSpec = (ctx: ModeSpecContext): void => {
@@ -391,7 +400,12 @@ export class DetailsListener extends ANTLRv4ParserListener {
         this.pushNewSymbol(LexerCommandSymbol, ctx, ctx.lexerCommandName().getText());
     };
 
-    public override exitLexerCommand = (_ctx: LexerCommandContext): void => {
+    public override exitLexerCommand = (ctx: LexerCommandContext): void => {
+        const lexerCommandExprId = ctx.lexerCommandExpr()?.identifier();
+        if (lexerCommandExprId) {
+            this.symbolTable.incrementSymbolRefCount(lexerCommandExprId.getText());
+        }
+
         this.popSymbol();
     };
 

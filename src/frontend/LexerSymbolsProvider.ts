@@ -3,46 +3,42 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
-import { Vocabulary } from "antlr4ng";
+import { TreeItemCollapsibleState, Command } from "vscode";
 
-import { TreeItemCollapsibleState, Command, ProviderResult } from "vscode";
+import type { IVocabularyInfo } from "../language-service/api/index.js";
 import { AntlrTreeDataProvider } from "./AntlrTreeDataProvider.js";
 import { LexerSymbolItem } from "./LexerSymbolItem.js";
 
 export class LexerSymbolsProvider extends AntlrTreeDataProvider<LexerSymbolItem> {
 
-    public override getChildren(element?: LexerSymbolItem): ProviderResult<LexerSymbolItem[]> {
-        return new Promise((resolve) => {
-            if (!element) {
-                let vocabulary;
-                if (this.currentFile) {
-                    vocabulary = this.backend.getLexerVocabulary(this.currentFile);
-                }
+    public override async getChildren(element?: LexerSymbolItem): Promise<LexerSymbolItem[]> {
+        if (element || !this.currentUri) {
+            return [];
+        }
 
-                if (vocabulary) {
-                    const items: LexerSymbolItem[] = [];
-                    items.push(new LexerSymbolItem("-1: EOF", TreeItemCollapsibleState.None, {
-                        title: "<unused>",
-                        command: "",
-                        arguments: [],
-                    }));
-                    for (let i = 0; i <= vocabulary.maxTokenType; ++i) {
-                        items.push(this.generateTreeItem(i, vocabulary));
-                    }
+        const grammarInfo = await this.service.getGrammarInfo(this.currentUri);
+        const vocabulary = grammarInfo.vocabulary;
+        if (!vocabulary) {
+            return [];
+        }
 
-                    resolve(items);
-                } else {
-                    resolve(null);
-                }
-            } else {
-                resolve(null);
-            }
-        });
+        const items: LexerSymbolItem[] = [];
+        items.push(new LexerSymbolItem("-1: EOF", TreeItemCollapsibleState.None, {
+            title: "<unused>",
+            command: "",
+            arguments: [],
+        }));
+        for (let i = 0; i <= vocabulary.maxTokenType; ++i) {
+            items.push(await this.generateTreeItem(i, vocabulary, this.currentUri));
+        }
+
+        return items;
     }
 
-    private generateTreeItem(index: number, vocabulary: Vocabulary): LexerSymbolItem {
-        const literal = vocabulary.getLiteralName(index);
-        const symbolic = vocabulary.getSymbolicName(index);
+    private async generateTreeItem(index: number, vocabulary: IVocabularyInfo,
+        uri: string): Promise<LexerSymbolItem> {
+        const literal = vocabulary.literalNames[index];
+        const symbolic = vocabulary.symbolicNames[index];
         let caption = `${index}: `;
         if (!literal && !symbolic) {
             caption += "<unused>";
@@ -59,7 +55,7 @@ export class LexerSymbolsProvider extends AntlrTreeDataProvider<LexerSymbolItem>
         }
 
         const alternative = literal ?? "";
-        const info = this.backend.infoForSymbol(this.currentFile ?? "", symbolic ?? alternative.slice(1, -1));
+        const info = await this.service.getSymbolInfo(uri, symbolic ?? alternative.slice(1, -1));
 
         const parameters: Command = { title: "", command: "" };
         if (info?.definition) {

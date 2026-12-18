@@ -5,7 +5,7 @@
 
 import { ExtensionContext } from "vscode";
 import { ExtensionHost } from "./ExtensionHost.js";
-import { AntlrFacade } from "./backend/facade.js";
+import { LocalAntlrLanguageService } from "./language-service/LocalAntlrLanguageService.js";
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 let extensionHost: ExtensionHost;
@@ -18,5 +18,5 @@ let extensionHost: ExtensionHost;
 export const activate = (context: ExtensionContext): void => {
     extensionHost = new ExtensionHost(context);
 
-    AntlrFacade.initialize();
+    LocalAntlrLanguageService.initialize();
 };

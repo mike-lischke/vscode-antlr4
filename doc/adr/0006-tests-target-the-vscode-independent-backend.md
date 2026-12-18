@@ -22,12 +22,12 @@ already drives the backend directly with real grammar files.
 - Fixture grammars and inputs live under `tests/backend/test-data/`. Tests that generate target code write into
   temporary folders in the repository root (`generated-general`, `generated-atn`, `generated-debugger`), release the
   grammars with `backend.releaseGrammar(...)` and remove the folder again in `afterEach`/`finally`
-  (`fs.rmSync(..., { recursive: true, force: true })`).
+  (`fs.rmSync(..., { recursive: true, force: true })`). These folders are test artifacts: never edit or commit them.
 - Because `isolate: false` shares modules and static caches between spec files, tests reset their own state and must
   not depend on execution order.
 - Assertions check concrete values: symbol names and kinds, definition ranges, diagnostics, generated files, ATN
-  nodes/links, RRD models/layouts and parse trees. The repository does not use snapshot tests. Sentence generation is random;
-  its spec is currently skipped with `describe.skip` (inherited from the Jest suite) and is not part of the gate.
+  nodes/links, RRD models/layouts and parse trees. The repository does not use snapshot tests. Sentence generation is
+  random; its assertions use filtering, options or other seed-independent checks instead of exact strings.
 - `src/backend/` never imports `vscode`. That boundary is what keeps the suite runnable without a VS Code instance and
   is enforced in review.
 - `npm run test` is the CI gate and runs without coverage. `npm run local-test` uses the V8 coverage provider with the
@@ -35,8 +35,8 @@ already drives the backend directly with real grammar files.
 
 ## Consequences
 
-- The suite runs in a few seconds on every change and needs no VS Code, display or Electron. The generation specs
-  need a JDK ([0005](0005-antlr-parser-is-generated-and-checked-in.md)).
+- The suite runs in a few seconds on every change and needs no VS Code, display, Electron or JDK. Target code
+  generation runs in-process with antlr-ng ([0010](0010-target-code-generation-uses-antlr-ng.md)).
 - The frontend providers, the debug adapter and the webview scripts have no automated tests; they are verified manually
   or by review. The only frontend-adjacent coverage is the implicit one through the backend contract.
 - The legacy coverage thresholds need a deliberate decision (raise coverage or lower thresholds) before they can become

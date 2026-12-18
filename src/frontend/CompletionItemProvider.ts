@@ -3,10 +3,10 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
-import { CancellationToken, CompletionItem, CompletionList, Position, ProviderResult, TextDocument } from "vscode";
+import { CancellationToken, CompletionItem, CompletionList, Position, TextDocument } from "vscode";
 
-import { AntlrFacade } from "../backend/facade.js";
-import { SymbolKind } from "../types.js";
+import { SymbolKind } from "../language-service/api/index.js";
+import type { IAntlrLanguageService } from "../language-service/api/index.js";
 import { translateCompletionKind } from "./Symbol.js";
 
 /** Determines the sort order in the completion list. */
@@ -70,28 +70,20 @@ const details = new Map<SymbolKind, string>([
 ]);
 
 export class AntlrCompletionItemProvider {
-    public constructor(private backend: AntlrFacade) { }
+    public constructor(private service: IAntlrLanguageService) { }
 
-    public provideCompletionItems(document: TextDocument, position: Position,
-        _token: CancellationToken): ProviderResult<CompletionList> {
+    public async provideCompletionItems(document: TextDocument, position: Position,
+        _token: CancellationToken): Promise<CompletionList> {
+        const candidates = await this.service.getCompletion(document.uri.toString(), position);
+        const completionList: CompletionItem[] = [];
+        candidates.forEach((candidate) => {
+            const item = new CompletionItem(candidate.label, translateCompletionKind(candidate.kind));
+            item.sortText = `${sortKeys.get(candidate.kind) ?? "99"}${candidate.label}`;
+            item.detail = candidate.description ?? details.get(candidate.kind);
 
-        return new Promise((resolve, reject) => {
-            this.backend.getCodeCompletionCandidates(document.fileName, position.character, position.line + 1)
-                .then((candidates) => {
-                    const completionList: CompletionItem[] = [];
-                    candidates.forEach((info) => {
-                        const item = new CompletionItem(info.name, translateCompletionKind(info.kind));
-                        item.sortText = `${sortKeys.get(info.kind) ?? "99"}${info.name}`;
-                        item.detail = info.description ?? details.get(info.kind);
-
-                        completionList.push(item);
-                    });
-
-                    resolve(new CompletionList(completionList, false));
-                }).catch((e: unknown) => {
-                    const message = e instanceof Error ? e.message : String(e);
-                    reject(new Error(message));
-                });
+            completionList.push(item);
         });
+
+        return new CompletionList(completionList, false);
     }
 }

@@ -7,7 +7,7 @@ import { basename, extname } from "path";
 
 import { TextEditor, Uri, Webview, workspace } from "vscode";
 
-import { SymbolKind } from "../../types.js";
+import { SymbolKind } from "../../language-service/api/index.js";
 import type { IRRDDiagramNode, RRDDiagramAlignment } from "../../webview-scripts/types.js";
 import { WebviewProvider, IWebviewShowOptions } from "./WebviewProvider.js";
 import { FrontendUtils } from "../FrontendUtils.js";
@@ -16,7 +16,8 @@ import railroadDiagramFullListTemplate from "./templates/RailroadDiagramFullList
 import railroadDiagramTemplate from "./templates/RailroadDiagram.html?raw";
 
 export class RailroadDiagramProvider extends WebviewProvider {
-    public override generateContent(webview: Webview, uri: Uri, options: IWebviewShowOptions): string {
+    public override async generateContent(webview: Webview, uri: Uri,
+        options: IWebviewShowOptions): Promise<string> {
         const fileName = uri.fsPath;
         const baseName = basename(fileName, extname(fileName));
         const nonce = this.generateNonce();
@@ -36,7 +37,7 @@ export class RailroadDiagramProvider extends WebviewProvider {
         const exportScriptPath = FrontendUtils.getOutPath("webview-scripts/GraphExport.mjs", this.context,
             webview);
         const graphLibPath = FrontendUtils.getNodeModulesPath(webview, "d3/dist/d3.js", this.context);
-        const stripPattern = new RegExp(workspace.getConfiguration("antlr4.rrd").get<string>("stripNamePart") ?? "");
+        const stripNamePart = workspace.getConfiguration("antlr4.rrd").get<string>("stripNamePart") ?? "";
         const wrapAfter = workspace.getConfiguration("antlr4.rrd").get<number>("wrapAfter") ?? 0;
 
         const templateValues: Record<string, string> = {
@@ -56,17 +57,17 @@ export class RailroadDiagramProvider extends WebviewProvider {
                 diagram: IRRDDiagramNode;
                 alignment: RRDDiagramAlignment;
             }> = [];
-            const symbols = this.backend.listTopLevelSymbols(fileName, false);
+            const symbols = await this.service.getDocumentSymbols(uri.toString());
             for (const symbol of symbols) {
                 if (symbol.kind === SymbolKind.LexerRule
                     || symbol.kind === SymbolKind.ParserRule
                     || symbol.kind === SymbolKind.FragmentLexerToken) {
-                    const [diagram, wrapped] = this.backend.getRRDScript(fileName, symbol.name, stripPattern,
-                        wrapAfter);
+                    const result = await this.service.getRailroadDiagram(uri.toString(), symbol.name,
+                        { stripNamePart, wrapAfter });
                     entries.push({
                         name: symbol.name,
-                        diagram,
-                        alignment: wrapped ? "left" : "center",
+                        diagram: result.diagram,
+                        alignment: result.wrapped ? "left" : "center",
                     });
                 }
             }
@@ -79,14 +80,15 @@ export class RailroadDiagramProvider extends WebviewProvider {
             });
         }
 
-        const [diagram, wrapped] = this.backend.getRRDScript(fileName, currentRule, stripPattern, wrapAfter);
+        const result = await this.service.getRailroadDiagram(uri.toString(), currentRule,
+            { stripNamePart, wrapAfter });
 
         return this.fillHtmlTemplate(railroadDiagramTemplate, {
             ...templateValues,
             ruleName: this.escapeHtml(currentRule),
             ruleIndex: `#${currentRuleIndex}`,
-            alignment: this.serializeForScript(wrapped ? "left" : "center"),
-            diagramData: this.serializeForScript(diagram),
+            alignment: this.serializeForScript(result.wrapped ? "left" : "center"),
+            diagramData: this.serializeForScript(result.diagram),
             diagramStateKey: this.serializeForScript(`single:${currentRule}`),
         });
     }
@@ -101,20 +103,25 @@ export class RailroadDiagramProvider extends WebviewProvider {
      * @param forced If true update regardless of the selected rule (e.g. when new ATN data was generated).
      */
     public override update(editor: TextEditor, forced = false): void {
+        void this.updateForEditor(editor, forced);
+    }
+
+    private async updateForEditor(editor: TextEditor, forced: boolean): Promise<void> {
         // Keep track of the currently selected rule in the given editor and trigger a visual update
         // if the ATN graph is currently visible.
         const caret = editor.selection.active;
-        const [rule, index] = this.backend.ruleFromPosition(editor.document.fileName, caret.character, caret.line + 1);
+        const ruleAtPosition = await this.service.getRuleAtPosition(editor.document.uri.toString(),
+            { line: caret.line, character: caret.character });
 
-        if (!rule || index === undefined) {
+        if (ruleAtPosition?.index === undefined) {
             super.update(editor);
 
             return;
         }
 
-        if (this.currentRule !== rule || this.currentRuleIndex !== index || forced) {
-            this.currentRule = rule;
-            this.currentRuleIndex = index;
+        if (this.currentRule !== ruleAtPosition.name || this.currentRuleIndex !== ruleAtPosition.index || forced) {
+            this.currentRule = ruleAtPosition.name;
+            this.currentRuleIndex = ruleAtPosition.index;
 
             super.update(editor);
         }

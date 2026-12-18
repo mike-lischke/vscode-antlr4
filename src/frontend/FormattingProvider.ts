@@ -3,28 +3,28 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
-import { AntlrFacade } from "../backend/facade.js";
 import {
-    DocumentRangeFormattingEditProvider, TextDocument, FormattingOptions, CancellationToken, ProviderResult, TextEdit,
-    Range, workspace,
+    DocumentRangeFormattingEditProvider, TextDocument, FormattingOptions, CancellationToken, TextEdit, Range,
+    workspace,
 } from "vscode";
 
+import type { IAntlrLanguageService } from "../language-service/api/index.js";
+import { toVSCodeRange } from "./frontend-utilities.js";
+
 export class AntlrFormattingProvider implements DocumentRangeFormattingEditProvider {
-    public constructor(private backend: AntlrFacade) { }
+    public constructor(private service: IAntlrLanguageService) { }
 
-    public provideDocumentRangeFormattingEdits(document: TextDocument, range: Range, _options: FormattingOptions,
-        _token: CancellationToken): ProviderResult<TextEdit[]> {
-
-        let start = document.offsetAt(range.start);
-        let end = document.offsetAt(range.end);
-
+    public async provideDocumentRangeFormattingEdits(document: TextDocument, range: Range,
+        _options: FormattingOptions, _token: CancellationToken): Promise<TextEdit[]> {
         const formatOptions = workspace.getConfiguration("antlr4.format");
-        const [text, newStart, newEnd] = this.backend.formatGrammar(document.fileName,
-            Object.assign({}, formatOptions), start, end);
-        start = newStart;
-        end = newEnd;
-        const resultRange = range.with(document.positionAt(start), document.positionAt(end + 1));
+        const edits = await this.service.formatDocument(document.uri.toString(),
+            Object.assign({}, formatOptions), {
+                start: { line: range.start.line, character: range.start.character },
+                end: { line: range.end.line, character: range.end.character },
+            });
 
-        return [TextEdit.replace(resultRange, text)];
+        return edits.map((edit) => {
+            return TextEdit.replace(toVSCodeRange(edit.range), edit.newText);
+        });
     }
 }

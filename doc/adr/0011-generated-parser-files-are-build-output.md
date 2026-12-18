@@ -17,6 +17,10 @@ version changed. The antlr-ng project follows the same pattern as a normal build
   `ANTLRv4ParserVisitor.ts`, the matching `.interp`/`.tokens` files) are ignored by Git (`src/parser/ANTLRv4*`).
   `src/parser/LexerAdaptor.ts` and the `grammars/` definitions remain tracked.
 - `npm run generate` recreates the files from `grammars/ANTLRv4Lexer.g4` and `grammars/ANTLRv4Parser.g4`.
+- The grammars under `grammars/` mirror the antlr-ng grammar of the ANTLR grammar language and use the
+  `predefined.tokens` vocabulary from the antlr-ng repository. `ANTLRv4Lexer.g4` declares `superClass = LexerAdaptor`
+  and imports `./LexerAdaptor.js`; lexer behavior belongs in the grammar or in the hand-written `LexerAdaptor`, never
+  in generated files. Grammar options and imports must stay aligned.
 - `npm run build` runs `npm run generate` and then the Vite bundle (`npm run bundle`). `npm run check` runs
   `npm run generate`, ESLint, `tsc -b` and `npm run bundle`. The build itself stays transpile-only.
 - On a clean checkout run `npm run build` or `npm run check` before type checking or `npm run test`. CI runs

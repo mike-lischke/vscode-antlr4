@@ -28,13 +28,25 @@ export interface IContextEntry {
 export class AntlrFacade {
     /** Mapping file names to SourceContext instances. */
     private sourceContexts: Map<string, IContextEntry> = new Map<string, IContextEntry>();
+    private importDir: string;
+    private extensionDir: string;
 
-    public constructor(private importDir: string, private extensionDir: string) {
+    public constructor(importDir: string, extensionDir: string) {
+        this.importDir = importDir;
+        this.extensionDir = extensionDir;
     }
 
     public static initialize(): void {
         SourceContext.initialize();
         SentenceGenerator.initialize();
+    }
+
+    public hasGrammar(fileName: string): boolean {
+        return this.sourceContexts.has(fileName);
+    }
+
+    public setImportDir(importDir: string): void {
+        this.importDir = importDir;
     }
 
     /**

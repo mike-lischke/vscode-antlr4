@@ -9,12 +9,16 @@ import * as fs from "fs-extra";
 import {
     window, DiagnosticSeverity, ExtensionContext, workspace, languages, commands, debug, Diagnostic, TextDocument,
     TextDocumentChangeEvent, TextEditor, TextEditorEdit, TextEditorRevealType, TextEditorSelectionChangeEvent,
-    Selection, Range, ViewColumn, ConfigurationChangeEvent,
+    Selection, ViewColumn, ConfigurationChangeEvent, Uri,
 } from "vscode";
 
-import { AntlrFacade } from "./backend/facade.js";
-import { DiagnosticType, IGenerationOptions, ILexicalRange } from "./types.js";
+import {
+    DiagnosticSeverity as ServiceDiagnosticSeverity, IDiagnostic, IGenerationOptions, IRange,
+} from "./language-service/api/index.js";
+import { LocalAntlrLanguageService } from "./language-service/LocalAntlrLanguageService.js";
+import { LocalDebugService } from "./backend/DebugService.js";
 import { FrontendUtils } from "./frontend/FrontendUtils.js";
+import { toVSCodeRange } from "./frontend/frontend-utilities.js";
 import { ProgressIndicator } from "./frontend/ProgressIndicator.js";
 import { AntlrDebugAdapterFactory } from "./AntlrDebugAdapterFactory.js";
 import { AntlrDebugConfigurationProvider } from "./AntlrDebugConfigurationProvider.js";
@@ -46,17 +50,18 @@ const outputChannel = window.createOutputChannel("antlr-ng Output");
 
 /** This is the main extension class. */
 export class ExtensionHost {
-    private static readonly diagnosticMap = new Map<DiagnosticType, DiagnosticSeverity>([
-        [DiagnosticType.Hint, DiagnosticSeverity.Hint],
-        [DiagnosticType.Info, DiagnosticSeverity.Information],
-        [DiagnosticType.Warning, DiagnosticSeverity.Warning],
-        [DiagnosticType.Error, DiagnosticSeverity.Error],
+    private static readonly diagnosticSeverityMap = new Map<ServiceDiagnosticSeverity, DiagnosticSeverity>([
+        [ServiceDiagnosticSeverity.Hint, DiagnosticSeverity.Hint],
+        [ServiceDiagnosticSeverity.Information, DiagnosticSeverity.Information],
+        [ServiceDiagnosticSeverity.Warning, DiagnosticSeverity.Warning],
+        [ServiceDiagnosticSeverity.Error, DiagnosticSeverity.Error],
     ]);
 
     private static readonly antlrSelector = { language: "antlr", scheme: "file" };
 
     private readonly importDir: string | undefined;
-    private readonly backend: AntlrFacade;
+    private readonly service: LocalAntlrLanguageService;
+    private readonly debugService: LocalDebugService;
     private readonly progress = new ProgressIndicator();
 
     private readonly diagnosticCollection = languages.createDiagnosticCollection("antlr");
@@ -82,52 +87,65 @@ export class ExtensionHost {
         Log.updateLogLevel(workspace.getConfiguration("antlr4").get<LogLevel>("log") ?? "none");
 
         this.importDir = workspace.getConfiguration("antlr4.generation").get<string>("importDir");
-        this.backend = new AntlrFacade(this.importDir ?? "", context.extensionPath);
+        this.service = new LocalAntlrLanguageService();
+        void this.service.initialize({
+            initializationOptions: {
+                baseDir: context.extensionPath,
+                importDir: this.importDir ?? "",
+            },
+        });
+        this.debugService = new LocalDebugService(context.extensionPath, this.importDir ?? "");
 
-        this.importsProvider = new ImportsProvider(this.backend);
+        this.importsProvider = new ImportsProvider(this.service);
         context.subscriptions.push(window.registerTreeDataProvider("antlr4.imports", this.importsProvider));
 
-        this.lexerSymbolsProvider = new LexerSymbolsProvider(this.backend);
+        this.lexerSymbolsProvider = new LexerSymbolsProvider(this.service);
         context.subscriptions.push(window.registerTreeDataProvider("antlr4.lexerSymbols", this.lexerSymbolsProvider));
 
-        this.parserSymbolsProvider = new ParserSymbolsProvider(this.backend);
+        this.parserSymbolsProvider = new ParserSymbolsProvider(this.service);
         context.subscriptions.push(window.registerTreeDataProvider("antlr4.parserSymbols", this.parserSymbolsProvider));
 
-        this.channelsProvider = new ChannelsProvider(this.backend);
+        this.channelsProvider = new ChannelsProvider(this.service);
         context.subscriptions.push(window.registerTreeDataProvider("antlr4.channels", this.channelsProvider));
 
-        this.modesProvider = new ModesProvider(this.backend);
+        this.modesProvider = new ModesProvider(this.service);
         context.subscriptions.push(window.registerTreeDataProvider("antlr4.modes", this.modesProvider));
 
-        this.actionsProvider = new ActionsProvider(this.backend);
+        this.actionsProvider = new ActionsProvider(this.service);
         this.actionsProvider.actionTree = window.createTreeView("antlr4.actions",
             { treeDataProvider: this.actionsProvider });
 
-        this.parseTreeProvider = new ParseTreeProvider(this.backend, context);
+        this.parseTreeProvider = new ParseTreeProvider(this.service, context);
 
         this.debugInputProvider = new DebugInputProvider(context);
         context.subscriptions.push(window.registerWebviewViewProvider("antlr4.debugInput",
             this.debugInputProvider));
 
-        this.diagramProvider = new RailroadDiagramProvider(this.backend, context);
-        this.atnGraphProvider = new ATNGraphProvider(this.backend, context);
-        this.sentenceGenerationProvider = new SentenceGenerationProvider(this.backend, context);
+        this.diagramProvider = new RailroadDiagramProvider(this.service, context);
+        this.atnGraphProvider = new ATNGraphProvider(this.service, context);
+        this.sentenceGenerationProvider = new SentenceGenerationProvider(this.service, context);
+
+        this.registerEventHandlers(context);
+        this.addProvidersAndCommands(context);
 
         // Initialize certain providers.
         const editor = window.activeTextEditor;
         if (editor && FrontendUtils.isGrammarFile(editor.document)) {
-            FrontendUtils.updateVsCodeContext(this.backend, editor.document);
+            void FrontendUtils.updateVsCodeContext(this.service, editor.document);
             this.updateTreeProviders(editor.document);
         }
-
-        this.registerEventHandlers(context);
-        this.addProvidersAndCommands(context);
 
         // Load interpreter + cache data for each open document, if there's any.
         const doNotGenerate = workspace.getConfiguration("antlr4.generation").mode === "none";
 
         for (const document of workspace.textDocuments) {
             if (FrontendUtils.isGrammarFile(document)) {
+                this.service.didOpen({
+                    uri: document.uri.toString(),
+                    languageId: document.languageId,
+                    version: document.version,
+                    text: document.getText(),
+                });
                 const antlrPath = path.join(path.dirname(document.fileName), ".antlr");
                 void this.initializeDocument(document, antlrPath, !doNotGenerate).catch((error: unknown) => {
                     Log.error([error]);
@@ -138,22 +156,22 @@ export class ExtensionHost {
 
     private addProvidersAndCommands(context: ExtensionContext): void {
         context.subscriptions.push(languages.registerHoverProvider(ExtensionHost.antlrSelector,
-            new AntlrHoverProvider(this.backend)));
+            new AntlrHoverProvider(this.service)));
         context.subscriptions.push(languages.registerDefinitionProvider(ExtensionHost.antlrSelector,
-            new AntlrDefinitionProvider(this.backend)));
+            new AntlrDefinitionProvider(this.service)));
         context.subscriptions.push(languages.registerDocumentSymbolProvider(ExtensionHost.antlrSelector,
-            new AntlrSymbolProvider(this.backend)));
-        this.codeLensProvider = new AntlrCodeLensProvider(this.backend);
+            new AntlrSymbolProvider(this.service)));
+        this.codeLensProvider = new AntlrCodeLensProvider(this.service);
         context.subscriptions.push(languages.registerCodeLensProvider(ExtensionHost.antlrSelector,
             this.codeLensProvider));
         context.subscriptions.push(languages.registerCompletionItemProvider(ExtensionHost.antlrSelector,
-            new AntlrCompletionItemProvider(this.backend), " ", ":", "@", "<", "{", "["));
+            new AntlrCompletionItemProvider(this.service), " ", ":", "@", "<", "{", "["));
         context.subscriptions.push(languages.registerDocumentRangeFormattingEditProvider(ExtensionHost.antlrSelector,
-            new AntlrFormattingProvider(this.backend)));
+            new AntlrFormattingProvider(this.service)));
         context.subscriptions.push(languages.registerRenameProvider(ExtensionHost.antlrSelector,
-            new AntlrRenameProvider(this.backend)));
+            new AntlrRenameProvider(this.service)));
         context.subscriptions.push(languages.registerReferenceProvider(ExtensionHost.antlrSelector,
-            new AntlrReferenceProvider(this.backend)));
+            new AntlrReferenceProvider(this.service)));
 
         // The single RRD diagram command.
         context.subscriptions.push(commands.registerTextEditorCommand("antlr.rrd.singleRule",
@@ -187,14 +205,7 @@ export class ExtensionHost {
         // Sentence generation.
         context.subscriptions.push(commands.registerTextEditorCommand("antlr.tools.generateSentences",
             (textEditor: TextEditor, _edit: TextEditorEdit) => {
-                const grammarFileName = textEditor.document.uri.fsPath;
-                const caret = textEditor.selection.active;
-                const [ruleName] = this.backend.ruleFromPosition(grammarFileName, caret.character, caret.line + 1);
-
-                this.sentenceGenerationProvider.setRule(ruleName);
-                this.sentenceGenerationProvider.showWebview(textEditor.document.uri, {
-                    title: "Sentences: " + path.basename(grammarFileName),
-                });
+                void this.showSentenceGeneration(textEditor);
             }),
         );
 
@@ -203,34 +214,54 @@ export class ExtensionHost {
             debug.registerDebugConfigurationProvider("antlr-debug",
                 new AntlrDebugConfigurationProvider()),
             debug.registerDebugAdapterDescriptorFactory("antlr-debug",
-                new AntlrDebugAdapterFactory(this.backend, this.parseTreeProvider, this.debugInputProvider)),
+                new AntlrDebugAdapterFactory(this.debugService, this.service, this.parseTreeProvider,
+                    this.debugInputProvider)),
         );
 
         // Helper commands.
         context.subscriptions.push(commands.registerCommand("antlr.openGrammar", (grammar: string) => {
-            void workspace.openTextDocument(grammar).then((document) => {
+            void workspace.openTextDocument(Uri.parse(grammar)).then((document) => {
                 return window.showTextDocument(document, ViewColumn.Active, false);
             });
         }));
 
-        context.subscriptions.push(commands.registerCommand("antlr.selectGrammarRange", (range: ILexicalRange) => {
-            if (window.activeTextEditor) {
-                window.activeTextEditor.selection = new Selection(
-                    range.start.row - 1, range.start.column,
-                    range.end.row - 1, range.end.column + 1,
-                );
-                window.activeTextEditor.revealRange(
-                    new Range(range.start.row - 1, range.start.column, range.end.row - 1, range.end.column + 1),
-                    TextEditorRevealType.InCenterIfOutsideViewport,
-                );
+        context.subscriptions.push(commands.registerCommand("antlr.selectGrammarRange", (range?: IRange) => {
+            if (window.activeTextEditor && range) {
+                const vsRange = toVSCodeRange(range);
+                window.activeTextEditor.selection = new Selection(vsRange.start, vsRange.end);
+                window.activeTextEditor.revealRange(vsRange, TextEditorRevealType.InCenterIfOutsideViewport);
             }
         }));
     }
 
     private registerEventHandlers(context: ExtensionContext): void {
+        context.subscriptions.push(this.service.onDidChangeDiagnostics((event) => {
+            this.applyDiagnostics(event.uri, event.diagnostics);
+        }));
+
+        context.subscriptions.push(this.service.onDidChangeAnalysis((event) => {
+            const document = workspace.textDocuments.find((candidate) => {
+                return candidate.uri.toString() === event.uri;
+            });
+            if (document) {
+                const editor = this.findEditor(document);
+                if (editor) {
+                    this.diagramProvider.update(editor);
+                }
+
+                this.codeLensProvider.refresh();
+                void FrontendUtils.updateVsCodeContext(this.service, document);
+            }
+        }));
+
         context.subscriptions.push(workspace.onDidOpenTextDocument((document: TextDocument) => {
             if (FrontendUtils.isGrammarFile(document)) {
-                this.backend.loadGrammar(document.fileName);
+                this.service.didOpen({
+                    uri: document.uri.toString(),
+                    languageId: document.languageId,
+                    version: document.version,
+                    text: document.getText(),
+                });
                 this.regenerateBackgroundData(document);
             }
         }));
@@ -243,7 +274,7 @@ export class ExtensionHost {
                     this.changeTimers.delete(document.fileName);
                 }
 
-                this.backend.releaseGrammar(document.fileName);
+                this.service.didClose({ uri: document.uri.toString() });
                 this.diagnosticCollection.set(document.uri, []);
             }
         }));
@@ -252,7 +283,9 @@ export class ExtensionHost {
             if (event.contentChanges.length > 0 && FrontendUtils.isGrammarFile(event.document)) {
 
                 const fileName = event.document.fileName;
-                this.backend.setText(fileName, event.document.getText());
+                this.service.didChange({ uri: event.document.uri.toString(), version: event.document.version }, [
+                    { text: event.document.getText() },
+                ]);
 
                 const timer = this.changeTimers.get(fileName);
                 if (timer) {
@@ -261,7 +294,7 @@ export class ExtensionHost {
 
                 this.changeTimers.set(fileName, setTimeout(() => {
                     this.changeTimers.delete(fileName);
-                    this.processDocumentUpdate(event.document);
+                    this.regenerateBackgroundData(event.document);
                 }, 300));
             }
         }));
@@ -272,7 +305,6 @@ export class ExtensionHost {
                 if (timer) {
                     clearTimeout(timer);
                     this.changeTimers.delete(document.fileName);
-                    this.processDocumentUpdate(document);
                 }
 
                 this.regenerateBackgroundData(document);
@@ -289,7 +321,7 @@ export class ExtensionHost {
 
         context.subscriptions.push(window.onDidChangeActiveTextEditor((textEditor: TextEditor | undefined) => {
             if (textEditor) {
-                FrontendUtils.updateVsCodeContext(this.backend, textEditor.document);
+                void FrontendUtils.updateVsCodeContext(this.service, textEditor.document);
                 this.updateTreeProviders(textEditor.document);
             }
         }));
@@ -305,7 +337,7 @@ export class ExtensionHost {
     private async initializeDocument(document: TextDocument, antlrPath: string,
         generateIfNeeded: boolean): Promise<void> {
         try {
-            await this.backend.generate(document.fileName, {
+            await this.service.generate(document.uri.toString(), {
                 outputDir: antlrPath,
                 loadOnly: true,
                 generateIfNeeded,
@@ -314,9 +346,18 @@ export class ExtensionHost {
             ATNGraphProvider.addStatesForGrammar(antlrPath, document.fileName);
         } catch (error) {
             Log.error([error]);
-        } finally {
-            this.processDiagnostic(document);
         }
+    }
+
+    private async showSentenceGeneration(textEditor: TextEditor): Promise<void> {
+        const caret = textEditor.selection.active;
+        const ruleAtPosition = await this.service.getRuleAtPosition(textEditor.document.uri.toString(),
+            { line: caret.line, character: caret.character });
+
+        this.sentenceGenerationProvider.setRule(ruleAtPosition?.name);
+        this.sentenceGenerationProvider.showWebview(textEditor.document.uri, {
+            title: "Sentences: " + path.basename(textEditor.document.uri.fsPath),
+        });
     }
 
     private findEditor(document: TextDocument): TextEditor | undefined {
@@ -329,35 +370,25 @@ export class ExtensionHost {
         });
     }
 
-    private processDocumentUpdate(document: TextDocument): void {
-        this.backend.reparse(document.fileName);
-
-        const editor = this.findEditor(document);
-        if (editor) {
-            this.diagramProvider.update(editor);
-        }
-
-        this.processDiagnostic(document);
-        this.codeLensProvider.refresh();
-    }
-
     /**
      * Convert diagnostic information for the given file to show in vscode.
      *
-     * @param document The document for which this should happen.
+     * @param uri The document URI for which this should happen.
+     * @param diagnostics The diagnostics to show.
      */
-    private processDiagnostic = (document: TextDocument) => {
-        const diagnostics = [];
-        const entries = this.backend.getDiagnostics(document.fileName);
-        for (const entry of entries) {
-            const startRow = entry.range.start.row === 0 ? 0 : entry.range.start.row - 1;
-            const endRow = entry.range.end.row === 0 ? 0 : entry.range.end.row - 1;
-            const range = new Range(startRow, entry.range.start.column, endRow, entry.range.end.column);
-            const diagnostic = new Diagnostic(range, entry.message, ExtensionHost.diagnosticMap.get(entry.type));
-            diagnostics.push(diagnostic);
+    private applyDiagnostics(uri: string, diagnostics: IDiagnostic[]): void {
+        const entries: Diagnostic[] = [];
+        for (const entry of diagnostics) {
+            const diagnostic = new Diagnostic(toVSCodeRange(entry.range), entry.message,
+                ExtensionHost.diagnosticSeverityMap.get(entry.severity));
+            diagnostic.source = entry.source;
+            if (entry.code !== undefined) {
+                diagnostic.code = entry.code;
+            }
+            entries.push(diagnostic);
         }
-        this.diagnosticCollection.set(document.uri, diagnostics);
-    };
+        this.diagnosticCollection.set(Uri.parse(uri), entries);
+    }
 
     /**
      * For certain services we have to (re)generate files from grammars in the background:
@@ -416,17 +447,8 @@ export class ExtensionHost {
             options.visitors = workspace.getConfiguration("antlr4.generation").get<boolean>("visitors");
         }
 
-        const result = this.backend.generate(document.fileName, options);
-        result.then((affectedFiles: string[]) => {
-            for (const file of affectedFiles) {
-                const fullPath = path.resolve(basePath, file);
-                workspace.textDocuments.forEach((textDocument) => {
-                    if (textDocument.fileName === fullPath) {
-                        this.processDiagnostic(textDocument);
-                    }
-                });
-            }
-
+        const result = this.service.generate(document.uri.toString(), options);
+        result.then(() => {
             // Finally move interpreter files to our internal folder and reload that.
             if (externalMode && antlrPath !== outputDir) {
                 try {
@@ -443,7 +465,7 @@ export class ExtensionHost {
                 }
             }
 
-            this.backend.generate(document.fileName, { outputDir: antlrPath, loadOnly: true }).then(() => {
+            this.service.generate(document.uri.toString(), { outputDir: antlrPath, loadOnly: true }).then(() => {
                 if (window.activeTextEditor?.document.fileName === document.fileName) {
                     this.atnGraphProvider.update(window.activeTextEditor, true);
                 }
@@ -458,7 +480,18 @@ export class ExtensionHost {
         }).catch((reason: unknown) => {
             this.progress.stopAnimation();
             Log.error([reason]);
+            this.processOpenGrammarDiagnostics();
         });
+    }
+
+    private processOpenGrammarDiagnostics(): void {
+        for (const textDocument of workspace.textDocuments) {
+            if (FrontendUtils.isGrammarFile(textDocument)) {
+                void this.service.getDiagnostics(textDocument.uri.toString()).then((diagnostics) => {
+                    this.applyDiagnostics(textDocument.uri.toString(), diagnostics);
+                });
+            }
+        }
     }
 
     /**

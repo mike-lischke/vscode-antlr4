@@ -5,38 +5,29 @@
 
 import * as path from "path";
 
-import { TreeItemCollapsibleState, ProviderResult } from "vscode";
+import { TreeItemCollapsibleState, Uri } from "vscode";
 
 import { AntlrTreeDataProvider } from "./AntlrTreeDataProvider.js";
 import { ImportTreeItem } from "./ImportTreeItem.js";
 
 export class ImportsProvider extends AntlrTreeDataProvider<ImportTreeItem> {
 
-    public override getChildren(element?: ImportTreeItem): ProviderResult<ImportTreeItem[]> {
-        if (!element) {
-            let dependencies;
-            if (this.currentFile) {
-                dependencies = this.backend.getDependencies(this.currentFile);
-            }
-
-            if (dependencies) {
-                const imports: ImportTreeItem[] = [];
-                for (const dep of dependencies) {
-                    imports.push(new ImportTreeItem(path.basename(dep), TreeItemCollapsibleState.None, {
+    public override async getChildren(element?: ImportTreeItem): Promise<ImportTreeItem[]> {
+        if (!element && this.currentUri) {
+            const dependencies = await this.service.getDependencies(this.currentUri);
+            const imports: ImportTreeItem[] = [];
+            for (const dependency of dependencies) {
+                imports.push(new ImportTreeItem(path.basename(Uri.parse(dependency).fsPath),
+                    TreeItemCollapsibleState.None, {
                         title: "<unused>",
                         command: "antlr.openGrammar",
-                        arguments: [dep],
+                        arguments: [dependency],
                     }));
-                }
-
-                return new Promise((resolve) => {
-                    resolve(imports);
-                });
             }
+
+            return imports;
         }
 
-        return new Promise((resolve) => {
-            resolve([]);
-        });
+        return [];
     }
 }

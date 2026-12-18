@@ -14,4 +14,4 @@ Note: the order of the tokens is usually defined by their definition order in th
 * Lexer Modes - a list of built-in and defined lexer modes (only filled for combined or lexer grammars).
 * Actions & Semantic Predicates - a list of all actions and semantic predicates defined in the grammar. Entries usually show the action text, but for multiline actions only a placeholder is shown. Selecting an entry jumps to the definition in code.
 
-All these lists are updated whenever a grammar is saved (which may take a few seconds, since the grammar must first be handled by antlr-ng).
+All these lists are updated after a grammar is edited, once the generation run finishes (which may take a few seconds, since the grammar must first be handled by antlr-ng).

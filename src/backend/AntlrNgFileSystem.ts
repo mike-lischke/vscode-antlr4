@@ -13,11 +13,26 @@ import type { IFileStats, IFileSystem } from "@antlr-ng/antlr-ng";
  * while Node.js expects host paths (e.g. drive letters without a leading slash on Windows).
  */
 export class AntlrNgFileSystem implements IFileSystem {
+    private readonly fileOverrides = new Map<string, string>();
+
+    public constructor(fileOverrides?: Map<string, string>) {
+        if (fileOverrides) {
+            for (const [fileName, content] of fileOverrides) {
+                this.fileOverrides.set(this.toInternalPath(fileName), content);
+            }
+        }
+    }
+
     public existsSync(fileName: string): boolean {
-        return fs.existsSync(this.toHostPath(fileName));
+        return this.fileOverrides.has(this.toInternalPath(fileName)) || fs.existsSync(this.toHostPath(fileName));
     }
 
     public readFileSync(fileName: string): string {
+        const content = this.fileOverrides.get(this.toInternalPath(fileName));
+        if (content !== undefined) {
+            return content;
+        }
+
         return fs.readFileSync(this.toHostPath(fileName), "utf8");
     }
 

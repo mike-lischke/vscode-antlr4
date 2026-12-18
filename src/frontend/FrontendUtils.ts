@@ -9,12 +9,11 @@ import * as path from "path";
 
 import { commands, ExtensionContext, ProviderResult, TextDocument, Uri, Webview, window } from "vscode";
 
-import { AntlrFacade } from "../backend/facade.js";
-import { GrammarType, ILexicalRange } from "../types.js";
+import { GrammarType, IRange, IAntlrLanguageService } from "../language-service/api/index.js";
 import { Log } from "../backend/Log.js";
 
 export interface IRangeHolder {
-    range?: ILexicalRange;
+    range?: IRange;
 }
 
 export class FrontendUtils {
@@ -184,13 +183,13 @@ export class FrontendUtils {
      * and returns that (or undefined if not found).
      *
      * @param list The list to search through.
-     * @param column The position in the target line.
-     * @param row The line to search for.
+     * @param character The character position in the target line (0-based).
+     * @param line The line to search for (0-based).
      *
      * @returns The list entry at the given position or undefined if nothing could be found.
      */
-    public static findInListFromPosition<T extends IRangeHolder>(list: T[], column: number,
-        row: number): T | undefined {
+    public static findInListFromPosition<T extends IRangeHolder>(list: T[], character: number,
+        line: number): T | undefined {
         for (const entry of list) {
             if (!entry.range) {
                 continue;
@@ -198,11 +197,11 @@ export class FrontendUtils {
 
             const start = entry.range.start;
             const stop = entry.range.end;
-            let matched = start.row <= row && stop.row >= row;
-            if (matched && start.row === row && column < start.column) {
+            let matched = start.line <= line && stop.line >= line;
+            if (matched && start.line === line && character < start.character) {
                 matched = false;
             }
-            if (matched && stop.row === row && column > stop.column) {
+            if (matched && stop.line === line && character >= stop.character) {
                 matched = false;
             }
             if (matched) {
@@ -240,12 +239,13 @@ export class FrontendUtils {
     /**
      * Enables/disables certain VS Code contexts depending on which file is currently active.
      *
-     * @param backend The facade for details.
+     * @param service The language service for details.
      * @param document The source for the updates.
      */
-    public static updateVsCodeContext(backend: AntlrFacade, document: TextDocument | undefined): void {
+    public static async updateVsCodeContext(service: IAntlrLanguageService,
+        document: TextDocument | undefined): Promise<void> {
         if (document && FrontendUtils.isGrammarFile(document)) {
-            const info = backend.getContextDetails(document.fileName);
+            const info = await service.getGrammarInfo(document.uri.toString());
             void FrontendUtils.switchVsCodeContext("antlr4.isLexer", info.type === GrammarType.Lexer);
             void FrontendUtils.switchVsCodeContext("antlr4.isParser", info.type === GrammarType.Parser);
             void FrontendUtils.switchVsCodeContext("antlr4.isCombined", info.type === GrammarType.Combined);

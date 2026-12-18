@@ -5,14 +5,14 @@
 
 import { TreeDataProvider, TreeItem, EventEmitter, TextDocument, ProviderResult, Event } from "vscode";
 
-import { AntlrFacade } from "../backend/facade.js";
+import type { IAntlrLanguageService } from "../language-service/api/index.js";
 
 export class AntlrTreeDataProvider<T extends TreeItem> implements TreeDataProvider<T> {
-    protected currentFile: string | undefined;
+    protected currentUri: string | undefined;
 
     private changeEvent = new EventEmitter<void>();
 
-    public constructor(protected backend: AntlrFacade) { }
+    public constructor(protected service: IAntlrLanguageService) { }
 
     public get onDidChangeTreeData(): Event<void> {
         return this.changeEvent.event;
@@ -20,9 +20,9 @@ export class AntlrTreeDataProvider<T extends TreeItem> implements TreeDataProvid
 
     public refresh(document: TextDocument | undefined): void {
         if (document?.languageId === "antlr" && document.uri.scheme === "file") {
-            this.currentFile = document.fileName;
+            this.currentUri = document.uri.toString();
         } else {
-            this.currentFile = undefined;
+            this.currentUri = undefined;
         }
         this.changeEvent.fire();
     }
