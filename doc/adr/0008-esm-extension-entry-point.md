@@ -20,8 +20,9 @@ CommonJS-only globals (`__dirname`) in the code.
   1.100, so the minimum version is well above the ESM requirement.
 - CommonJS globals are gone from the source: the tree item icon paths use `import.meta.dirname` instead of
   `__dirname` (Node.js 20.11+, which VS Code 1.100 ships). `vscode` and Node builtins remain external imports. Because
-  bundled CommonJS dependencies (`fs-extra`, `graceful-fs`, ...) still call `require()` for Node builtins, Vite adds
-  a `createRequire(import.meta.url)` banner at the top of the bundle; the entry point itself is a pure ES module.
+  bundled CommonJS dependencies (`fs-extra`, `graceful-fs`, ...) still call `require()` for Node builtins, the build
+  uses Rolldown's `esmExternalRequirePlugin` with all Node builtins as its externals. It converts those `require()`
+  calls into ESM imports, so the entry point and its shared runtime chunks need no `require` function.
 - The extension stays Node-only: it uses `fs` and antlr-ng for parser generation and has no `browser` entry, so the
   missing ESM support of the web worker extension host does not affect it.
 - The webview scripts are built by Vite as additional browser ESM entries
@@ -35,7 +36,7 @@ CommonJS-only globals (`__dirname`) in the code.
   `"type": "module"` describes reality.
 - Code running in the extension host has no `__dirname`, `__filename` or `require`; it uses `import.meta.dirname` or
   `import.meta.url` and static imports. CJS dependencies are converted by Vite at bundle time; their builtin `require()`
-  calls are served by the `createRequire` banner.
+  calls are converted to ESM imports by `esmExternalRequirePlugin`.
 - `out/main.cjs` from earlier builds is no longer produced; stale files in a local `out/` folder are gitignored.
 - The extension cannot run in VS Code for the Web until the web worker extension host supports ESM, and it would
   additionally need a browser-compatible implementation of its Node.js file system parts.

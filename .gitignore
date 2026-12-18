@@ -4,7 +4,6 @@ generated
 coverage
 vscode-antlr4-*.vsix
 .antlr
-src/parser/ANTLRv4*
 *.tsbuildinfo
 *.tgz
 .vscode/numbered-bookmarks.json

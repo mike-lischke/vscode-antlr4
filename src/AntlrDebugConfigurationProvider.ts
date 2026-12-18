@@ -17,13 +17,6 @@ export class AntlrDebugConfigurationProvider implements DebugConfigurationProvid
     public async resolveDebugConfiguration(_folder: WorkspaceFolder | undefined, config: DebugConfiguration,
         _token?: CancellationToken): Promise<DebugConfiguration | undefined | null> {
 
-        if (workspace.getConfiguration("antlr4.generation").mode === "none") {
-            void window.showErrorMessage("Interpreter data generation is disabled in the preferences (see " +
-                "'antlr4.generation'). Set this at least to 'internal' to enable debugging.");
-
-            return null;
-        }
-
         if (!config.grammar) {
             const grammarFile = await this.findGrammarFile();
             if (!grammarFile) {

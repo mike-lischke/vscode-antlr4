@@ -23,7 +23,6 @@
         "src/backend/**/*.ts",
         "src/frontend/**/*.ts",
         "src/language-service/**/*.ts",
-        "src/parser/*.ts",
         "src/webview-scripts/**/*.ts",
         "scripts/**/*.ts",
         "tests/**/*.ts"

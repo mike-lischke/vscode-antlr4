@@ -9,6 +9,8 @@ import { pathToFileURL } from "node:url";
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { GrammarBackend } from "../../src/backend/GrammarBackend.js";
+import { buildATNGraph } from "../../src/frontend/ATNGraphBuilder.js";
 import {
     CodeActionType, DiagnosticSeverity, GrammarType, IAnalysisChangedEvent, IDiagnosticsChangedEvent, SymbolKind,
 } from "../../src/language-service/api/index.js";
@@ -37,7 +39,7 @@ describe("LocalAntlrLanguageService", () => {
     });
 
     beforeEach(async () => {
-        service = new LocalAntlrLanguageService();
+        service = new LocalAntlrLanguageService(new GrammarBackend());
         await service.initialize({ initializationOptions: { baseDir: process.cwd() } });
     });
 
@@ -91,13 +93,14 @@ describe("LocalAntlrLanguageService", () => {
     it("Applies incremental changes and emits analysis events after the debounce", async () => {
         vi.useFakeTimers();
         try {
-            const uri = openGrammar("tests/backend/test-data/in-memory-change.g4", "grammar A;\na: 'x';\n");
+            const uri = openGrammar("tests/backend/test-data/inMemoryChange.g4",
+                "grammar inMemoryChange;\na: 'x';\n");
             const events: IAnalysisChangedEvent[] = [];
             const disposable = service.onDidChangeAnalysis((event) => {
                 events.push(event);
             });
 
-            service.didChange({ uri, version: 2 }, [{ text: "grammar A;\na: 'x';\n" }]);
+            service.didChange({ uri, version: 2 }, [{ text: "grammar inMemoryChange;\na: 'x';\n" }]);
             service.didChange({ uri, version: 3 }, [{
                 range: { start: { line: 2, character: 0 }, end: { line: 2, character: 0 } },
                 text: "b: 'y';\n",
@@ -204,7 +207,7 @@ describe("LocalAntlrLanguageService", () => {
             const ruleAtPosition = await service.getRuleAtPosition(uri, { line: 6, character: 0 });
             expect(ruleAtPosition).toEqual({ name: "start", index: 0 });
 
-            const graph = await service.getATNGraph(uri, "start");
+            const graph = buildATNGraph(snapshot.lexer, snapshot.parser, "start");
             expect(graph).toBeDefined();
             expect(graph?.nodes.length).toBeGreaterThan(0);
 
@@ -259,5 +262,87 @@ describe("LocalAntlrLanguageService", () => {
         expect(namedActions.every((action) => {
             return action.kind === SymbolKind.GlobalNamedAction;
         })).toBe(true);
+    });
+
+    it("Runs lex and parse tests on the analysis snapshot", async () => {
+        const actionFile = "tests/backend/test-data/actions.js";
+        const predicateUri = openGrammar("tests/backend/test-data/lexerPredicate.g4");
+        expect(await service.lexTestInput(predicateUri, "a")).toEqual({
+            tokenNames: ["A", "EOF"],
+            error: "",
+        });
+        expect(await service.lexTestInput(predicateUri, "a", actionFile)).toEqual({
+            tokenNames: ["B", "EOF"],
+            error: "",
+        });
+        const lexError = await service.lexTestInput(predicateUri, "x");
+        expect(lexError.tokenNames).toEqual(["EOF"]);
+        expect(lexError.error).toContain("Lexer error (1, 1)");
+
+        const sentencesUri = openGrammar("tests/backend/test-data/sentences.g4");
+        expect(await service.parseTestInput(sentencesUri, "0,0", "plusLoop")).toEqual({ errors: [] });
+        const parseError = await service.parseTestInput(sentencesUri, "0,", "plusLoop");
+        expect(parseError.errors).toHaveLength(1);
+        expect(parseError.errors[0]).toContain("Parser error");
+
+        const debuggerUri = openGrammar("tests/backend/test-data/debugger.g4");
+        expect(await service.parseTestInput(debuggerUri, "(1)", "start")).toEqual({ errors: [] });
+        const predicateErrors = await service.parseTestInput(debuggerUri, "(1)", "start", actionFile);
+        expect(predicateErrors.errors.length).toBeGreaterThan(0);
+
+        const parserUri = openGrammar(parserGrammar);
+        expect(await service.lexTestInput(parserUri, "")).toEqual({ tokenNames: ["EOF"], error: "" });
+        const parserErrors = await service.parseTestInput(parserUri, "", "stat");
+        expect(parserErrors.errors.length).toBeGreaterThan(0);
+    });
+
+    it("Generates sentences from the analysis snapshot and reports invalid requests", async () => {
+        const sentencesUri = openGrammar("tests/backend/test-data/sentences.g4");
+        const sentences: string[] = [];
+        for await (const sentence of service.generateSentences(sentencesUri, "plusLoop", {
+            count: 2,
+            ruleMappings: {
+                DIGITS: "1",
+                COMMA: ",",
+            },
+        })) {
+            sentences.push(sentence);
+        }
+        expect(sentences).toHaveLength(2);
+        for (const sentence of sentences) {
+            expect(sentence).toContain(",");
+        }
+
+        expect(() => {
+            service.generateSentences(sentencesUri, "", {});
+        }).toThrow("[No rule specified]");
+        expect(() => {
+            service.generateSentences(sentencesUri, "missingRule", {});
+        }).toThrow("[Undefined rule]");
+
+        const lexerUri = openGrammar("tests/backend/test-data/lexerPredicate.g4");
+        expect(() => {
+            service.generateSentences(lexerUri, "MISSING", {});
+        }).toThrow("[Virtual or undefined token]");
+
+        const parserUri = openGrammar(parserGrammar);
+        const parserSentences: string[] = [];
+        for await (const sentence of service.generateSentences(parserUri, "stat", { count: 1 })) {
+            parserSentences.push(sentence);
+        }
+        expect(parserSentences).toHaveLength(1);
+        expect(parserSentences[0].length).toBeGreaterThan(0);
+
+        const missingUri = toUri("tests/backend/test-data/missing-language-service.g4");
+        expect(await service.lexTestInput(missingUri, "a")).toEqual({
+            tokenNames: [],
+            error: `Grammar not available: ${missingUri}`,
+        });
+        expect(await service.parseTestInput(missingUri, "a", "rule")).toEqual({
+            errors: [`Grammar not available: ${missingUri}`],
+        });
+        expect(() => {
+            service.generateSentences(missingUri, "rule", {});
+        }).toThrow(`Grammar not available: ${missingUri}`);
     });
 });

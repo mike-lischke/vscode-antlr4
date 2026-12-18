@@ -41,14 +41,9 @@ generation), `antlr4-c3` (symbol tables and code completion) and `antlr-format` 
 
 ## Generated code
 
-- `src/parser/` contains the ANTLRv4 parser used by the backend: `ANTLRv4Lexer.ts`, `ANTLRv4Parser.ts`,
-  `ANTLRv4ParserListener.ts`, `ANTLRv4ParserVisitor.ts` and their `.interp`/`.tokens` files are generated from
-  `grammars/ANTLRv4Lexer.g4` and `grammars/ANTLRv4Parser.g4` (using `grammars/predefined.tokens`) with
-  `npm run generate` (antlr-ng configuration in `scripts/generate.ts`). They are ignored build output; never edit
-  generated output by hand. `npm run build` and `npm run check` run `generate` first; on a clean checkout run `build`
-  or `check` before type checking or `npm run test`. Change the grammar and regenerate. No Java is needed.
-- `src/parser/LexerAdaptor.ts` is the hand-written base class of the generated lexer. Put lexer behavior there or in the
-  grammar, not in generated output.
+- Grammar syntax parsing uses the syntax data exported by `@antlr-ng/antlr-ng` (`grammarSyntax`) with `antlr4ng`
+  interpreters in `src/language-service/syntax/`. The repository no longer contains a generated ANTLRv4 parser; grammar
+  syntax changes belong in the antlr-ng repository.
 - `src/generated/` is a gitignored folder left over from an earlier setup; the current build and tests do not import
   it. Do not rely on or edit it.
 - Tests generate target code into temporary folders such as `generated-general`, `generated-debugger` and `.antlr`.
@@ -56,11 +51,10 @@ generation), `antlr4-c3` (symbol tables and code completion) and `antlr-format` 
 
 ## Quality gates
 
-- `npm run check` runs `npm run generate`, ESLint (`src/**/*.ts`), the TypeScript 7 type check (`tsc -b`, without
-  emitting) and the Vite bundle (transpiling the extension to `out/main.mjs` and the webview scripts to
-  `out/webview-scripts/*.mjs`). `npm run build` regenerates the ignored ANTLRv4 parser files and produces the Vite
-  bundles without type checking; `npm run test` runs Vitest over `tests/backend` (after `build` or `check` on a clean
-  checkout). Run the checks after changes and keep them clean for the code you touch.
+- `npm run check` runs ESLint (`src/**/*.ts`), the TypeScript 7 type check (`tsc -b`, without emitting) and the Vite
+  bundle (transpiling the extension to `out/main.mjs` and the webview scripts to `out/webview-scripts/*.mjs`).
+  `npm run build` produces the Vite bundles without type checking; `npm run test` runs Vitest over `tests/backend`.
+  Run the checks after changes and keep them clean for the code you touch.
 - Keep the linter clean. Fix findings in the code instead of disabling rules; do not add new `eslint-disable`,
   `@ts-ignore`, `@ts-expect-error` or `any` without asking.
 - `src/webview-scripts/` is part of the root TypeScript project and is bundled as separate browser entries by Vite.
@@ -90,10 +84,12 @@ Technical identifiers stay unchanged (for example the ANTLR grammar language, AN
 
 ## Documentation
 
-- `readme.md` and `release-notes.md` change only when the user asks for it or when a release is prepared.
-- `doc/*.md` and the `contributes` section of `package.json` describe user-visible settings, commands and features. When
-  one of those changes, update the matching documentation in the same change.
-- Refactorings, tests and internal fixes need no documentation change.
+- User documentation (`readme.md`, `release-notes.md` and the user-facing `doc/*.md` files) is updated only directly
+  before a release. Do not update it while features are still in development; collect the changes for release
+  preparation.
+- Architecture decisions remain documented in `doc/adr/` when a structural decision is made.
+- The `contributes` section of `package.json` is part of the implementation and changes together with the feature.
+- Refactorings, tests and internal fixes need no user documentation change.
 
 ## Commits
 

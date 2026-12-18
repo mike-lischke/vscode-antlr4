@@ -69,7 +69,7 @@ const details = new Map<SymbolKind, string>([
     [SymbolKind.Arguments, "Native arguments"],
 ]);
 
-export class AntlrCompletionItemProvider {
+export class CompletionItemProvider {
     public constructor(private service: IAntlrLanguageService) { }
 
     public async provideCompletionItems(document: TextDocument, position: Position,

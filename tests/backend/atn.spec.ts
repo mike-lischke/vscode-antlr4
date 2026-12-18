@@ -20,18 +20,18 @@ describe("ATN Tests", () => {
             const emojiGraph = backend.getATNGraph(file, "Emoji");
             expect(emojiGraph).toBeDefined();
             const emojiLabels = emojiGraph?.links.flatMap((link) => {
-                return link.labels?.map((label) => {
+                return link.labels.map((label) => {
                     return label.content;
-                }) ?? [];
+                });
             }) ?? [];
             expect(emojiLabels).toContain("'😀' - '😄'");
 
             const tagGraph = backend.getATNGraph(file, "Tags");
             expect(tagGraph).toBeDefined();
             const tagLabels = tagGraph?.links.flatMap((link) => {
-                return link.labels?.map((label) => {
+                return link.labels.map((label) => {
                     return label.content;
-                }) ?? [];
+                });
             }) ?? [];
             expect(tagLabels).toContain("\\u{E0000} - \\u{E007F}");
         } finally {

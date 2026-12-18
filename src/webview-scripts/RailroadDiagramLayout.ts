@@ -3,9 +3,9 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
+import { arcRadius, PathBuilder } from "./PathBuilder.js";
 import type { IRRDDiagramNode, IRRDNode, RRDDiagramAlignment } from "./types.js";
 
-const arcRadius = 10;
 const verticalSeparation = 16;
 const wrappedRowSpacing = 12;
 const charWidth = 8.5;
@@ -63,561 +63,521 @@ interface IRRDLayoutNode {
     format(x: number, y: number, width: number, context: IRRDLayoutContext): void;
 }
 
-type RRDArcSweep = "ne" | "es" | "sw" | "wn" | "nw" | "ws" | "en" | "se";
+export class RailroadDiagramLayout {
+    /**
+     * Computes the deterministic layout of a railroad diagram.
+     *
+     * @param diagram The diagram model to lay out.
+     * @param alignment The horizontal alignment used for wrapped or narrower content.
+     *
+     * @returns The diagram dimensions and SVG primitives.
+     */
+    public static layoutRailroadDiagram(diagram: IRRDDiagramNode,
+        alignment: RRDDiagramAlignment): IRRDLayoutResult {
+        const root = RailroadDiagramLayout.createDiagramNode(diagram);
+        const context: IRRDLayoutContext = { alignment, primitives: [] };
+        root.format(diagramPadding, diagramPadding + root.up, root.width, context);
 
-class PathBuilder {
-
-    private data: string;
-
-    public constructor(x: number, y: number) {
-        this.data = `M${x} ${y}`;
+        return {
+            width: root.width + diagramPadding * 2,
+            height: root.up + root.height + root.down + diagramPadding * 2,
+            primitives: context.primitives,
+        };
     }
 
-    public m(x: number, y: number): this {
-        this.data += `m${x} ${y}`;
-
-        return this;
-    }
-
-    public h(value: number): this {
-        this.data += `h${value}`;
-
-        return this;
-    }
-
-    public v(value: number): this {
-        this.data += `v${value}`;
-
-        return this;
-    }
-
-    public right(value: number): this {
-        return this.h(Math.max(0, value));
-    }
-
-    public left(value: number): this {
-        return this.h(-Math.max(0, value));
-    }
-
-    public down(value: number): this {
-        return this.v(Math.max(0, value));
-    }
-
-    public up(value: number): this {
-        return this.v(-Math.max(0, value));
-    }
-
-    public arc(sweep: RRDArcSweep): this {
-        let x = arcRadius;
-        let y = arcRadius;
-        if (sweep.startsWith("e") || sweep.endsWith("w")) {
-            x = -x;
+    private static determineGaps(outer: number, inner: number, alignment: RRDDiagramAlignment): [number, number] {
+        const difference = outer - inner;
+        if (alignment === "left") {
+            return [0, difference];
         }
 
-        if (sweep.startsWith("s") || sweep.endsWith("n")) {
-            y = -y;
-        }
-
-        const clockwise = sweep === "ne" || sweep === "es" || sweep === "sw" || sweep === "wn";
-
-        this.data += `a${arcRadius} ${arcRadius} 0 0 ${clockwise ? 1 : 0} ${x} ${y}`;
-
-        return this;
+        return [difference / 2, difference / 2];
     }
 
-    public toPrimitive(): IRRDPathPrimitive {
-        return { type: "path", d: this.data };
-    }
-}
-
-const determineGaps = (outer: number, inner: number, alignment: RRDDiagramAlignment): [number, number] => {
-    const difference = outer - inner;
-    if (alignment === "left") {
-        return [0, difference];
+    private static addPath(context: IRRDLayoutContext, path: PathBuilder): void {
+        context.primitives.push(path.toPrimitive());
     }
 
-    return [difference / 2, difference / 2];
-};
+    private static createSkipNode(): IRRDLayoutNode {
+        return {
+            width: 0,
+            height: 0,
+            up: 0,
+            down: 0,
+            needsSpace: false,
+            format: (x, y, allocatedWidth, context) => {
+                RailroadDiagramLayout.addPath(context, new PathBuilder(x, y).right(allocatedWidth));
+            },
+        };
+    }
 
-const addPath = (context: IRRDLayoutContext, path: PathBuilder): void => {
-    context.primitives.push(path.toPrimitive());
-};
+    private static createTextNode(kind: "terminal" | "nonTerminal" | "comment", text: string,
+        cls?: string): IRRDLayoutNode {
+        const isComment = kind === "comment";
+        const width = text.length * (isComment ? commentCharWidth : charWidth) + (isComment ? 10 : 20);
+        const verticalExtent = isComment ? 8 : 11;
 
-const createSkipNode = (): IRRDLayoutNode => {
-    return {
-        width: 0,
-        height: 0,
-        up: 0,
-        down: 0,
-        needsSpace: false,
-        format: (x, y, allocatedWidth, context) => {
-            addPath(context, new PathBuilder(x, y).right(allocatedWidth));
-        },
-    };
-};
+        return {
+            width,
+            height: 0,
+            up: verticalExtent,
+            down: verticalExtent,
+            needsSpace: true,
+            format: (x, y, allocatedWidth, context) => {
+                const gaps = RailroadDiagramLayout.determineGaps(allocatedWidth, width, context.alignment);
+                const children: IRRDPrimitive[] = [
+                    new PathBuilder(x, y).h(gaps[0]).toPrimitive(),
+                    new PathBuilder(x + gaps[0] + width, y).h(gaps[1]).toPrimitive(),
+                ];
+                const itemX = x + gaps[0];
+                const className = [kind === "nonTerminal" ? "non-terminal" : kind, cls].filter(Boolean).join(" ");
 
-const createTextNode = (kind: "terminal" | "nonTerminal" | "comment", text: string, cls?: string):
-    IRRDLayoutNode => {
-    const isComment = kind === "comment";
-    const width = text.length * (isComment ? commentCharWidth : charWidth) + (isComment ? 10 : 20);
-    const verticalExtent = isComment ? 8 : 11;
-
-    return {
-        width,
-        height: 0,
-        up: verticalExtent,
-        down: verticalExtent,
-        needsSpace: true,
-        format: (x, y, allocatedWidth, context) => {
-            const gaps = determineGaps(allocatedWidth, width, context.alignment);
-            const children: IRRDPrimitive[] = [
-                new PathBuilder(x, y).h(gaps[0]).toPrimitive(),
-                new PathBuilder(x + gaps[0] + width, y).h(gaps[1]).toPrimitive(),
-            ];
-            const itemX = x + gaps[0];
-            const className = [kind === "nonTerminal" ? "non-terminal" : kind, cls].filter(Boolean).join(" ");
-
-            if (isComment) {
-                children.push({
-                    type: "text",
-                    x: itemX + width / 2,
-                    y: y + 5,
-                    text,
-                    className: "comment",
-                });
-            } else {
-                if (kind === "nonTerminal") {
+                if (isComment) {
                     children.push({
-                        type: "rect",
-                        x: itemX,
-                        y: y - 11,
-                        width,
-                        height: 22,
-                        rx: 10,
-                        ry: 10,
+                        type: "text",
+                        x: itemX + width / 2,
+                        y: y + 5,
+                        text,
+                        className: "comment",
                     });
                 } else {
+                    if (kind === "nonTerminal") {
+                        children.push({
+                            type: "rect",
+                            x: itemX,
+                            y: y - 11,
+                            width,
+                            height: 22,
+                            rx: 10,
+                            ry: 10,
+                        });
+                    } else {
+                        children.push({
+                            type: "rect",
+                            x: itemX,
+                            y: y - 11,
+                            width,
+                            height: 22,
+                        });
+                    }
+
                     children.push({
-                        type: "rect",
-                        x: itemX,
-                        y: y - 11,
-                        width,
-                        height: 22,
+                        type: "text",
+                        x: itemX + width / 2,
+                        y: y + 4,
+                        text,
                     });
                 }
 
-                children.push({
-                    type: "text",
-                    x: itemX + width / 2,
-                    y: y + 4,
-                    text,
-                });
+                context.primitives.push({ type: "group", className, children });
+            },
+        };
+    }
+
+    private static createSequenceNode(items: IRRDLayoutNode[]): IRRDLayoutNode {
+        let width = 0;
+        let up = 0;
+        let height = 0;
+        let down = 0;
+
+        for (const item of items) {
+            width += item.width + (item.needsSpace ? 20 : 0);
+            up = Math.max(up, item.up - height);
+            height += item.height;
+            down = Math.max(down - item.height, item.down);
+        }
+
+        if (items.length > 0) {
+            if (items[0].needsSpace) {
+                width -= 10;
             }
 
-            context.primitives.push({ type: "group", className, children });
-        },
-    };
-};
-
-const createSequenceNode = (items: IRRDLayoutNode[]): IRRDLayoutNode => {
-    let width = 0;
-    let up = 0;
-    let height = 0;
-    let down = 0;
-
-    for (const item of items) {
-        width += item.width + (item.needsSpace ? 20 : 0);
-        up = Math.max(up, item.up - height);
-        height += item.height;
-        down = Math.max(down - item.height, item.down);
-    }
-
-    if (items.length > 0) {
-        if (items[0].needsSpace) {
-            width -= 10;
+            if (items[items.length - 1].needsSpace) {
+                width -= 10;
+            }
         }
 
-        if (items[items.length - 1].needsSpace) {
-            width -= 10;
-        }
+        return {
+            width,
+            height,
+            up,
+            down,
+            needsSpace: true,
+            format: (x, y, allocatedWidth, context) => {
+                const gaps = RailroadDiagramLayout.determineGaps(allocatedWidth, width, context.alignment);
+                RailroadDiagramLayout.addPath(context, new PathBuilder(x, y).h(gaps[0]));
+                RailroadDiagramLayout.addPath(context,
+                    new PathBuilder(x + gaps[0] + width, y + height).h(gaps[1]));
+
+                let cursorX = x + gaps[0];
+                let cursorY = y;
+                for (let i = 0; i < items.length; ++i) {
+                    const item = items[i];
+                    if (item.needsSpace && i > 0) {
+                        RailroadDiagramLayout.addPath(context, new PathBuilder(cursorX, cursorY).h(10));
+                        cursorX += 10;
+                    }
+
+                    item.format(cursorX, cursorY, item.width, context);
+                    cursorX += item.width;
+                    cursorY += item.height;
+                    if (item.needsSpace && i < items.length - 1) {
+                        RailroadDiagramLayout.addPath(context, new PathBuilder(cursorX, cursorY).h(10));
+                        cursorX += 10;
+                    }
+                }
+            },
+        };
     }
 
-    return {
-        width,
-        height,
-        up,
-        down,
-        needsSpace: true,
-        format: (x, y, allocatedWidth, context) => {
-            const gaps = determineGaps(allocatedWidth, width, context.alignment);
-            addPath(context, new PathBuilder(x, y).h(gaps[0]));
-            addPath(context, new PathBuilder(x + gaps[0] + width, y + height).h(gaps[1]));
+    private static createStackNode(items: IRRDLayoutNode[]): IRRDLayoutNode {
+        if (items.length === 0) {
+            return RailroadDiagramLayout.createSkipNode();
+        }
 
-            let cursorX = x + gaps[0];
-            let cursorY = y;
-            for (let i = 0; i < items.length; ++i) {
-                const item = items[i];
-                if (item.needsSpace && i > 0) {
-                    addPath(context, new PathBuilder(cursorX, cursorY).h(10));
-                    cursorX += 10;
+        let width = 0;
+        for (const item of items) {
+            width = Math.max(width, item.width + (item.needsSpace ? 20 : 0));
+        }
+
+        if (items.length > 1) {
+            width += arcRadius * 2;
+        }
+
+        const last = items.length - 1;
+        let height = 0;
+        for (let i = 0; i < items.length; ++i) {
+            const item = items[i];
+            height += item.height;
+            if (i > 0) {
+                height += Math.max(arcRadius * 2, item.up + verticalSeparation + wrappedRowSpacing);
+            }
+
+            if (i < last) {
+                height += Math.max(arcRadius * 2, item.down + verticalSeparation + wrappedRowSpacing);
+            }
+        }
+
+        return {
+            width,
+            height,
+            up: items[0].up,
+            down: items[last].down,
+            needsSpace: true,
+            format: (x, y, allocatedWidth, context) => {
+                const gaps = RailroadDiagramLayout.determineGaps(allocatedWidth, width, context.alignment);
+                RailroadDiagramLayout.addPath(context, new PathBuilder(x, y).h(gaps[0]));
+                x += gaps[0];
+                const initialX = x;
+
+                if (items.length > 1) {
+                    RailroadDiagramLayout.addPath(context, new PathBuilder(x, y).h(arcRadius));
+                    x += arcRadius;
                 }
 
-                item.format(cursorX, cursorY, item.width, context);
-                cursorX += item.width;
-                cursorY += item.height;
-                if (item.needsSpace && i < items.length - 1) {
-                    addPath(context, new PathBuilder(cursorX, cursorY).h(10));
-                    cursorX += 10;
+                const innerWidth = width - (items.length > 1 ? arcRadius * 2 : 0);
+                for (let i = 0; i < items.length; ++i) {
+                    const item = items[i];
+                    item.format(x, y, innerWidth, context);
+                    x += innerWidth;
+                    y += item.height;
+
+                    if (i !== last) {
+                        const next = items[i + 1];
+                        RailroadDiagramLayout.addPath(context, new PathBuilder(x, y)
+                            .arc("ne")
+                            .down(Math.max(0, item.down + verticalSeparation + wrappedRowSpacing - arcRadius * 2))
+                            .arc("es")
+                            .left(innerWidth)
+                            .arc("nw")
+                            .down(Math.max(0, next.up + verticalSeparation + wrappedRowSpacing - arcRadius * 2))
+                            .arc("ws"));
+                        y += Math.max(item.down + verticalSeparation + wrappedRowSpacing, arcRadius * 2)
+                            + Math.max(next.up + verticalSeparation + wrappedRowSpacing, arcRadius * 2);
+                        x = initialX + arcRadius;
+                    }
                 }
-            }
-        },
-    };
-};
 
-const createStackNode = (items: IRRDLayoutNode[]): IRRDLayoutNode => {
-    if (items.length === 0) {
-        return createSkipNode();
+                if (items.length > 1) {
+                    RailroadDiagramLayout.addPath(context, new PathBuilder(x, y).h(arcRadius));
+                    x += arcRadius;
+                }
+
+                RailroadDiagramLayout.addPath(context, new PathBuilder(x, y).h(gaps[1]));
+            },
+        };
     }
 
-    let width = 0;
-    for (const item of items) {
-        width = Math.max(width, item.width + (item.needsSpace ? 20 : 0));
-    }
-
-    if (items.length > 1) {
-        width += arcRadius * 2;
-    }
-
-    const last = items.length - 1;
-    let height = 0;
-    for (let i = 0; i < items.length; ++i) {
-        const item = items[i];
-        height += item.height;
-        if (i > 0) {
-            height += Math.max(arcRadius * 2, item.up + verticalSeparation + wrappedRowSpacing);
+    private static createChoiceNode(items: IRRDLayoutNode[], normal: number): IRRDLayoutNode {
+        if (items.length === 0) {
+            return RailroadDiagramLayout.createSkipNode();
         }
 
-        if (i < last) {
-            height += Math.max(arcRadius * 2, item.down + verticalSeparation + wrappedRowSpacing);
+        const normalIndex = Math.max(0, Math.min(normal, items.length - 1));
+        const normalItem = items[normalIndex];
+        const last = items.length - 1;
+        let width = 0;
+        for (const item of items) {
+            width = Math.max(width, item.width);
         }
-    }
+        width += arcRadius * 4;
 
-    return {
-        width,
-        height,
-        up: items[0].up,
-        down: items[last].down,
-        needsSpace: true,
-        format: (x, y, allocatedWidth, context) => {
-            const gaps = determineGaps(allocatedWidth, width, context.alignment);
-            addPath(context, new PathBuilder(x, y).h(gaps[0]));
-            x += gaps[0];
-            const initialX = x;
+        const height = normalItem.height;
+        let up = items[0].up;
+        for (let i = 0; i < normalIndex; ++i) {
+            const arcs = i === normalIndex - 1 ? arcRadius * 2 : arcRadius;
+            up += Math.max(arcs, items[i].height + items[i].down + verticalSeparation + items[i + 1].up);
+        }
 
-            if (items.length > 1) {
-                addPath(context, new PathBuilder(x, y).h(arcRadius));
-                x += arcRadius;
-            }
+        let down = items[last].down;
+        for (let i = normalIndex + 1; i <= last; ++i) {
+            const arcs = i === normalIndex + 1 ? arcRadius * 2 : arcRadius;
+            down += Math.max(arcs, items[i - 1].height + items[i - 1].down + verticalSeparation + items[i].up);
+        }
+        down -= normalItem.height;
 
-            const innerWidth = width - (items.length > 1 ? arcRadius * 2 : 0);
-            for (let i = 0; i < items.length; ++i) {
-                const item = items[i];
-                item.format(x, y, innerWidth, context);
-                x += innerWidth;
-                y += item.height;
+        return {
+            width,
+            height,
+            up,
+            down,
+            needsSpace: false,
+            format: (x, y, allocatedWidth, context) => {
+                const gaps = RailroadDiagramLayout.determineGaps(allocatedWidth, width, context.alignment);
+                RailroadDiagramLayout.addPath(context, new PathBuilder(x, y).h(gaps[0]));
+                RailroadDiagramLayout.addPath(context,
+                    new PathBuilder(x + gaps[0] + width, y + height).h(gaps[1]));
+                x += gaps[0];
 
-                if (i !== last) {
-                    const next = items[i + 1];
-                    addPath(context, new PathBuilder(x, y)
+                const innerWidth = width - arcRadius * 4;
+                let distanceFromY = 0;
+                for (let i = normalIndex - 1; i >= 0; --i) {
+                    const item = items[i];
+                    if (i === normalIndex - 1) {
+                        distanceFromY = Math.max(arcRadius * 2, normalItem.up + verticalSeparation + item.down
+                            + item.height);
+                    }
+
+                    RailroadDiagramLayout.addPath(context, new PathBuilder(x, y)
+                        .arc("se")
+                        .up(distanceFromY - arcRadius * 2)
+                        .arc("wn"));
+                    item.format(x + arcRadius * 2, y - distanceFromY, innerWidth, context);
+                    RailroadDiagramLayout.addPath(context,
+                        new PathBuilder(x + arcRadius * 2 + innerWidth, y - distanceFromY + item.height)
+                            .arc("ne")
+                            .down(distanceFromY - item.height + height - arcRadius * 2)
+                            .arc("ws"));
+
+                    distanceFromY += Math.max(arcRadius, item.up + verticalSeparation
+                        + (i === 0 ? 0 : items[i - 1].down + items[i - 1].height));
+                }
+
+                RailroadDiagramLayout.addPath(context, new PathBuilder(x, y).right(arcRadius * 2));
+                normalItem.format(x + arcRadius * 2, y, innerWidth, context);
+                RailroadDiagramLayout.addPath(context,
+                    new PathBuilder(x + arcRadius * 2 + innerWidth, y + height).right(arcRadius * 2));
+
+                for (let i = normalIndex + 1; i <= last; ++i) {
+                    const item = items[i];
+                    if (i === normalIndex + 1) {
+                        distanceFromY = Math.max(arcRadius * 2, height + normalItem.down + verticalSeparation
+                            + item.up);
+                    }
+
+                    RailroadDiagramLayout.addPath(context, new PathBuilder(x, y)
                         .arc("ne")
-                        .down(Math.max(0, item.down + verticalSeparation + wrappedRowSpacing - arcRadius * 2))
-                        .arc("es")
-                        .left(innerWidth)
-                        .arc("nw")
-                        .down(Math.max(0, next.up + verticalSeparation + wrappedRowSpacing - arcRadius * 2))
+                        .down(distanceFromY - arcRadius * 2)
                         .arc("ws"));
-                    y += Math.max(item.down + verticalSeparation + wrappedRowSpacing, arcRadius * 2)
-                        + Math.max(next.up + verticalSeparation + wrappedRowSpacing, arcRadius * 2);
-                    x = initialX + arcRadius;
+                    item.format(x + arcRadius * 2, y + distanceFromY, innerWidth, context);
+                    RailroadDiagramLayout.addPath(context,
+                        new PathBuilder(x + arcRadius * 2 + innerWidth, y + distanceFromY + item.height)
+                            .arc("se")
+                            .up(distanceFromY - arcRadius * 2 + item.height - height)
+                            .arc("wn"));
+
+                    distanceFromY += Math.max(arcRadius, item.height + item.down + verticalSeparation
+                        + (i === last ? 0 : items[i + 1].up));
                 }
-            }
-
-            if (items.length > 1) {
-                addPath(context, new PathBuilder(x, y).h(arcRadius));
-                x += arcRadius;
-            }
-
-            addPath(context, new PathBuilder(x, y).h(gaps[1]));
-        },
-    };
-};
-
-const createChoiceNode = (items: IRRDLayoutNode[], normal: number): IRRDLayoutNode => {
-    if (items.length === 0) {
-        return createSkipNode();
+            },
+        };
     }
 
-    const normalIndex = Math.max(0, Math.min(normal, items.length - 1));
-    const normalItem = items[normalIndex];
-    const last = items.length - 1;
-    let width = 0;
-    for (const item of items) {
-        width = Math.max(width, item.width);
-    }
-    width += arcRadius * 4;
+    private static createOneOrMoreNode(item: IRRDLayoutNode): IRRDLayoutNode {
+        const repeat = RailroadDiagramLayout.createSkipNode();
+        const width = Math.max(item.width, repeat.width) + arcRadius * 2;
+        const height = item.height;
+        const down = Math.max(arcRadius * 2,
+            item.down + verticalSeparation + repeat.up + repeat.height + repeat.down);
 
-    const height = normalItem.height;
-    let up = items[0].up;
-    for (let i = 0; i < normalIndex; ++i) {
-        const arcs = i === normalIndex - 1 ? arcRadius * 2 : arcRadius;
-        up += Math.max(arcs, items[i].height + items[i].down + verticalSeparation + items[i + 1].up);
-    }
+        return {
+            width,
+            height,
+            up: item.up,
+            down,
+            needsSpace: true,
+            format: (x, y, allocatedWidth, context) => {
+                const gaps = RailroadDiagramLayout.determineGaps(allocatedWidth, width, context.alignment);
+                RailroadDiagramLayout.addPath(context, new PathBuilder(x, y).h(gaps[0]));
+                RailroadDiagramLayout.addPath(context,
+                    new PathBuilder(x + gaps[0] + width, y + height).h(gaps[1]));
+                x += gaps[0];
 
-    let down = items[last].down;
-    for (let i = normalIndex + 1; i <= last; ++i) {
-        const arcs = i === normalIndex + 1 ? arcRadius * 2 : arcRadius;
-        down += Math.max(arcs, items[i - 1].height + items[i - 1].down + verticalSeparation + items[i].up);
-    }
-    down -= normalItem.height;
+                RailroadDiagramLayout.addPath(context, new PathBuilder(x, y).right(arcRadius));
+                item.format(x + arcRadius, y, width - arcRadius * 2, context);
+                RailroadDiagramLayout.addPath(context,
+                    new PathBuilder(x + width - arcRadius, y + height).right(arcRadius));
 
-    return {
-        width,
-        height,
-        up,
-        down,
-        needsSpace: false,
-        format: (x, y, allocatedWidth, context) => {
-            const gaps = determineGaps(allocatedWidth, width, context.alignment);
-            addPath(context, new PathBuilder(x, y).h(gaps[0]));
-            addPath(context, new PathBuilder(x + gaps[0] + width, y + height).h(gaps[1]));
-            x += gaps[0];
-
-            const innerWidth = width - arcRadius * 4;
-            let distanceFromY = 0;
-            for (let i = normalIndex - 1; i >= 0; --i) {
-                const item = items[i];
-                if (i === normalIndex - 1) {
-                    distanceFromY = Math.max(arcRadius * 2, normalItem.up + verticalSeparation + item.down
-                        + item.height);
-                }
-
-                addPath(context, new PathBuilder(x, y)
-                    .arc("se")
-                    .up(distanceFromY - arcRadius * 2)
-                    .arc("wn"));
-                item.format(x + arcRadius * 2, y - distanceFromY, innerWidth, context);
-                addPath(context, new PathBuilder(x + arcRadius * 2 + innerWidth, y - distanceFromY + item.height)
-                    .arc("ne")
-                    .down(distanceFromY - item.height + height - arcRadius * 2)
-                    .arc("ws"));
-
-                distanceFromY += Math.max(arcRadius, item.up + verticalSeparation
-                    + (i === 0 ? 0 : items[i - 1].down + items[i - 1].height));
-            }
-
-            addPath(context, new PathBuilder(x, y).right(arcRadius * 2));
-            normalItem.format(x + arcRadius * 2, y, innerWidth, context);
-            addPath(context, new PathBuilder(x + arcRadius * 2 + innerWidth, y + height).right(arcRadius * 2));
-
-            for (let i = normalIndex + 1; i <= last; ++i) {
-                const item = items[i];
-                if (i === normalIndex + 1) {
-                    distanceFromY = Math.max(arcRadius * 2, height + normalItem.down + verticalSeparation
-                        + item.up);
-                }
-
-                addPath(context, new PathBuilder(x, y)
-                    .arc("ne")
+                const distanceFromY = Math.max(arcRadius * 2,
+                    item.height + item.down + verticalSeparation + repeat.up);
+                RailroadDiagramLayout.addPath(context, new PathBuilder(x + arcRadius, y)
+                    .arc("nw")
                     .down(distanceFromY - arcRadius * 2)
                     .arc("ws"));
-                item.format(x + arcRadius * 2, y + distanceFromY, innerWidth, context);
-                addPath(context, new PathBuilder(x + arcRadius * 2 + innerWidth, y + distanceFromY + item.height)
-                    .arc("se")
-                    .up(distanceFromY - arcRadius * 2 + item.height - height)
-                    .arc("wn"));
-
-                distanceFromY += Math.max(arcRadius, item.height + item.down + verticalSeparation
-                    + (i === last ? 0 : items[i + 1].up));
-            }
-        },
-    };
-};
-
-const createOneOrMoreNode = (item: IRRDLayoutNode): IRRDLayoutNode => {
-    const repeat = createSkipNode();
-    const width = Math.max(item.width, repeat.width) + arcRadius * 2;
-    const height = item.height;
-    const down = Math.max(arcRadius * 2, item.down + verticalSeparation + repeat.up + repeat.height + repeat.down);
-
-    return {
-        width,
-        height,
-        up: item.up,
-        down,
-        needsSpace: true,
-        format: (x, y, allocatedWidth, context) => {
-            const gaps = determineGaps(allocatedWidth, width, context.alignment);
-            addPath(context, new PathBuilder(x, y).h(gaps[0]));
-            addPath(context, new PathBuilder(x + gaps[0] + width, y + height).h(gaps[1]));
-            x += gaps[0];
-
-            addPath(context, new PathBuilder(x, y).right(arcRadius));
-            item.format(x + arcRadius, y, width - arcRadius * 2, context);
-            addPath(context, new PathBuilder(x + width - arcRadius, y + height).right(arcRadius));
-
-            const distanceFromY = Math.max(arcRadius * 2, item.height + item.down + verticalSeparation + repeat.up);
-            addPath(context, new PathBuilder(x + arcRadius, y)
-                .arc("nw")
-                .down(distanceFromY - arcRadius * 2)
-                .arc("ws"));
-            repeat.format(x + arcRadius, y + distanceFromY, width - arcRadius * 2, context);
-            addPath(context, new PathBuilder(x + width - arcRadius, y + distanceFromY + repeat.height)
-                .arc("se")
-                .up(distanceFromY - arcRadius * 2 + repeat.height - item.height)
-                .arc("en"));
-        },
-    };
-};
-
-const createStartNode = (complex: boolean): IRRDLayoutNode => {
-    return {
-        width: 20,
-        height: 0,
-        up: 10,
-        down: 10,
-        needsSpace: false,
-        format: (x, y, _allocatedWidth, context) => {
-            const path = new PathBuilder(x, y - 10);
-            if (complex) {
-                path.down(20).m(0, -10).right(20);
-            } else {
-                path.down(20).m(10, -20).down(20).m(-10, -10).right(20);
-            }
-
-            addPath(context, path);
-        },
-    };
-};
-
-const createEndNode = (complex: boolean): IRRDLayoutNode => {
-    return {
-        width: 20,
-        height: 0,
-        up: 10,
-        down: 10,
-        needsSpace: false,
-        format: (x, y, _allocatedWidth, context) => {
-            const path = new PathBuilder(x, y).h(20);
-            if (complex) {
-                path.m(0, -10).v(20);
-            } else {
-                path.m(-10, -10).v(20).m(10, -20).v(20);
-            }
-
-            addPath(context, path);
-        },
-    };
-};
-
-const createNode = (node: IRRDNode): IRRDLayoutNode => {
-    switch (node.kind) {
-        case "terminal": {
-            return createTextNode("terminal", node.text, node.cls);
-        }
-
-        case "nonTerminal": {
-            return createTextNode("nonTerminal", node.text, node.cls);
-        }
-
-        case "comment": {
-            return createTextNode("comment", node.text, node.cls);
-        }
-
-        case "sequence": {
-            return createSequenceNode(node.items.map(createNode));
-        }
-
-        case "stack": {
-            return createStackNode(node.items.map(createNode));
-        }
-
-        case "choice": {
-            return createChoiceNode(node.items.map(createNode), node.normal);
-        }
-
-        case "optional": {
-            return createChoiceNode([createSkipNode(), createNode(node.item)], 1);
-        }
-
-        case "zeroOrMore": {
-            return createChoiceNode([createSkipNode(), createOneOrMoreNode(createNode(node.item))], 1);
-        }
-
-        case "oneOrMore": {
-            return createOneOrMoreNode(createNode(node.item));
-        }
-
-        case "diagram": {
-            return createNode(node.item);
-        }
-    }
-};
-
-const createDiagramNode = (diagram: IRRDDiagramNode): IRRDLayoutNode => {
-    const items = [createStartNode(diagram.complex), createNode(diagram.item), createEndNode(diagram.complex)];
-    let width = 0;
-    let up = 0;
-    let height = 0;
-    let down = 0;
-
-    for (const item of items) {
-        width += item.width + (item.needsSpace ? 20 : 0);
-        up = Math.max(up, item.up - height);
-        height += item.height;
-        down = Math.max(down - item.height, item.down);
+                repeat.format(x + arcRadius, y + distanceFromY, width - arcRadius * 2, context);
+                RailroadDiagramLayout.addPath(context,
+                    new PathBuilder(x + width - arcRadius, y + distanceFromY + repeat.height)
+                        .arc("se")
+                        .up(distanceFromY - arcRadius * 2 + repeat.height - item.height)
+                        .arc("en"));
+            },
+        };
     }
 
-    return {
-        width,
-        height,
-        up,
-        down,
-        needsSpace: false,
-        format: (x, y, _allocatedWidth, context) => {
-            for (const item of items) {
-                if (item.needsSpace) {
-                    addPath(context, new PathBuilder(x, y).h(10));
-                    x += 10;
+    private static createStartNode(complex: boolean): IRRDLayoutNode {
+        return {
+            width: 20,
+            height: 0,
+            up: 10,
+            down: 10,
+            needsSpace: false,
+            format: (x, y, _allocatedWidth, context) => {
+                const path = new PathBuilder(x, y - 10);
+                if (complex) {
+                    path.down(20).m(0, -10).right(20);
+                } else {
+                    path.down(20).m(10, -20).down(20).m(-10, -10).right(20);
                 }
 
-                item.format(x, y, item.width, context);
-                x += item.width;
-                y += item.height;
-                if (item.needsSpace) {
-                    addPath(context, new PathBuilder(x, y).h(10));
-                    x += 10;
+                RailroadDiagramLayout.addPath(context, path);
+            },
+        };
+    }
+
+    private static createEndNode(complex: boolean): IRRDLayoutNode {
+        return {
+            width: 20,
+            height: 0,
+            up: 10,
+            down: 10,
+            needsSpace: false,
+            format: (x, y, _allocatedWidth, context) => {
+                const path = new PathBuilder(x, y).h(20);
+                if (complex) {
+                    path.m(0, -10).v(20);
+                } else {
+                    path.m(-10, -10).v(20).m(10, -20).v(20);
                 }
+
+                RailroadDiagramLayout.addPath(context, path);
+            },
+        };
+    }
+
+    private static createNode(node: IRRDNode): IRRDLayoutNode {
+        switch (node.kind) {
+            case "terminal": {
+                return RailroadDiagramLayout.createTextNode("terminal", node.text, node.cls);
             }
-        },
-    };
-};
 
-/**
- * Computes the deterministic layout of a railroad diagram.
- *
- * @param diagram The diagram model to lay out.
- * @param alignment The horizontal alignment used for wrapped or narrower content.
- *
- * @returns The diagram dimensions and SVG primitives.
- */
-export const layoutRailroadDiagram = (diagram: IRRDDiagramNode, alignment: RRDDiagramAlignment): IRRDLayoutResult => {
-    const root = createDiagramNode(diagram);
-    const context: IRRDLayoutContext = { alignment, primitives: [] };
-    root.format(diagramPadding, diagramPadding + root.up, root.width, context);
+            case "nonTerminal": {
+                return RailroadDiagramLayout.createTextNode("nonTerminal", node.text, node.cls);
+            }
 
-    return {
-        width: root.width + diagramPadding * 2,
-        height: root.up + root.height + root.down + diagramPadding * 2,
-        primitives: context.primitives,
-    };
-};
+            case "comment": {
+                return RailroadDiagramLayout.createTextNode("comment", node.text, node.cls);
+            }
+
+            case "sequence": {
+                return RailroadDiagramLayout.createSequenceNode(node.items.map((item) => {
+                    return RailroadDiagramLayout.createNode(item);
+                }));
+            }
+
+            case "stack": {
+                return RailroadDiagramLayout.createStackNode(node.items.map((item) => {
+                    return RailroadDiagramLayout.createNode(item);
+                }));
+            }
+
+            case "choice": {
+                return RailroadDiagramLayout.createChoiceNode(node.items.map((item) => {
+                    return RailroadDiagramLayout.createNode(item);
+                }), node.normal);
+            }
+
+            case "optional": {
+                return RailroadDiagramLayout.createChoiceNode(
+                    [RailroadDiagramLayout.createSkipNode(), RailroadDiagramLayout.createNode(node.item)], 1);
+            }
+
+            case "zeroOrMore": {
+                return RailroadDiagramLayout.createChoiceNode(
+                    [
+                        RailroadDiagramLayout.createSkipNode(),
+                        RailroadDiagramLayout.createOneOrMoreNode(RailroadDiagramLayout.createNode(node.item))], 1);
+            }
+
+            case "oneOrMore": {
+                return RailroadDiagramLayout.createOneOrMoreNode(RailroadDiagramLayout.createNode(node.item));
+            }
+
+            case "diagram": {
+                return RailroadDiagramLayout.createNode(node.item);
+            }
+        }
+    }
+
+    private static createDiagramNode(diagram: IRRDDiagramNode): IRRDLayoutNode {
+        const items = [
+            RailroadDiagramLayout.createStartNode(diagram.complex),
+            RailroadDiagramLayout.createNode(diagram.item),
+            RailroadDiagramLayout.createEndNode(diagram.complex),
+        ];
+        let width = 0;
+        let up = 0;
+        let height = 0;
+        let down = 0;
+
+        for (const item of items) {
+            width += item.width + (item.needsSpace ? 20 : 0);
+            up = Math.max(up, item.up - height);
+            height += item.height;
+            down = Math.max(down - item.height, item.down);
+        }
+
+        return {
+            width,
+            height,
+            up,
+            down,
+            needsSpace: false,
+            format: (x, y, _allocatedWidth, context) => {
+                for (const item of items) {
+                    if (item.needsSpace) {
+                        RailroadDiagramLayout.addPath(context, new PathBuilder(x, y).h(10));
+                        x += 10;
+                    }
+
+                    item.format(x, y, item.width, context);
+                    x += item.width;
+                    y += item.height;
+                    if (item.needsSpace) {
+                        RailroadDiagramLayout.addPath(context, new PathBuilder(x, y).h(10));
+                        x += 10;
+                    }
+                }
+            },
+        };
+    }
+}

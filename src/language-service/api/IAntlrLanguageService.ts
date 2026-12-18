@@ -4,7 +4,7 @@
  */
 
 import type {
-    CodeActionType, IAnalysisChangedEvent, IAnalysisSnapshot, IAntlrSettings, IATNGraphData, ICancellationToken,
+    CodeActionType, IAnalysisChangedEvent, IAnalysisSnapshot, IAntlrSettings, ICancellationToken,
     ICompletionItem, IDiagnostic, IDiagnosticsChangedEvent, IEvent, IFormattingOptions, IGenerationOptions,
     IGenerationResult, IGrammarInfo, IInitializeParams, IInitializeResult, ILexTestResult, ILocation, IParseTestResult,
     IPosition, IProgressReporter, IRailroadDiagramOptions, IRailroadDiagramResult, IRuleAtPosition, IRange,
@@ -51,7 +51,6 @@ export interface IAntlrLanguageService {
 
     getRailroadDiagram(uri: string, rule: string,
         options: IRailroadDiagramOptions): Promise<IRailroadDiagramResult>;
-    getATNGraph(uri: string, rule: string): Promise<IATNGraphData | undefined>;
     getActions(uri: string, type?: CodeActionType): Promise<ISymbolInfo[]>;
 
     lexTestInput(uri: string, input: string, actionFile?: string): Promise<ILexTestResult>;

@@ -1,6 +1,6 @@
 # 0005 — The ANTLRv4 parser is generated and checked in
 
-- **Status:** Superseded by [0011](0011-generated-parser-files-are-build-output.md)
+- **Status:** Superseded by [0011](0011-generated-parser-files-are-build-output.md) and [0014](0014-pre-language-service.md)
 - **Date:** 2026-12-16
 
 ## Context

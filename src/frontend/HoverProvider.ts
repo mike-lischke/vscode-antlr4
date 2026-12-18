@@ -3,7 +3,7 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
-import { TextDocument, Position, CancellationToken, Hover, HoverProvider, Uri } from "vscode";
+import { TextDocument, Position, CancellationToken, Hover, HoverProvider as IHoverProvider, Uri } from "vscode";
 
 import type { IAntlrLanguageService } from "../language-service/api/index.js";
 
@@ -11,7 +11,7 @@ import { symbolDescriptionFromEnum } from "./Symbol.js";
 
 import * as path from "path";
 
-export class AntlrHoverProvider implements HoverProvider {
+export class HoverProvider implements IHoverProvider {
     public constructor(private service: IAntlrLanguageService) { }
 
     public async provideHover(document: TextDocument, position: Position,

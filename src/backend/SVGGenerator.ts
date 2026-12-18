@@ -5,24 +5,16 @@
 
 // Parts written by Bart Kiers, licensed under the MIT license, (c) 2014.
 
-import { ParseTree, TerminalNode } from "antlr4ng";
+import { ParserRuleContext, TerminalNode } from "antlr4ng";
 
+import { grammarRules, grammarTokens } from "../language-service/syntax/GrammarSyntaxParser.js";
 import type { IRRDDiagramNode, IRRDNode } from "../webview-scripts/types.js";
-import { ANTLRv4ParserVisitor } from "../parser/ANTLRv4ParserVisitor.js";
-import { ANTLRv4Lexer } from "../parser/ANTLRv4Lexer.js";
-import {
-    ParserRuleSpecContext, RuleAltListContext, LexerRuleSpecContext, LexerAltListContext, LexerAltContext,
-    LexerElementsContext, LexerElementContext, AltListContext, AlternativeContext,
-    ElementContext, LabeledElementContext, EbnfContext, EbnfSuffixContext, LexerAtomContext, AtomContext,
-    NotSetContext, BlockSetContext, CharacterRangeContext, TerminalDefContext, SetElementContext,
-    ElementOptionsContext,
-} from "../parser/ANTLRv4Parser.js";
+import { BackendUtils } from "./BackendUtils.js";
 
 /**
  * A class to generate a structured model for railroad diagrams, which is laid out and rendered by the RRD renderer.
  */
-export class SVGGenerator extends ANTLRv4ParserVisitor<IRRDNode> {
-
+export class SVGGenerator {
     // A tracker of the element's character count which was last added.
     // This is used to decide when to wrap a sequence into a new line.
     #nestedCharLength = 0;
@@ -33,7 +25,6 @@ export class SVGGenerator extends ANTLRv4ParserVisitor<IRRDNode> {
     #requestedRuleName = "";
     #stripPattern!: RegExp;
     #wrapAfter = 0;
-    #done = false;
 
     /**
      * @returns True if the last visit caused a wrap.
@@ -52,44 +43,138 @@ export class SVGGenerator extends ANTLRv4ParserVisitor<IRRDNode> {
      *
      * @returns The generated diagram model and a flag telling whether one of the rules had to be wrapped.
      */
-    public generate(tree: ParseTree, name: string, strip: RegExp, wrapAfter: number): [IRRDDiagramNode, boolean] {
+    public generate(tree: ParserRuleContext, name: string, strip: RegExp, wrapAfter: number):
+    [IRRDDiagramNode, boolean] {
         this.#requestedRuleName = name;
-        this.#done = false;
         this.#isWrapped = false;
         this.#stripPattern = strip;
         this.#wrapAfter = wrapAfter;
 
-        const result = this.visit(tree);
-        const diagram: IRRDDiagramNode = result?.kind === "diagram"
+        const result = this.visitContext(tree);
+        const diagram: IRRDDiagramNode = result.kind === "diagram"
             ? result
             : { kind: "diagram", complex: true, item: this.emptyAlternative() };
 
         return [diagram, this.#isWrapped];
     }
 
-    public override visitParserRuleSpec = (ctx: ParserRuleSpecContext): IRRDNode => {
-        this.#nestedCharLength = 0;
-        const ruleName = ctx.RULE_REF().getText();
-        if (ruleName === this.#requestedRuleName) {
-            this.#done = true;
+    private visitContext(context: ParserRuleContext): IRRDNode {
+        switch (context.ruleIndex) {
+            case grammarRules.RULE_parserRuleSpec: {
+                return this.visitParserRuleSpec(context);
+            }
 
-            return {
-                kind: "diagram",
-                complex: true,
-                item: this.visitRuleAltList(ctx.ruleBlock().ruleAltList()),
-            };
+            case grammarRules.RULE_ruleAltList: {
+                return this.visitRuleAltList(context);
+            }
+
+            case grammarRules.RULE_lexerRuleSpec: {
+                return this.visitLexerRuleSpec(context);
+            }
+
+            case grammarRules.RULE_lexerAltList: {
+                return this.visitLexerAltList(context);
+            }
+
+            case grammarRules.RULE_lexerAlt: {
+                return this.visitLexerAlt(context);
+            }
+
+            case grammarRules.RULE_lexerElements: {
+                return this.visitLexerElements(context);
+            }
+
+            case grammarRules.RULE_lexerElement: {
+                return this.visitLexerElement(context);
+            }
+
+            case grammarRules.RULE_altList: {
+                return this.visitAltList(context);
+            }
+
+            case grammarRules.RULE_alternative: {
+                return this.visitAlternative(context);
+            }
+
+            case grammarRules.RULE_element: {
+                return this.visitElement(context);
+            }
+
+            case grammarRules.RULE_elementOptions: {
+                return this.visitElementOptions(context);
+            }
+
+            case grammarRules.RULE_labeledElement: {
+                return this.visitLabeledElement(context);
+            }
+
+            case grammarRules.RULE_ebnf: {
+                return this.visitEbnf(context);
+            }
+
+            case grammarRules.RULE_lexerAtom: {
+                return this.visitLexerAtom(context);
+            }
+
+            case grammarRules.RULE_atom: {
+                return this.visitAtom(context);
+            }
+
+            case grammarRules.RULE_notSet: {
+                return this.visitNotSet(context);
+            }
+
+            case grammarRules.RULE_blockSet: {
+                return this.visitBlockSet(context);
+            }
+
+            case grammarRules.RULE_setElement: {
+                return this.visitSetElement(context);
+            }
+
+            case grammarRules.RULE_characterRange: {
+                return this.visitCharacterRange(context);
+            }
+
+            case grammarRules.RULE_terminalDef: {
+                return this.visitTerminalDef(context);
+            }
+
+            default: {
+                for (const child of context.children) {
+                    if (child instanceof ParserRuleContext) {
+                        const result = this.visitContext(child);
+                        if (result.kind === "diagram") {
+                            return result;
+                        }
+                    }
+                }
+
+                return this.emptySequence();
+            }
+        }
+    }
+
+    private visitParserRuleSpec(context: ParserRuleContext): IRRDNode {
+        this.#nestedCharLength = 0;
+        const name = BackendUtils.terminalNode(context, grammarTokens.RULE_REF);
+        if (name?.getText() === this.#requestedRuleName) {
+            const ruleBlock = BackendUtils.childContext(context, grammarRules.RULE_ruleBlock)!;
+            const altList = BackendUtils.childContext(ruleBlock, grammarRules.RULE_ruleAltList)!;
+
+            return { kind: "diagram", complex: true, item: this.visitRuleAltList(altList) };
         }
 
         return this.emptySequence();
-    };
+    }
 
-    public override visitRuleAltList = (ctx: RuleAltListContext): IRRDNode => {
+    private visitRuleAltList(context: ParserRuleContext): IRRDNode {
         const items: IRRDNode[] = [];
         let maxChildCharLength = 0;
 
-        const alternatives = ctx.labeledAlt();
-        for (const alternative of alternatives) {
-            items.push(this.visitAlternative(alternative.alternative()));
+        for (const labeledAlt of BackendUtils.childContexts(context, grammarRules.RULE_labeledAlt)) {
+            const alternative = BackendUtils.childContext(labeledAlt, grammarRules.RULE_alternative)!;
+            items.push(this.visitAlternative(alternative));
             if (this.#nestedCharLength > maxChildCharLength) {
                 maxChildCharLength = this.#nestedCharLength;
             }
@@ -98,44 +183,41 @@ export class SVGGenerator extends ANTLRv4ParserVisitor<IRRDNode> {
         this.#nestedCharLength = maxChildCharLength;
 
         return { kind: "choice", normal: 0, items };
-    };
+    }
 
-    public override visitLexerRuleSpec = (ctx: LexerRuleSpecContext): IRRDNode => {
-        const ruleName = ctx.TOKEN_REF().getText();
-        if (ruleName === this.#requestedRuleName) {
-            this.#done = true;
+    private visitLexerRuleSpec(context: ParserRuleContext): IRRDNode {
+        const name = BackendUtils.terminalNode(context, grammarTokens.TOKEN_REF);
+        if (name?.getText() === this.#requestedRuleName) {
+            const ruleBlock = BackendUtils.childContext(context, grammarRules.RULE_lexerRuleBlock)!;
+            const altList = BackendUtils.childContext(ruleBlock, grammarRules.RULE_lexerAltList)!;
 
-            return {
-                kind: "diagram",
-                complex: false,
-                item: this.visitLexerAltList(ctx.lexerRuleBlock().lexerAltList()),
-            };
+            return { kind: "diagram", complex: false, item: this.visitLexerAltList(altList) };
         }
 
         return this.emptySequence();
-    };
+    }
 
-    public override visitLexerAltList = (ctx: LexerAltListContext): IRRDNode => {
-        const items: IRRDNode[] = [];
-        for (const alternative of ctx.lexerAlt()) {
-            items.push(this.visitLexerAlt(alternative));
-        }
+    private visitLexerAltList(context: ParserRuleContext): IRRDNode {
+        const items = BackendUtils.childContexts(context, grammarRules.RULE_lexerAlt).map((alternative) => {
+            return this.visitLexerAlt(alternative);
+        });
 
         return { kind: "choice", normal: 0, items };
-    };
+    }
 
-    public override visitLexerAlt = (ctx: LexerAltContext): IRRDNode => {
-        if (ctx.lexerElements()) {
-            return this.visitLexerElements(ctx.lexerElements()!);
+    private visitLexerAlt(context: ParserRuleContext): IRRDNode {
+        const elements = BackendUtils.childContext(context, grammarRules.RULE_lexerElements);
+        if (elements) {
+            return this.visitLexerElements(elements);
         }
 
         return this.emptyAlternative();
-    };
+    }
 
-    public override visitLexerElements = (ctx: LexerElementsContext): IRRDNode => {
+    private visitLexerElements(context: ParserRuleContext): IRRDNode {
         const rows: IRRDNode[][] = [[]];
         let currentLength = 0;
-        for (const element of ctx.lexerElement()) {
+        for (const element of BackendUtils.childContexts(context, grammarRules.RULE_lexerElement)) {
             if (rows[rows.length - 1].length > 0 && currentLength > 4) {
                 rows.push([]);
                 currentLength = 0;
@@ -154,30 +236,38 @@ export class SVGGenerator extends ANTLRv4ParserVisitor<IRRDNode> {
                 return { kind: "sequence", items };
             }),
         };
-    };
+    }
 
-    public override visitLexerElement = (ctx: LexerElementContext): IRRDNode => {
-        const suffix = ctx.ebnfSuffix();
-
-        if (ctx.lexerAtom()) {
-            const node = this.visitLexerAtom(ctx.lexerAtom()!);
-
-            return suffix ? this.wrapWithSuffix(suffix, node) : node;
-        } else if (ctx.lexerBlock()) {
-            const node = this.visitLexerAltList(ctx.lexerBlock()!.lexerAltList());
+    private visitLexerElement(context: ParserRuleContext): IRRDNode {
+        const suffix = BackendUtils.childContext(context, grammarRules.RULE_ebnfSuffix);
+        const lexerAtom = BackendUtils.childContext(context, grammarRules.RULE_lexerAtom);
+        if (lexerAtom) {
+            const node = this.visitLexerAtom(lexerAtom);
 
             return suffix ? this.wrapWithSuffix(suffix, node) : node;
-        } else if (ctx.QUESTION()) {
-            return { kind: "comment", text: `${ctx.actionBlock()!.getText()}?`, cls: "rrd-predicate" };
-        } else {
-            return { kind: "comment", text: "{ action code }" };
         }
-    };
 
-    public override visitAltList = (ctx: AltListContext): IRRDNode => {
+        const lexerBlock = BackendUtils.childContext(context, grammarRules.RULE_lexerBlock);
+        if (lexerBlock) {
+            const altList = BackendUtils.childContext(lexerBlock, grammarRules.RULE_lexerAltList)!;
+            const node = this.visitLexerAltList(altList);
+
+            return suffix ? this.wrapWithSuffix(suffix, node) : node;
+        }
+
+        if (BackendUtils.terminalNode(context, grammarTokens.QUESTION)) {
+            const action = BackendUtils.childContext(context, grammarRules.RULE_actionBlock);
+
+            return { kind: "comment", text: `${action?.getText() ?? ""}?`, cls: "rrd-predicate" };
+        }
+
+        return { kind: "comment", text: "{ action code }" };
+    }
+
+    private visitAltList(context: ParserRuleContext): IRRDNode {
         const items: IRRDNode[] = [];
         let maxChildCharLength = 0;
-        for (const alternative of ctx.alternative()) {
+        for (const alternative of BackendUtils.childContexts(context, grammarRules.RULE_alternative)) {
             items.push(this.visitAlternative(alternative));
             if (this.#nestedCharLength > maxChildCharLength) {
                 maxChildCharLength = this.#nestedCharLength;
@@ -186,21 +276,20 @@ export class SVGGenerator extends ANTLRv4ParserVisitor<IRRDNode> {
         this.#nestedCharLength = maxChildCharLength;
 
         return { kind: "choice", normal: 0, items };
-    };
+    }
 
-    public override visitAlternative = (ctx: AlternativeContext): IRRDNode => {
+    private visitAlternative(context: ParserRuleContext): IRRDNode {
         const rows: IRRDNode[][] = [[]];
 
-        const optionsContext = ctx.elementOptions();
+        const optionsContext = BackendUtils.childContext(context, grammarRules.RULE_elementOptions);
         if (optionsContext) {
             rows[0].push(this.visitElementOptions(optionsContext));
         }
 
         const wrapAfter = this.#wrapAfter || 1e6;
-
         let currentCharLength = 0;
         let maxChildCharLength = 0;
-        for (const element of ctx.element()) {
+        for (const element of BackendUtils.childContexts(context, grammarRules.RULE_element)) {
             const subNode = this.visitElement(element);
             if (currentCharLength > maxChildCharLength) {
                 maxChildCharLength = currentCharLength;
@@ -229,62 +318,92 @@ export class SVGGenerator extends ANTLRv4ParserVisitor<IRRDNode> {
                 return { kind: "sequence", items };
             }),
         };
-    };
+    }
 
-    public override visitElement = (ctx: ElementContext): IRRDNode => {
-        const suffix = ctx.ebnfSuffix();
-
-        if (ctx.labeledElement()) {
-            const node = this.visitLabeledElement(ctx.labeledElement()!);
-
-            return suffix ? this.wrapWithSuffix(suffix, node) : node;
-        } else if (ctx.atom()) {
-            const node = this.visitAtom(ctx.atom()!);
+    private visitElement(context: ParserRuleContext): IRRDNode {
+        const suffix = BackendUtils.childContext(context, grammarRules.RULE_ebnfSuffix);
+        const labeledElement = BackendUtils.childContext(context, grammarRules.RULE_labeledElement);
+        if (labeledElement) {
+            const node = this.visitLabeledElement(labeledElement);
 
             return suffix ? this.wrapWithSuffix(suffix, node) : node;
-        } else if (ctx.ebnf()) {
-            return this.visitEbnf(ctx.ebnf()!);
-        } else if (ctx.QUESTION()) {
-            return { kind: "comment", text: `${ctx.actionBlock()!.getText()}?`, cls: "rrd-predicate" };
-        } else {
-            return { kind: "comment", text: "{ action code }" };
-        }
-    };
-
-    public override visitElementOptions = (ctx: ElementOptionsContext): IRRDNode => {
-        return { kind: "comment", text: ctx.getText() };
-    };
-
-    public override visitLabeledElement = (ctx: LabeledElementContext): IRRDNode => {
-        if (ctx.atom()) {
-            return this.visitAtom(ctx.atom()!);
-        } else {
-            return this.visitAltList(ctx.block()!.altList());
-        }
-    };
-
-    public override visitEbnf = (ctx: EbnfContext): IRRDNode => {
-        if (ctx.blockSuffix()) {
-            const node = this.visitAltList(ctx.block().altList());
-
-            return this.wrapWithSuffix(ctx.blockSuffix()!.ebnfSuffix(), node);
-        } else {
-            return this.visitAltList(ctx.block().altList());
-        }
-    };
-
-    public override visitLexerAtom = (ctx: LexerAtomContext): IRRDNode => {
-        if (ctx.characterRange()) {
-            return this.visitCharacterRange(ctx.characterRange()!);
-        } else if (ctx.terminalDef()) {
-            return this.visitTerminalDef(ctx.terminalDef()!);
-        } else if (ctx.notSet()) {
-            return this.visitNotSet(ctx.notSet()!);
-        } else if (ctx.LEXER_CHAR_SET()) {
-            return this.visitTerminal(ctx.LEXER_CHAR_SET()!);
         }
 
-        const options = ctx.wildcard()?.elementOptions();
+        const atom = BackendUtils.childContext(context, grammarRules.RULE_atom);
+        if (atom) {
+            const node = this.visitAtom(atom);
+
+            return suffix ? this.wrapWithSuffix(suffix, node) : node;
+        }
+
+        const ebnf = BackendUtils.childContext(context, grammarRules.RULE_ebnf);
+        if (ebnf) {
+            return this.visitEbnf(ebnf);
+        }
+
+        if (BackendUtils.terminalNode(context, grammarTokens.QUESTION)) {
+            const action = BackendUtils.childContext(context, grammarRules.RULE_actionBlock);
+
+            return { kind: "comment", text: `${action?.getText() ?? ""}?`, cls: "rrd-predicate" };
+        }
+
+        return { kind: "comment", text: "{ action code }" };
+    }
+
+    private visitElementOptions(context: ParserRuleContext): IRRDNode {
+        return { kind: "comment", text: context.getText() };
+    }
+
+    private visitLabeledElement(context: ParserRuleContext): IRRDNode {
+        const atom = BackendUtils.childContext(context, grammarRules.RULE_atom);
+        if (atom) {
+            return this.visitAtom(atom);
+        }
+
+        const block = BackendUtils.childContext(context, grammarRules.RULE_block)!;
+        const altList = BackendUtils.childContext(block, grammarRules.RULE_altList)!;
+
+        return this.visitAltList(altList);
+    }
+
+    private visitEbnf(context: ParserRuleContext): IRRDNode {
+        const block = BackendUtils.childContext(context, grammarRules.RULE_block)!;
+        const altList = BackendUtils.childContext(block, grammarRules.RULE_altList)!;
+        const blockSuffix = BackendUtils.childContext(context, grammarRules.RULE_blockSuffix);
+        if (blockSuffix) {
+            const suffix = BackendUtils.childContext(blockSuffix, grammarRules.RULE_ebnfSuffix)!;
+
+            return this.wrapWithSuffix(suffix, this.visitAltList(altList));
+        }
+
+        return this.visitAltList(altList);
+    }
+
+    private visitLexerAtom(context: ParserRuleContext): IRRDNode {
+        const characterRange = BackendUtils.childContext(context, grammarRules.RULE_characterRange);
+        if (characterRange) {
+            return this.visitCharacterRange(characterRange);
+        }
+
+        const terminalDef = BackendUtils.childContext(context, grammarRules.RULE_terminalDef);
+        if (terminalDef) {
+            return this.visitTerminalDef(terminalDef);
+        }
+
+        const notSet = BackendUtils.childContext(context, grammarRules.RULE_notSet);
+        if (notSet) {
+            return this.visitNotSet(notSet);
+        }
+
+        const charSet = BackendUtils.terminalNode(context, grammarTokens.LEXER_CHAR_SET);
+        if (charSet) {
+            return this.visitTerminal(charSet);
+        }
+
+        const wildcard = BackendUtils.childContext(context, grammarRules.RULE_wildcard);
+        const options = wildcard
+            ? BackendUtils.childContext(wildcard, grammarRules.RULE_elementOptions)
+            : undefined;
         if (options) {
             return {
                 kind: "sequence",
@@ -296,18 +415,30 @@ export class SVGGenerator extends ANTLRv4ParserVisitor<IRRDNode> {
         }
 
         return { kind: "terminal", text: "any char" };
-    };
+    }
 
-    public override visitAtom = (ctx: AtomContext): IRRDNode => {
-        if (ctx.terminalDef()) {
-            return this.visitTerminalDef(ctx.terminalDef()!);
-        } else if (ctx.ruleref()) {
-            return this.visitTerminal(ctx.ruleref()!.RULE_REF());
-        } else if (ctx.notSet()) {
-            return this.visitNotSet(ctx.notSet()!);
+    private visitAtom(context: ParserRuleContext): IRRDNode {
+        const terminalDef = BackendUtils.childContext(context, grammarRules.RULE_terminalDef);
+        if (terminalDef) {
+            return this.visitTerminalDef(terminalDef);
         }
 
-        const options = ctx.wildcard()?.elementOptions();
+        const ruleref = BackendUtils.childContext(context, grammarRules.RULE_ruleref);
+        if (ruleref) {
+            const token = BackendUtils.terminalNode(ruleref, grammarTokens.RULE_REF)!;
+
+            return this.visitTerminal(token);
+        }
+
+        const notSet = BackendUtils.childContext(context, grammarRules.RULE_notSet);
+        if (notSet) {
+            return this.visitNotSet(notSet);
+        }
+
+        const wildcard = BackendUtils.childContext(context, grammarRules.RULE_wildcard);
+        const options = wildcard
+            ? BackendUtils.childContext(wildcard, grammarRules.RULE_elementOptions)
+            : undefined;
         if (options) {
             return {
                 kind: "sequence",
@@ -319,84 +450,81 @@ export class SVGGenerator extends ANTLRv4ParserVisitor<IRRDNode> {
         }
 
         return { kind: "nonTerminal", text: "any token" };
-    };
+    }
 
-    public override visitNotSet = (ctx: NotSetContext): IRRDNode => {
+    private visitNotSet(context: ParserRuleContext): IRRDNode {
         const comment: IRRDNode = { kind: "comment", text: "not" };
-        if (ctx.setElement() != null) {
-            return { kind: "sequence", items: [comment, this.visitSetElement(ctx.setElement()!)] };
-        } else {
-            return { kind: "sequence", items: [comment, this.visitBlockSet(ctx.blockSet()!)] };
+        const setElement = BackendUtils.childContext(context, grammarRules.RULE_setElement);
+        if (setElement) {
+            return { kind: "sequence", items: [comment, this.visitSetElement(setElement)] };
         }
-    };
 
-    public override visitBlockSet = (ctx: BlockSetContext): IRRDNode => {
-        const items: IRRDNode[] = [];
-        for (const element of ctx.setElement()) {
-            items.push(this.visitSetElement(element));
-        }
+        const blockSet = BackendUtils.childContext(context, grammarRules.RULE_blockSet)!;
+
+        return { kind: "sequence", items: [comment, this.visitBlockSet(blockSet)] };
+    }
+
+    private visitBlockSet(context: ParserRuleContext): IRRDNode {
+        const items = BackendUtils.childContexts(context, grammarRules.RULE_setElement).map((element) => {
+            return this.visitSetElement(element);
+        });
 
         return { kind: "choice", normal: 0, items };
-    };
+    }
 
-    public override visitSetElement = (ctx: SetElementContext): IRRDNode => {
-        if (ctx.characterRange()) {
-            return this.visitCharacterRange(ctx.characterRange()!);
-        } else if (ctx.TOKEN_REF()) {
-            return this.visitTerminal(ctx.TOKEN_REF()!);
-        } else if (ctx.STRING_LITERAL()) {
-            return this.visitTerminal(ctx.STRING_LITERAL()!);
+    private visitSetElement(context: ParserRuleContext): IRRDNode {
+        const characterRange = BackendUtils.childContext(context, grammarRules.RULE_characterRange);
+        if (characterRange) {
+            return this.visitCharacterRange(characterRange);
         }
 
-        return this.visitTerminal(ctx.LEXER_CHAR_SET()!);
-    };
+        const token = BackendUtils.terminalNode(context, grammarTokens.TOKEN_REF);
+        if (token) {
+            return this.visitTerminal(token);
+        }
 
-    public override visitCharacterRange = (ctx: CharacterRangeContext): IRRDNode => {
+        const literal = BackendUtils.terminalNode(context, grammarTokens.STRING_LITERAL);
+        if (literal) {
+            return this.visitTerminal(literal);
+        }
+
+        return this.visitTerminal(BackendUtils.terminalNode(context, grammarTokens.LEXER_CHAR_SET)!);
+    }
+
+    private visitCharacterRange(context: ParserRuleContext): IRRDNode {
         // The second literal can be non-existing (e.g. if not properly quoted).
-        const literals = ctx.STRING_LITERAL();
+        const literals = BackendUtils.terminalNodes(context, grammarTokens.STRING_LITERAL);
         if (literals.length > 1) {
             return { kind: "terminal", text: `${literals[0].getText()} .. ${literals[1].getText()}` };
         }
 
         return { kind: "terminal", text: `${literals[0].getText()} .. ?` };
-    };
+    }
 
-    public override visitTerminalDef = (ctx: TerminalDefContext): IRRDNode => {
-        if (ctx.TOKEN_REF()) {
-            return this.visitTerminal(ctx.TOKEN_REF()!);
-        } else {
-            return this.visitTerminal(ctx.STRING_LITERAL()!);
+    private visitTerminalDef(context: ParserRuleContext): IRRDNode {
+        const token = BackendUtils.terminalNode(context, grammarTokens.TOKEN_REF);
+        if (token) {
+            return this.visitTerminal(token);
         }
-    };
 
-    public override visitTerminal = (node: TerminalNode): IRRDNode => {
+        return this.visitTerminal(BackendUtils.terminalNode(context, grammarTokens.STRING_LITERAL)!);
+    }
+
+    private visitTerminal(node: TerminalNode): IRRDNode {
+        const content = node.getText().replace(this.#stripPattern, "");
+        this.#nestedCharLength = content.length;
+
         switch (node.symbol.type) {
-            case ANTLRv4Lexer.STRING_LITERAL:
-            case ANTLRv4Lexer.LEXER_CHAR_SET: {
-                const content = node.getText().replace(this.#stripPattern, "");
-                this.#nestedCharLength = content.length;
-
-                return { kind: "terminal", text: content };
-            }
-
-            case ANTLRv4Lexer.TOKEN_REF: {
-                const content = node.getText().replace(this.#stripPattern, "");
-                this.#nestedCharLength = content.length;
-
+            case grammarTokens.STRING_LITERAL:
+            case grammarTokens.LEXER_CHAR_SET:
+            case grammarTokens.TOKEN_REF: {
                 return { kind: "terminal", text: content };
             }
 
             default: {
-                const content = node.getText().replace(this.#stripPattern, "");
-                this.#nestedCharLength = content.length;
-
                 return { kind: "nonTerminal", text: content };
             }
         }
-    };
-
-    protected override shouldVisitNextChild(_node: ParseTree, _currentResult: IRRDNode): boolean {
-        return !this.#done;
     }
 
     private emptyAlternative(): IRRDNode {
@@ -407,8 +535,8 @@ export class SVGGenerator extends ANTLRv4ParserVisitor<IRRDNode> {
         return { kind: "sequence", items: [] };
     }
 
-    private wrapWithSuffix(ctx: EbnfSuffixContext, item: IRRDNode): IRRDNode {
-        const text = ctx.getText();
+    private wrapWithSuffix(context: ParserRuleContext, item: IRRDNode): IRRDNode {
+        const text = context.getText();
         if (text === "?") {
             return { kind: "optional", item };
         } else if (text === "*") {
@@ -417,5 +545,4 @@ export class SVGGenerator extends ANTLRv4ParserVisitor<IRRDNode> {
 
         return { kind: "oneOrMore", item };
     }
-
 }

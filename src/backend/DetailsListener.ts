@@ -8,17 +8,11 @@
 /* eslint-disable @typescript-eslint/no-unsafe-argument */
 
 import { BaseSymbol, BlockSymbol, LiteralSymbol, SymbolConstructor, VariableSymbol } from "antlr4-c3";
-import { ParseTree, TerminalNode } from "antlr4ng";
+import { ParserRuleContext, TerminalNode, type ParseTree } from "antlr4ng";
 
-import {
-    Action_Context, ActionBlockContext, AlternativeContext, ANTLRv4Parser, ArgActionBlockContext, BlockContext,
-    ChannelsSpecContext, DelegateGrammarContext, EbnfSuffixContext, ElementContext, LabeledElementContext,
-    LexerAltContext, LexerCommandContext, LexerElementContext, LexerRuleBlockContext, LexerRuleSpecContext,
-    ModeSpecContext, OptionContext, OptionsSpecContext, OptionValueContext, ParserRuleSpecContext,
-    RuleBlockContext, RulerefContext, SetElementContext, TerminalDefContext, TokensSpecContext,
-} from "../parser/ANTLRv4Parser.js";
-import { ANTLRv4ParserListener } from "../parser/ANTLRv4ParserListener.js";
+import { grammarRules, grammarTokens } from "../language-service/syntax/GrammarSyntaxParser.js";
 
+import { BackendUtils } from "./BackendUtils.js";
 import {
     ContextSymbolTable,
 } from "./ContextSymbolTable.js";
@@ -49,274 +43,312 @@ import { OptionSymbol } from "./parser-symbols/OptionSymbol.js";
 
 import { definitionForContext } from "./helpers.js";
 
-import { ANTLRv4Lexer } from "../parser/ANTLRv4Lexer.js";
-
-/**
- * Removes outer quotes from the input.
- *
- * @param input The input to clean up.
- * @param quoteChar The quote char to remove.
- *
- * @returns The cleaned string.
- */
-const unquote = (input: string, quoteChar?: string): string => {
-    quoteChar = quoteChar ?? '"';
-    if (input.startsWith(quoteChar) && input.endsWith(quoteChar)) {
-        return input.slice(1, input.length - 1);
-    }
-
-    return input;
-};
-
-export class DetailsListener extends ANTLRv4ParserListener {
+export class DetailsListener {
     private symbolStack: BaseSymbol[] = [];
 
     public constructor(private symbolTable: ContextSymbolTable, private imports: string[]) {
-        super();
+    }
+
+    private static unquote(input: string, quoteChar?: string): string {
+        const quote = quoteChar ?? '"';
+        if (input.startsWith(quote) && input.endsWith(quote)) {
+            return input.slice(1, input.length - 1);
+        }
+
+        return input;
     }
 
     /**
-     * The symbol stack usually contains entries beginning with a rule context, followed by a number of blocks and alts
-     * as well as additional parts like actions or predicates.
-     * This function returns the name of the first symbol, which represents the rule (parser/lexer) which we are
-     * currently walking over.
+     * Walks the given parse tree and collects all grammar symbols.
      *
-     * @returns The rule name from the start symbol.
+     * @param tree The grammar syntax tree.
      */
+    public process(tree: ParserRuleContext): void {
+        this.visitContext(tree);
+    }
+
+    private visitContext(context: ParserRuleContext): void {
+        this.enterRule(context);
+
+        for (const child of context.children) {
+            if (child instanceof TerminalNode) {
+                this.visitTerminal(child);
+            } else if (child instanceof ParserRuleContext) {
+                this.visitContext(child);
+            }
+        }
+
+        this.exitRule(context);
+    }
+
+    private enterRule(context: ParserRuleContext): void {
+        switch (context.ruleIndex) {
+            case grammarRules.RULE_parserRuleSpec: {
+                const name = BackendUtils.terminalNode(context, grammarTokens.RULE_REF);
+                if (name) {
+                    this.pushNewSymbol(RuleSymbol, context, name.getText());
+                }
+                break;
+            }
+
+            case grammarRules.RULE_ruleBlock:
+            case grammarRules.RULE_lexerRuleBlock:
+            case grammarRules.RULE_block: {
+                this.pushNewSymbol(BlockSymbol, context, "");
+                break;
+            }
+
+            case grammarRules.RULE_lexerRuleSpec: {
+                const name = BackendUtils.terminalNode(context, grammarTokens.TOKEN_REF);
+                if (name) {
+                    if (BackendUtils.terminalNode(context, grammarTokens.FRAGMENT)) {
+                        this.pushNewSymbol(FragmentTokenSymbol, context, name.getText());
+                    } else {
+                        this.pushNewSymbol(TokenSymbol, context, name.getText());
+                    }
+                }
+                break;
+            }
+
+            case grammarRules.RULE_alternative:
+            case grammarRules.RULE_lexerAlt: {
+                this.pushNewSymbol(AlternativeSymbol, context, "");
+                break;
+            }
+
+            case grammarRules.RULE_optionsSpec: {
+                this.pushNewSymbol(OptionsSymbol, context, "options");
+                break;
+            }
+
+            case grammarRules.RULE_lexerCommand: {
+                const nameContext = BackendUtils.childContext(context, grammarRules.RULE_lexerCommandName);
+                this.pushNewSymbol(LexerCommandSymbol, context, nameContext?.getText() ?? "");
+                break;
+            }
+
+            default: {
+                break;
+            }
+        }
+    }
+
+    private exitRule(context: ParserRuleContext): void {
+        switch (context.ruleIndex) {
+            case grammarRules.RULE_parserRuleSpec:
+            case grammarRules.RULE_lexerRuleSpec:
+            case grammarRules.RULE_ruleBlock:
+            case grammarRules.RULE_lexerRuleBlock:
+            case grammarRules.RULE_block:
+            case grammarRules.RULE_alternative:
+            case grammarRules.RULE_lexerAlt:
+            case grammarRules.RULE_optionsSpec: {
+                this.popSymbol();
+                break;
+            }
+
+            case grammarRules.RULE_tokensSpec: {
+                this.collectIdentifiers(context, VirtualTokenSymbol);
+                break;
+            }
+
+            case grammarRules.RULE_channelsSpec: {
+                this.collectIdentifiers(context, TokenChannelSymbol);
+                break;
+            }
+
+            case grammarRules.RULE_terminalDef: {
+                const token = BackendUtils.terminalNode(context, grammarTokens.TOKEN_REF);
+                if (token) {
+                    this.addNewSymbol(TokenReferenceSymbol, context, token.getText());
+                    this.symbolTable.incrementSymbolRefCount(token.getText());
+                } else {
+                    const literal = BackendUtils.terminalNode(context, grammarTokens.STRING_LITERAL);
+                    if (literal) {
+                        const refName = DetailsListener.unquote(literal.getText(), "'");
+                        this.addNewSymbol(LiteralSymbol, literal, refName, refName);
+                    }
+                }
+                break;
+            }
+
+            case grammarRules.RULE_ruleref: {
+                const token = BackendUtils.terminalNode(context, grammarTokens.RULE_REF);
+                if (token) {
+                    this.addNewSymbol(RuleReferenceSymbol, context, token.getText());
+                    this.symbolTable.incrementSymbolRefCount(token.getText());
+                }
+                break;
+            }
+
+            case grammarRules.RULE_setElement: {
+                const token = BackendUtils.terminalNode(context, grammarTokens.TOKEN_REF);
+                if (token) {
+                    this.symbolTable.incrementSymbolRefCount(token.getText());
+                }
+                break;
+            }
+
+            case grammarRules.RULE_modeSpec: {
+                const identifier = BackendUtils.childContext(context, grammarRules.RULE_identifier);
+                if (identifier) {
+                    this.addNewSymbol(LexerModeSymbol, context, identifier.getText());
+                }
+                break;
+            }
+
+            case grammarRules.RULE_delegateGrammar: {
+                const identifiers = BackendUtils.childContexts(context, grammarRules.RULE_identifier);
+                if (identifiers.length > 0) {
+                    const last = identifiers[identifiers.length - 1];
+                    const name = definitionForContext(last, false)!.text;
+                    this.addNewSymbol(ImportSymbol, last, name);
+                    this.imports.push(name);
+                }
+                break;
+            }
+
+            case grammarRules.RULE_option: {
+                const identifier = BackendUtils.childContext(context, grammarRules.RULE_identifier);
+                const valueContext = BackendUtils.childContext(context, grammarRules.RULE_optionValue);
+                if (identifier && valueContext && valueContext.getChildCount() > 0) {
+                    const option = identifier.getText();
+                    const value = valueContext.getText();
+                    if (option === "tokenVocab" && this.symbolTable.name !== value) {
+                        const symbol = this.addNewSymbol(OptionSymbol, valueContext.getChild(0)!, option);
+                        symbol.value = value;
+                        this.imports.push(value);
+                    }
+                }
+                break;
+            }
+
+            case grammarRules.RULE_actionBlock: {
+                this.exitActionBlock(context);
+                break;
+            }
+
+            case grammarRules.RULE_argActionBlock: {
+                this.exitArgActionBlock(context);
+                break;
+            }
+
+            case grammarRules.RULE_ebnfSuffix: {
+                this.addNewSymbol(EbnfSuffixSymbol, context, context.getText());
+                break;
+            }
+
+            case grammarRules.RULE_lexerCommand: {
+                const expression = BackendUtils.childContext(context, grammarRules.RULE_lexerCommandExpr);
+                const identifier = expression
+                    ? BackendUtils.childContext(expression, grammarRules.RULE_identifier)
+                    : undefined;
+                if (identifier) {
+                    this.symbolTable.incrementSymbolRefCount(identifier.getText());
+                }
+                this.popSymbol();
+                break;
+            }
+
+            case grammarRules.RULE_labeledElement: {
+                const identifier = BackendUtils.childContext(context, grammarRules.RULE_identifier);
+                if (identifier) {
+                    this.addNewSymbol(VariableSymbol, context, identifier.getText());
+                }
+                break;
+            }
+
+            default: {
+                break;
+            }
+        }
+    }
+
+    private collectIdentifiers(context: ParserRuleContext,
+        type: typeof VirtualTokenSymbol | typeof TokenChannelSymbol): void {
+        const idList = BackendUtils.childContext(context, grammarRules.RULE_idList);
+        if (!idList) {
+            return;
+        }
+
+        for (const identifier of BackendUtils.childContexts(idList, grammarRules.RULE_identifier)) {
+            this.addNewSymbol(type, context, identifier.getText());
+        }
+    }
+
     private get ruleName(): string {
         return this.symbolStack.length === 0 ? "" : this.symbolStack[0].name;
     }
 
-    public override enterParserRuleSpec = (ctx: ParserRuleSpecContext): void => {
-        this.pushNewSymbol(RuleSymbol, ctx, ctx.RULE_REF().getText());
-    };
-
-    public override exitParserRuleSpec = (_ctx: ParserRuleSpecContext): void => {
-        this.popSymbol();
-    };
-
-    public override enterRuleBlock = (ctx: RuleBlockContext): void => {
-        this.pushNewSymbol(BlockSymbol, ctx, "");
-    };
-
-    public override exitRuleBlock = (): void => {
-        this.popSymbol();
-    };
-
-    public override enterLexerRuleSpec = (ctx: LexerRuleSpecContext): void => {
-        if (ctx.FRAGMENT()) {
-            this.pushNewSymbol(FragmentTokenSymbol, ctx, ctx.TOKEN_REF().getText());
-        } else {
-            this.pushNewSymbol(TokenSymbol, ctx, ctx.TOKEN_REF().getText());
-        }
-    };
-
-    public override exitLexerRuleSpec = (): void => {
-        this.popSymbol();
-    };
-
-    public override enterLexerRuleBlock = (ctx: LexerRuleBlockContext): void => {
-        this.pushNewSymbol(BlockSymbol, ctx, "");
-    };
-
-    public override exitLexerRuleBlock = (_ctx: LexerRuleBlockContext): void => {
-        this.popSymbol();
-    };
-
-    public override enterBlock = (ctx: BlockContext): void => {
-        this.pushNewSymbol(BlockSymbol, ctx, "");
-    };
-
-    public override exitBlock = (_ctx: BlockContext): void => {
-        this.popSymbol();
-    };
-
-    public override enterAlternative = (ctx: AlternativeContext): void => {
-        this.pushNewSymbol(AlternativeSymbol, ctx, "");
-    };
-
-    public override exitAlternative = (_ctx: AlternativeContext): void => {
-        this.popSymbol();
-    };
-
-    public override enterLexerAlt = (ctx: LexerAltContext): void => {
-        this.pushNewSymbol(AlternativeSymbol, ctx, "");
-    };
-
-    public override exitLexerAlt = (_ctx: LexerAltContext): void => {
-        this.popSymbol();
-    };
-
-    public override exitTokensSpec = (ctx: TokensSpecContext): void => {
-        const idList = ctx.idList();
-        if (idList) {
-            for (const identifier of idList.identifier()) {
-                this.addNewSymbol(VirtualTokenSymbol, ctx, identifier.getText());
-            }
-        }
-    };
-
-    public override exitChannelsSpec = (ctx: ChannelsSpecContext): void => {
-        const idList = ctx.idList();
-        if (idList) {
-            for (const identifier of idList.identifier()) {
-                this.addNewSymbol(TokenChannelSymbol, ctx, identifier.getText());
-            }
-        }
-    };
-
-    public override exitTerminalDef = (ctx: TerminalDefContext): void => {
-        let token = ctx.TOKEN_REF();
-        if (token) {
-            this.addNewSymbol(TokenReferenceSymbol, ctx, token.getText());
-            this.symbolTable.incrementSymbolRefCount(token.getText());
-        } else {
-            // Must be a string literal then.
-            token = ctx.STRING_LITERAL();
-            if (token) {
-                const refName = unquote(token.getText(), "'");
-                this.addNewSymbol(LiteralSymbol, token, refName, refName);
-            }
-        }
-    };
-
-    public override exitRuleref = (ctx: RulerefContext): void => {
-        const token = ctx.RULE_REF();
-        this.addNewSymbol(RuleReferenceSymbol, ctx, token.getText());
-        this.symbolTable.incrementSymbolRefCount(token.getText());
-    };
-
-    public override exitSetElement = (ctx: SetElementContext): void => {
-        const token = ctx.TOKEN_REF();
-        if (token) {
-            this.symbolTable.incrementSymbolRefCount(token.getText());
-        }
-    };
-
-    public override exitModeSpec = (ctx: ModeSpecContext): void => {
-        this.addNewSymbol(LexerModeSymbol, ctx, ctx.identifier().getText());
-    };
-
-    public override exitDelegateGrammar = (ctx: DelegateGrammarContext): void => {
-        const identifiers = ctx.identifier();
-        if (identifiers.length > 0) {
-            const context = identifiers[identifiers.length - 1];
-            const name = definitionForContext(context, false)!.text;
-            this.addNewSymbol(ImportSymbol, context, name);
-            this.imports.push(name);
-        }
-    };
-
-    public override enterOptionsSpec = (ctx: OptionsSpecContext): void => {
-        this.pushNewSymbol(OptionsSymbol, ctx, "options");
-    };
-
-    public override exitOptionsSpec = (_ctx: OptionsSpecContext): void => {
-        this.popSymbol();
-    };
-
-    public override exitOption = (ctx: OptionContext): void => {
-        const option = ctx.identifier().getText();
-        const valueContext = ctx.getRuleContext(0, OptionValueContext);
-        if (valueContext && valueContext.getChildCount() > 0) {
-            const value = valueContext.getText();
-
-            // Do not add a symbol for the tokenVocab option if it references this grammar.
-            if (option === "tokenVocab" && this.symbolTable.name !== value) {
-                const symbol = this.addNewSymbol(OptionSymbol, valueContext.getChild(0)!, option);
-                symbol.value = value;
-                this.imports.push(valueContext.getText());
-            }
-        }
-    };
-
-    /**
-     * Handles all types of native actions in various locations, instead of doing that in individual listener methods.
-     *
-     * @param ctx The parser context for the action block.
-     */
-    public override exitActionBlock = (ctx: ActionBlockContext): void => {
-        let run = ctx.parent;
+    private exitActionBlock(context: ParserRuleContext): void {
+        let run: ParseTree | null = context.parent;
 
         while (run) {
+            if (!(run instanceof ParserRuleContext)) {
+                run = run.parent;
+                continue;
+            }
+
             switch (run.ruleIndex) {
-                case ANTLRv4Parser.RULE_optionValue: {
-                    // The grammar allows to assign a native action block to an option variable, but
-                    // antlr-ng itself doesn't accept that. So we ignore it here too.
+                case grammarRules.RULE_optionValue: {
                     return;
                 }
 
-                case ANTLRv4Parser.RULE_action_: {
-                    // Global level named action, like @parser.
-                    if (!(run instanceof Action_Context)) {
-                        return;
-                    }
-
-                    const localContext = run;
+                case grammarRules.RULE_action_: {
                     let prefix = "";
 
-                    const actionScopeName = localContext.actionScopeName();
+                    const actionScopeName = BackendUtils.childContext(run, grammarRules.RULE_actionScopeName);
                     if (actionScopeName) {
                         prefix = actionScopeName.getText() + "::";
                     }
 
-                    const symbol = this.addNewSymbol(GlobalNamedActionSymbol, ctx,
-                        prefix + localContext.identifier().getText());
-                    this.symbolTable.defineNamedAction(symbol);
-
-                    return;
-                }
-
-                case ANTLRv4Parser.RULE_exceptionHandler: {
-                    this.addNewSymbol(ExceptionActionSymbol, ctx);
-
-                    return;
-                }
-
-                case ANTLRv4Parser.RULE_finallyClause: {
-                    this.addNewSymbol(FinallyActionSymbol, ctx);
-
-                    return;
-                }
-
-                case ANTLRv4Parser.RULE_ruleAction: {
-                    // Rule level named actions, like @init.
-                    const symbol = this.addNewSymbol(LocalNamedActionSymbol, ctx, this.ruleName);
-                    this.symbolTable.defineNamedAction(symbol);
-
-                    return;
-                }
-
-                case ANTLRv4Parser.RULE_lexerElement: {
-                    // Lexer inline action or predicate.
-                    if (!(run instanceof LexerElementContext)) {
-                        return;
+                    const identifier = BackendUtils.childContext(run, grammarRules.RULE_identifier);
+                    if (identifier) {
+                        const symbol = this.addNewSymbol(GlobalNamedActionSymbol, context,
+                            prefix + identifier.getText());
+                        this.symbolTable.defineNamedAction(symbol);
                     }
 
-                    const localContext = run;
-                    if (localContext.QUESTION()) {
-                        const symbol = this.addNewSymbol(LexerPredicateSymbol, ctx);
+                    return;
+                }
+
+                case grammarRules.RULE_exceptionHandler: {
+                    this.addNewSymbol(ExceptionActionSymbol, context);
+
+                    return;
+                }
+
+                case grammarRules.RULE_finallyClause: {
+                    this.addNewSymbol(FinallyActionSymbol, context);
+
+                    return;
+                }
+
+                case grammarRules.RULE_ruleAction: {
+                    const symbol = this.addNewSymbol(LocalNamedActionSymbol, context, this.ruleName);
+                    this.symbolTable.defineNamedAction(symbol);
+
+                    return;
+                }
+
+                case grammarRules.RULE_lexerElement: {
+                    if (BackendUtils.terminalNode(run, grammarTokens.QUESTION)) {
+                        const symbol = this.addNewSymbol(LexerPredicateSymbol, context);
                         this.symbolTable.definePredicate(symbol);
                     } else {
-                        const symbol = this.addNewSymbol(LexerActionSymbol, ctx);
+                        const symbol = this.addNewSymbol(LexerActionSymbol, context);
                         this.symbolTable.defineLexerAction(symbol);
                     }
 
                     return;
                 }
 
-                case ANTLRv4Parser.RULE_element: {
-                    // Parser inline action or predicate.
-                    if (!(run instanceof ElementContext)) {
-                        return;
-                    }
-
-                    const localContext = run;
-                    if (localContext.QUESTION()) {
-                        const symbol = this.addNewSymbol(ParserPredicateSymbol, ctx);
+                case grammarRules.RULE_element: {
+                    if (BackendUtils.terminalNode(run, grammarTokens.QUESTION)) {
+                        const symbol = this.addNewSymbol(ParserPredicateSymbol, context);
                         this.symbolTable.definePredicate(symbol);
                     } else {
-                        const symbol = this.addNewSymbol(ParserActionSymbol, ctx);
+                        const symbol = this.addNewSymbol(ParserActionSymbol, context);
                         this.symbolTable.defineParserAction(symbol);
                     }
 
@@ -325,63 +357,51 @@ export class DetailsListener extends ANTLRv4ParserListener {
 
                 default: {
                     run = run.parent;
-
                     break;
                 }
             }
         }
-    };
+    }
 
-    /**
-     * Handles argument action code blocks.
-     *
-     * @param ctx The parser context for the action block.
-     */
-    public override exitArgActionBlock = (ctx: ArgActionBlockContext): void => {
+    private exitArgActionBlock(context: ParserRuleContext): void {
         if (this.symbolStack.length === 0) {
             return;
         }
 
-        let run = ctx.parent;
+        let run: ParseTree | null = context.parent;
         while (run && run !== this.symbolStack[0].context) {
             run = run.parent;
         }
 
-        if (run) {
+        if (run instanceof ParserRuleContext) {
             switch (run.ruleIndex) {
-                case ANTLRv4Parser.RULE_exceptionHandler: {
-                    this.addNewSymbol(ArgumentSymbol, ctx, "exceptionHandler");
-
+                case grammarRules.RULE_exceptionHandler: {
+                    this.addNewSymbol(ArgumentSymbol, context, "exceptionHandler");
                     break;
                 }
 
-                case ANTLRv4Parser.RULE_finallyClause: {
-                    this.addNewSymbol(ArgumentSymbol, ctx, "finallyClause");
-
+                case grammarRules.RULE_finallyClause: {
+                    this.addNewSymbol(ArgumentSymbol, context, "finallyClause");
                     break;
                 }
 
-                case ANTLRv4Parser.RULE_ruleReturns: {
-                    this.addNewSymbol(ArgumentSymbol, ctx, "ruleReturns");
-
+                case grammarRules.RULE_ruleReturns: {
+                    this.addNewSymbol(ArgumentSymbol, context, "ruleReturns");
                     break;
                 }
 
-                case ANTLRv4Parser.RULE_localsSpec: {
-                    this.addNewSymbol(ArgumentSymbol, ctx, "localsSpec");
-
+                case grammarRules.RULE_localsSpec: {
+                    this.addNewSymbol(ArgumentSymbol, context, "localsSpec");
                     break;
                 }
 
-                case ANTLRv4Parser.RULE_ruleref: {
-                    this.addNewSymbol(ArgumentSymbol, ctx, "ruleRef");
-
+                case grammarRules.RULE_ruleref: {
+                    this.addNewSymbol(ArgumentSymbol, context, "ruleRef");
                     break;
                 }
 
-                case ANTLRv4Parser.RULE_parserRuleSpec: {
-                    this.addNewSymbol(ArgumentSymbol, ctx, "parserRuleSpec");
-
+                case grammarRules.RULE_parserRuleSpec: {
+                    this.addNewSymbol(ArgumentSymbol, context, "parserRuleSpec");
                     break;
                 }
 
@@ -390,68 +410,46 @@ export class DetailsListener extends ANTLRv4ParserListener {
                 }
             }
         }
-    };
+    }
 
-    public override exitEbnfSuffix = (ctx: EbnfSuffixContext): void => {
-        this.addNewSymbol(EbnfSuffixSymbol, ctx, ctx.getText());
-    };
-
-    public override enterLexerCommand = (ctx: LexerCommandContext): void => {
-        this.pushNewSymbol(LexerCommandSymbol, ctx, ctx.lexerCommandName().getText());
-    };
-
-    public override exitLexerCommand = (ctx: LexerCommandContext): void => {
-        const lexerCommandExprId = ctx.lexerCommandExpr()?.identifier();
-        if (lexerCommandExprId) {
-            this.symbolTable.incrementSymbolRefCount(lexerCommandExprId.getText());
-        }
-
-        this.popSymbol();
-    };
-
-    public override exitLabeledElement = (ctx: LabeledElementContext): void => {
-        this.addNewSymbol(VariableSymbol, ctx, ctx.identifier().getText());
-    };
-
-    public override visitTerminal = (node: TerminalNode): void => {
+    private visitTerminal(node: TerminalNode): void {
         // Ignore individual terminals under certain circumstances.
         if (this.currentSymbol() instanceof LexerCommandSymbol) {
             return;
         }
 
         switch (node.symbol.type) {
-            case ANTLRv4Lexer.COLON:
-            case ANTLRv4Lexer.COLONCOLON:
-            case ANTLRv4Lexer.COMMA:
-            case ANTLRv4Lexer.SEMI:
-            case ANTLRv4Lexer.LPAREN:
-            case ANTLRv4Lexer.RPAREN:
-            case ANTLRv4Lexer.RBRACE:
-            case ANTLRv4Lexer.RARROW:
-            case ANTLRv4Lexer.LT:
-            case ANTLRv4Lexer.GT:
-            case ANTLRv4Lexer.ASSIGN:
-            case ANTLRv4Lexer.QUESTION:
-            case ANTLRv4Lexer.STAR:
-            case ANTLRv4Lexer.PLUS_ASSIGN:
-            case ANTLRv4Lexer.PLUS:
-            case ANTLRv4Lexer.OR:
-            case ANTLRv4Lexer.DOLLAR:
-            case ANTLRv4Lexer.RANGE:
-            case ANTLRv4Lexer.DOT:
-            case ANTLRv4Lexer.AT:
-            case ANTLRv4Lexer.POUND:
-            case ANTLRv4Lexer.NOT: {
+            case grammarTokens.COLON:
+            case grammarTokens.COLONCOLON:
+            case grammarTokens.COMMA:
+            case grammarTokens.SEMI:
+            case grammarTokens.LPAREN:
+            case grammarTokens.RPAREN:
+            case grammarTokens.RBRACE:
+            case grammarTokens.RARROW:
+            case grammarTokens.LT:
+            case grammarTokens.GT:
+            case grammarTokens.ASSIGN:
+            case grammarTokens.QUESTION:
+            case grammarTokens.STAR:
+            case grammarTokens.PLUS_ASSIGN:
+            case grammarTokens.PLUS:
+            case grammarTokens.OR:
+            case grammarTokens.DOLLAR:
+            case grammarTokens.RANGE:
+            case grammarTokens.DOT:
+            case grammarTokens.AT:
+            case grammarTokens.POUND:
+            case grammarTokens.NOT: {
                 this.addNewSymbol(OperatorSymbol, node, node.getText());
                 break;
             }
 
             default: {
-                // Ignore the rest.
                 break;
             }
         }
-    };
+    }
 
     private currentSymbol<T extends BaseSymbol>(): T | undefined {
         if (this.symbolStack.length === 0) {

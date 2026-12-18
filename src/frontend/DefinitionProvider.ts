@@ -4,13 +4,13 @@
  */
 
 import {
-    TextDocument, Position, CancellationToken, Location, Uri, DefinitionProvider,
+    TextDocument, Position, CancellationToken, Location, Uri, DefinitionProvider as IDefinitionProvider,
 } from "vscode";
 
 import type { IAntlrLanguageService } from "../language-service/api/index.js";
 import { toVSCodeRange } from "./frontend-utilities.js";
 
-export class AntlrDefinitionProvider implements DefinitionProvider {
+export class DefinitionProvider implements IDefinitionProvider {
     public constructor(private service: IAntlrLanguageService) { }
 
     public async provideDefinition(document: TextDocument, position: Position,

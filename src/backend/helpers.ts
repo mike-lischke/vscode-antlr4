@@ -6,8 +6,9 @@
 import type { BaseSymbol } from "antlr4-c3";
 import { ParserRuleContext, TerminalNode, type ParseTree, type Token } from "antlr4ng";
 
-import { GrammarSpecContext, ModeSpecContext } from "../parser/ANTLRv4Parser.js";
+import { grammarRules, grammarTokens } from "../language-service/syntax/GrammarSyntaxParser.js";
 import { SymbolKind, type IDefinition } from "../types.js";
+import { BackendUtils } from "./BackendUtils.js";
 import { ArgumentsSymbol } from "./parser-symbols/ArgumentsSymbol.js";
 import { BuiltInChannelSymbol } from "./parser-symbols/BuiltInChannelSymbol.js";
 import { BuiltInModeSymbol } from "./parser-symbols/BuiltInModeSymbol.js";
@@ -114,21 +115,29 @@ export const definitionForContext = (ctx: ParseTree | undefined, keepQuotes: boo
         result.range.end.row = end.row;
 
         // For mode definitions we only need the init line, not all the lexer rules following it.
-        if (ctx instanceof ModeSpecContext) {
-            const modeSpec = ctx;
-            stop = modeSpec.SEMI().symbol.stop;
-            result.range.end.column = modeSpec.SEMI().symbol.column;
-            result.range.end.row = modeSpec.SEMI().symbol.line;
-        } else if (ctx instanceof GrammarSpecContext) {
+        if (ctx.ruleIndex === grammarRules.RULE_modeSpec) {
+            const semi = BackendUtils.terminalNode(ctx, grammarTokens.SEMI);
+            if (semi) {
+                stop = semi.symbol.stop;
+                result.range.end.column = semi.symbol.column;
+                result.range.end.row = semi.symbol.line;
+            }
+        } else if (ctx.ruleIndex === grammarRules.RULE_grammarSpec) {
             // Similar for entire grammars. We only need the introducer line here.
-            const grammarDecl = ctx.grammarDecl();
-            stop = grammarDecl.SEMI().symbol.stop;
-            result.range.end.column = grammarDecl.SEMI().symbol.column;
-            result.range.end.row = grammarDecl.SEMI().symbol.line;
+            const grammarDecl = BackendUtils.childContext(ctx, grammarRules.RULE_grammarDecl);
+            const semi = grammarDecl ? BackendUtils.terminalNode(grammarDecl, grammarTokens.SEMI) : undefined;
+            if (grammarDecl && semi) {
+                stop = semi.symbol.stop;
+                result.range.end.column = semi.symbol.column;
+                result.range.end.row = semi.symbol.line;
 
-            start = grammarDecl.grammarType().start!.start;
-            result.range.start.column = grammarDecl.grammarType().start!.column;
-            result.range.start.row = grammarDecl.grammarType().start!.line;
+                const grammarType = BackendUtils.childContext(grammarDecl, grammarRules.RULE_grammarType);
+                if (grammarType?.start) {
+                    start = grammarType.start.start;
+                    result.range.start.column = grammarType.start.column;
+                    result.range.start.row = grammarType.start.line;
+                }
+            }
         }
 
         const inputStream = ctx.start?.tokenSource?.inputStream;

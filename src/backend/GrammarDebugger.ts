@@ -21,6 +21,16 @@ import { GrammarLexerInterpreter } from "./GrammarLexerInterpreter.js";
 import { GrammarParserInterpreter, RunMode } from "./GrammarParserInterpreter.js";
 import { InterpreterLexerErrorListener } from "./InterpreterLexerErrorListener.js";
 import { InterpreterParserErrorListener } from "./InterpreterParserErrorListener.js";
+import { LexerPredicateSymbol } from "./parser-symbols/LexerPredicateSymbol.js";
+import { ParserPredicateSymbol } from "./parser-symbols/ParserPredicateSymbol.js";
+
+/** Interpreter data and predicate texts used to create a debugger. */
+export interface IGrammarDebuggerData {
+    lexer?: IInterpreterData;
+    parser?: IInterpreterData;
+    lexerPredicates: string[];
+    parserPredicates: string[];
+}
 
 export interface IGrammarBreakPoint {
     source: string;
@@ -50,10 +60,12 @@ export class GrammarDebugger extends EventEmitter {
 
     private breakPoints = new Map<number, IGrammarBreakPoint>();
     private nextBreakPointId = 0;
+    private debugData: IGrammarDebuggerData | undefined;
 
-    public constructor(private contexts: SourceContext[], actionFile: string) {
+    public constructor(private contexts: SourceContext[], actionFile: string, debugData?: IGrammarDebuggerData) {
         super();
 
+        this.debugData = debugData;
         if (this.contexts.length === 0) {
             return;
         }
@@ -77,16 +89,35 @@ export class GrammarDebugger extends EventEmitter {
             // Set up the required structures with an empty input stream.
             // On start we will replace that with the actual input.
             let lexerName = "";
-            for (const context of this.contexts) {
-                const [lexerData, parserData] = context.interpreterData;
-                if (!this.lexerData && lexerData) {
-                    this.lexerData = lexerData;
-                    lexerName = context.fileName;
+            let lexerPredicates: string[] | undefined;
+            let parserPredicates: string[] | undefined;
+            if (debugData) {
+                this.lexerData = debugData.lexer;
+                this.parserData = debugData.parser;
+                lexerName = this.contexts[0].fileName;
+                lexerPredicates = debugData.lexerPredicates;
+                parserPredicates = debugData.parserPredicates;
+            } else {
+                for (const context of this.contexts) {
+                    const [lexerData, parserData] = context.interpreterData;
+                    if (!this.lexerData && lexerData) {
+                        this.lexerData = lexerData;
+                        lexerName = context.fileName;
+                    }
+
+                    if (!this.parserData && parserData) {
+                        this.parserData = parserData;
+                    }
                 }
 
-                if (!this.parserData && parserData) {
-                    this.parserData = parserData;
-                }
+                lexerPredicates = this.contexts[0].symbolTable.getNestedSymbolsOfTypeSync(LexerPredicateSymbol)
+                    .map((symbol) => {
+                        return symbol.context?.getText() ?? "";
+                    });
+                parserPredicates = this.contexts[0].symbolTable.getNestedSymbolsOfTypeSync(ParserPredicateSymbol)
+                    .map((symbol) => {
+                        return symbol.context?.getText() ?? "";
+                    });
             }
 
             const eventSink = (event: string | symbol, ...args: unknown[]): void => {
@@ -96,7 +127,7 @@ export class GrammarDebugger extends EventEmitter {
             if (this.lexerData) {
                 const stream = CharStream.fromString("");
                 this.lexer = new GrammarLexerInterpreter(predicateFunction, this.contexts[0], lexerName,
-                    this.lexerData, stream);
+                    this.lexerData, stream, lexerPredicates);
                 this.lexer.removeErrorListeners();
                 this.lexer.addErrorListener(new InterpreterLexerErrorListener(eventSink));
                 this.tokenStream = new CommonTokenStream(this.lexer);
@@ -104,7 +135,7 @@ export class GrammarDebugger extends EventEmitter {
 
             if (this.parserData) {
                 this.parser = new GrammarParserInterpreter(eventSink, predicateFunction, this.contexts[0],
-                    this.parserData, this.tokenStream);
+                    this.parserData, this.tokenStream, parserPredicates);
                 this.parser.buildParseTrees = true;
                 this.parser.removeErrorListeners();
                 this.parser.addErrorListener(new InterpreterParserErrorListener(eventSink));
@@ -113,6 +144,10 @@ export class GrammarDebugger extends EventEmitter {
     }
 
     public get isValid(): boolean {
+        if (this.debugData) {
+            return this.debugData.lexer !== undefined || this.debugData.parser !== undefined;
+        }
+
         return this.contexts.find((context) => {
             return !context.isInterpreterDataLoaded;
         }) === undefined;

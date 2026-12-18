@@ -4,13 +4,14 @@
  */
 
 import {
-    TextDocument, Position, Location, CancellationToken, Uri, ReferenceProvider, ReferenceContext,
+    TextDocument, Position, Location, CancellationToken, Uri, ReferenceProvider as IReferenceProvider,
+    ReferenceContext,
 } from "vscode";
 
 import type { IAntlrLanguageService } from "../language-service/api/index.js";
 import { toVSCodeRange } from "./frontend-utilities.js";
 
-export class AntlrReferenceProvider implements ReferenceProvider {
+export class ReferenceProvider implements IReferenceProvider {
     public constructor(private service: IAntlrLanguageService) { }
 
     public async provideReferences(document: TextDocument, position: Position, _context: ReferenceContext,

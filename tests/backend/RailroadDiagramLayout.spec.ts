@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { IRRDDiagramNode, IRRDNode } from "../../src/webview-scripts/types.js";
-import { layoutRailroadDiagram } from "../../src/webview-scripts/RailroadDiagramLayout.js";
+import { RailroadDiagramLayout } from "../../src/webview-scripts/RailroadDiagramLayout.js";
 
 const terminal = (text: string): IRRDNode => {
     return { kind: "terminal", text };
@@ -38,7 +38,8 @@ const diagram = (complex: boolean, item: IRRDNode): IRRDDiagramNode => {
 
 describe("Railroad Diagram Layout", () => {
     it("lays out a simple rule with start and end markers", () => {
-        const layout = layoutRailroadDiagram(diagram(false, choice(stack(sequence(terminal("A"))))), "center");
+        const layout = RailroadDiagramLayout.layoutRailroadDiagram(
+            diagram(false, choice(stack(sequence(terminal("A"))))), "center");
 
         expect(layout.width).toBe(168.5);
         expect(layout.height).toBe(62);
@@ -55,8 +56,8 @@ describe("Railroad Diagram Layout", () => {
             sequence(terminal("BB")),
         )));
 
-        const centered = layoutRailroadDiagram(model, "center");
-        const left = layoutRailroadDiagram(model, "left");
+        const centered = RailroadDiagramLayout.layoutRailroadDiagram(model, "center");
+        const left = RailroadDiagramLayout.layoutRailroadDiagram(model, "left");
         expect(centered.width).toBe(197);
         expect(centered.height).toBe(139);
         expect(left.width).toBe(197);
@@ -85,7 +86,7 @@ describe("Railroad Diagram Layout", () => {
             { kind: "zeroOrMore", item: nonTerminal("item") },
             comment("note"),
         ))));
-        const layout = layoutRailroadDiagram(model, "center");
+        const layout = RailroadDiagramLayout.layoutRailroadDiagram(model, "center");
         expect(layout.width).toBe(302);
         expect(layout.height).toBe(94);
 

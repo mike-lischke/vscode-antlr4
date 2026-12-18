@@ -4,14 +4,14 @@
  */
 
 import {
-    workspace, CodeLensProvider, TextDocument, CancellationToken, CodeLens, EventEmitter, Event,
+    workspace, CodeLensProvider as ICodeLensProvider, TextDocument, CancellationToken, CodeLens, EventEmitter, Event,
 } from "vscode";
 import { SymbolKind } from "../language-service/api/index.js";
 import type { IAntlrLanguageService } from "../language-service/api/index.js";
 import { SymbolCodeLens } from "./SymbolCodeLens.js";
 import { toVSCodeRange } from "./frontend-utilities.js";
 
-export class AntlrCodeLensProvider implements CodeLensProvider {
+export class CodeLensProvider implements ICodeLensProvider {
     private changeEvent = new EventEmitter<void>();
 
     public constructor(private service: IAntlrLanguageService) { }

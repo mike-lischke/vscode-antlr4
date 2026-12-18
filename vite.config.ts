@@ -1,9 +1,18 @@
-import { isBuiltin } from "node:module";
+import { builtinModules } from "node:module";
 
-import { defineConfig } from "vite";
+import { defineConfig, esmExternalRequirePlugin } from "vite";
+
+const nodeBuiltins = builtinModules.flatMap((moduleName) => {
+    return [moduleName, `node:${moduleName}`];
+});
 
 export default defineConfig(({ mode }) => {
     return {
+        plugins: [
+            // Bundled CommonJS dependencies still call require() for Node builtins. Convert those calls into ESM
+            // imports so the extension entry point does not need a require function in the VS Code ESM host.
+            esmExternalRequirePlugin({ external: nodeBuiltins }),
+        ],
         build: {
             outDir: "out",
             target: "node20",
@@ -28,21 +37,10 @@ export default defineConfig(({ mode }) => {
             },
             rollupOptions: {
                 external: (id) => {
-                    return id === "vscode" || isBuiltin(id);
+                    return id === "vscode";
                 },
                 output: {
                     chunkFileNames: "chunks/[name]-[hash].mjs",
-                    // Bundled CommonJS dependencies still call require() for Node builtins. The extension itself is
-                    // an ES module, which has no require, so provide one for those calls. Webview scripts run in the
-                    // browser and must not get this Node-only preamble.
-                    banner: (chunk) => {
-                        if (chunk.name === "main") {
-                            return "import { createRequire } from \"node:module\";\n"
-                                + "const require = createRequire(import.meta.url);";
-                        }
-
-                        return "";
-                    },
                 },
             },
         },

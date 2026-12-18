@@ -5,7 +5,7 @@
 
 import type { IRRDDiagramNode, IVSCode, RRDDiagramAlignment } from "./types.js";
 import type { IRRDPrimitive } from "./RailroadDiagramLayout.js";
-import { layoutRailroadDiagram } from "./RailroadDiagramLayout.js";
+import { RailroadDiagramLayout } from "./RailroadDiagramLayout.js";
 
 const svgNamespace = "http://www.w3.org/2000/svg";
 const initialDiagramPadding = 40;
@@ -126,7 +126,7 @@ export class RailroadDiagramRenderer {
 
     public render(container: HTMLElement, diagram: IRRDDiagramNode, alignment: RRDDiagramAlignment,
         options: IRRDRenderOptions = {}): IRRDRenderedDiagram {
-        const layout = layoutRailroadDiagram(diagram, alignment);
+        const layout = RailroadDiagramLayout.layoutRailroadDiagram(diagram, alignment);
         const viewport = options.viewport === true;
         let viewWidth = Math.max(1, container.clientWidth || (viewport ? window.innerWidth : maxInitialDiagramWidth));
         const savedState = options.stateKey ? this.state.diagrams[options.stateKey] : undefined;

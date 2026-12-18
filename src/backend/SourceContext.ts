@@ -11,9 +11,9 @@ import * as path from "path";
 import * as vm from "vm";
 
 import {
-    ActionTransition, ATNState, BailErrorStrategy, CharStream, CommonTokenStream, DefaultErrorStrategy, IntervalSet,
-    ParseCancellationException, ParserRuleContext, ParseTree, ParseTreeWalker, PrecedencePredicateTransition,
-    PredicateTransition, PredictionMode, RuleStartState, RuleTransition, TerminalNode, Token, Transition, Vocabulary,
+    ActionTransition, ATNState, CharStream, CommonTokenStream, IntervalSet, ParserInterpreter, ParserRuleContext,
+    ParseTree, PrecedencePredicateTransition, PredicateTransition, RuleStartState, RuleTransition, TerminalNode,
+    Token, Transition, Vocabulary,
 } from "antlr4ng";
 
 import { BaseSymbol, CodeCompletionCore } from "antlr4-c3";
@@ -22,15 +22,10 @@ import { GrammarFormatter } from "antlr-format";
 
 import type { ITargetGenerator } from "@antlr-ng/antlr-ng";
 import { defineConfig, Tool } from "@antlr-ng/antlr-ng";
-import {
-    CppTargetGenerator, CSharpTargetGenerator, DartTargetGenerator, GoTargetGenerator, JavaTargetGenerator,
-    PHPTargetGenerator, Python3TargetGenerator, SwiftTargetGenerator,
-} from "@antlr-ng/antlr-ng-default-generators";
 
-import { ANTLRv4Lexer } from "../parser/ANTLRv4Lexer.js";
 import {
-    ANTLRv4Parser, GrammarSpecContext, LexerRuleSpecContext, OptionsSpecContext, ParserRuleSpecContext,
-} from "../parser/ANTLRv4Parser.js";
+    GrammarSyntaxParser, grammarRules as ANTLRv4Parser, grammarTokens as ANTLRv4Lexer,
+} from "../language-service/syntax/GrammarSyntaxParser.js";
 
 import {
     CodeActionType, DiagnosticType, GrammarType, IContextDetails, IDiagnosticEntry, IFormattingOptions,
@@ -54,7 +49,7 @@ import { RuleSymbol } from "./parser-symbols/RuleSymbol.js";
 import { TokenSymbol } from "./parser-symbols/TokenSymbol.js";
 import { VirtualTokenSymbol } from "./parser-symbols/VirtualTokenSymbol.js";
 
-import { SentenceGenerator } from "./SentenceGenerator.js";
+import { SentenceGenerator } from "../language-service/analysis/SentenceGenerator.js";
 
 import { BackendUtils } from "./BackendUtils.js";
 import { GrammarLexerInterpreter } from "./GrammarLexerInterpreter.js";
@@ -67,7 +62,6 @@ import { InterpreterParserErrorListener } from "./InterpreterParserErrorListener
 
 import { Log } from "./Log.js";
 import { getKindFromSymbol, type ISourceContext } from "./helpers.js";
-import { NullableContextTypeScriptTargetGenerator } from "./NullableContextTypeScriptTargetGenerator.js";
 
 interface ITargetGeneratorConstructor {
     readonly language: string;
@@ -94,10 +88,8 @@ export class SourceContext implements ISourceContext {
 
     private references: SourceContext[] = []; // Contexts referencing us.
 
-    // Grammar parsing infrastructure.
-    private lexer: ANTLRv4Lexer;
-    private tokenStream: CommonTokenStream;
-    private parser: ANTLRv4Parser;
+    // Grammar syntax parsing.
+    private readonly syntax = new GrammarSyntaxParser();
 
     // Grammar data.
     private grammarLexerData: IInterpreterData | undefined;
@@ -105,7 +97,7 @@ export class SourceContext implements ISourceContext {
     private grammarParserData: IInterpreterData | undefined;
     private grammarParserRuleMap = new Map<string, number>(); // A mapping from parser rule names to their index.
 
-    private tree: GrammarSpecContext | undefined; // The root context from the last parse run.
+    private tree: ParserRuleContext | undefined; // The root context from the last parse run.
     private source = "";
 
     private svgGenerator = new SVGGenerator();
@@ -124,16 +116,6 @@ export class SourceContext implements ISourceContext {
             SourceContext.globalSymbols.addNewSymbolOfType(BuiltInModeSymbol, undefined, "DEFAULT_MODE");
         }
 
-        this.lexer = new ANTLRv4Lexer(CharStream.fromString(""));
-
-        // There won't be lexer errors actually. They are silently bubbled up and will cause parser errors.
-        this.lexer.removeErrorListeners();
-
-        this.tokenStream = new CommonTokenStream(this.lexer);
-
-        this.parser = new ANTLRv4Parser(this.tokenStream);
-        this.parser.buildParseTrees = true;
-        this.parser.removeErrorListeners();
     }
 
     public static initialize(): void {
@@ -146,6 +128,14 @@ export class SourceContext implements ISourceContext {
 
     public get sourceText(): string {
         return this.source;
+    }
+
+    private get parser(): ParserInterpreter {
+        return this.syntax.parser;
+    }
+
+    private get tokenStream(): CommonTokenStream {
+        return this.syntax.tokens;
     }
 
     /**
@@ -261,14 +251,14 @@ export class SourceContext implements ISourceContext {
         }
 
         if (ruleScope) {
-            let run = context;
-            while (run
-                && !(run instanceof ParserRuleSpecContext)
-                && !(run instanceof OptionsSpecContext)
-                && !(run instanceof LexerRuleSpecContext)) {
+            let run: ParseTree | null = context;
+            while (run instanceof ParserRuleContext
+                && run.ruleIndex !== ANTLRv4Parser.RULE_parserRuleSpec
+                && run.ruleIndex !== ANTLRv4Parser.RULE_optionsSpec
+                && run.ruleIndex !== ANTLRv4Parser.RULE_lexerRuleSpec) {
                 run = run.parent;
             }
-            if (run) {
+            if (run instanceof ParserRuleContext) {
                 context = run;
             }
         }
@@ -661,20 +651,10 @@ export class SourceContext implements ISourceContext {
      */
     public setText(source: string): void {
         this.source = source;
-        this.lexer.inputStream = CharStream.fromString(source);
+        this.syntax.setText(source);
     }
 
     public parse(): string[] {
-        // Rewind the input stream for a new parse run.
-        this.lexer.reset();
-        this.tokenStream.setTokenSource(this.lexer);
-
-        this.parser.reset();
-        this.parser.errorHandler = new BailErrorStrategy();
-        this.parser.interpreter.predictionMode = PredictionMode.SLL;
-
-        this.tree = undefined;
-
         this.info.type = GrammarType.Unknown;
         this.info.imports.length = 0;
         this.info.unreferencedRules = [];
@@ -687,39 +667,25 @@ export class SourceContext implements ISourceContext {
         this.symbolTable.clear();
         this.symbolTable.addDependencies(SourceContext.globalSymbols);
 
-        try {
-            this.tree = this.parser.grammarSpec();
-        } catch (e) {
-            if (e instanceof ParseCancellationException) {
-                this.lexer.reset();
-                this.tokenStream.setTokenSource(this.lexer);
-                this.parser.reset();
-                this.parser.errorHandler = new DefaultErrorStrategy();
-                this.parser.interpreter.predictionMode = PredictionMode.LL;
-                this.tree = this.parser.grammarSpec();
-            } else {
-                throw e;
-            }
-        }
+        this.tree = this.syntax.parse();
 
-        if (this.tree.getChildCount() > 0) {
-            try {
-                const typeContext = this.tree.grammarDecl().grammarType();
-                if (typeContext.LEXER()) {
-                    this.info.type = GrammarType.Lexer;
-                } else if (typeContext.PARSER()) {
-                    this.info.type = GrammarType.Parser;
-                } else {
-                    this.info.type = GrammarType.Combined;
-                }
-            } catch {
-                // ignored
+        const grammarDecl = BackendUtils.childContext(this.tree, ANTLRv4Parser.RULE_grammarDecl);
+        const typeContext = grammarDecl
+            ? BackendUtils.childContext(grammarDecl, ANTLRv4Parser.RULE_grammarType)
+            : undefined;
+        if (typeContext) {
+            if (BackendUtils.terminalNode(typeContext, ANTLRv4Lexer.LEXER)) {
+                this.info.type = GrammarType.Lexer;
+            } else if (BackendUtils.terminalNode(typeContext, ANTLRv4Lexer.PARSER)) {
+                this.info.type = GrammarType.Parser;
+            } else {
+                this.info.type = GrammarType.Combined;
             }
         }
 
         this.symbolTable.tree = this.tree;
         const listener = new DetailsListener(this.symbolTable, this.info.imports);
-        ParseTreeWalker.DEFAULT.walk(listener, this.tree);
+        listener.process(this.tree);
 
         return this.info.imports;
     }
@@ -850,8 +816,13 @@ export class SourceContext implements ISourceContext {
             context = context.parent;
         }
 
-        if (context instanceof ParserRuleSpecContext) {
-            const ruleName = context.RULE_REF().getText();
+        if (context instanceof ParserRuleContext && context.ruleIndex === ANTLRv4Parser.RULE_parserRuleSpec) {
+            const token = BackendUtils.terminalNode(context, ANTLRv4Lexer.RULE_REF);
+            if (!token) {
+                return [undefined, undefined];
+            }
+
+            const ruleName = token.getText();
             let ruleIndex;
             if (this.grammarParserData) {
                 ruleIndex = this.grammarParserRuleMap.get(ruleName);
@@ -860,8 +831,13 @@ export class SourceContext implements ISourceContext {
             return [ruleName, ruleIndex];
         }
 
-        if (context instanceof LexerRuleSpecContext) {
-            const name = context.TOKEN_REF().getText();
+        if (context instanceof ParserRuleContext && context.ruleIndex === ANTLRv4Parser.RULE_lexerRuleSpec) {
+            const token = BackendUtils.terminalNode(context, ANTLRv4Lexer.TOKEN_REF);
+            if (!token) {
+                return [undefined, undefined];
+            }
+
+            const name = token.getText();
             let index;
             if (this.grammarLexerData) {
                 index = this.grammarLexerRuleMap.get(name);
@@ -883,19 +859,6 @@ export class SourceContext implements ISourceContext {
      */
     public async generate(dependencies: Set<SourceContext>, options: IGenerationOptions): Promise<string[]> {
         const baseDir = options.baseDir?.length ? options.baseDir : process.cwd();
-        const loadOutputDir = options.outputDir?.length ? path.resolve(baseDir, options.outputDir) : undefined;
-
-        if (options.loadOnly) {
-            const errors = this.setupInterpreters(loadOutputDir);
-            if (errors.length === 0) {
-                // If no interpreter data was loaded at all then it might be we have to do a first generation run.
-                if (this.grammarParserData || this.grammarLexerData || !options.generateIfNeeded) {
-                    return Promise.resolve([]);
-                }
-            } else {
-                return Promise.reject(new Error(errors));
-            }
-        }
 
         dependencies.add(this);
 
@@ -909,10 +872,12 @@ export class SourceContext implements ISourceContext {
             sourceOverrides.set(resolvedFileName, dependency.sourceText);
         }
 
-        const outputDir = loadOutputDir ?? path.dirname(path.resolve(baseDir, this.fileName));
+        const outputDir = options.outputDir?.length
+            ? path.resolve(baseDir, options.outputDir)
+            : path.dirname(path.resolve(baseDir, this.fileName));
         const grammarLanguage = this.getGrammarLanguage();
         const language = options.language?.length ? options.language : grammarLanguage ?? "Java";
-        const generators = this.createTargetGenerators(language);
+        const generators = await this.createTargetGenerators(language);
         const libDir = options.libDir?.length ? path.resolve(baseDir, options.libDir) : baseDir;
 
         const tool = new Tool(new AntlrNgFileSystem(sourceOverrides));
@@ -1311,9 +1276,17 @@ export class SourceContext implements ISourceContext {
             start = parserData!.atn.ruleToStartState[index]!;
         }
 
+        const lexerPredicates = this.listActions(CodeActionType.LexerPredicate).map((action) => {
+            return action.description ?? "";
+        });
+        const parserPredicates = this.listActions(CodeActionType.ParserPredicate).map((action) => {
+            return action.description ?? "";
+        });
+
         let generator: SentenceGenerator;
         try {
-            generator = new SentenceGenerator(this, lexerData, parserData, options.actionFile);
+            generator = new SentenceGenerator(lexerPredicates, parserPredicates, lexerData, parserData,
+                options.actionFile);
         } catch (e) {
             callback(String(e), 0, true);
 
@@ -1564,13 +1537,16 @@ export class SourceContext implements ISourceContext {
             return undefined;
         }
 
-        for (const prequel of this.tree.prequelConstruct()) {
-            const optionsSpec = prequel.optionsSpec();
-            if (optionsSpec) {
-                for (const option of optionsSpec.option()) {
-                    if (option.identifier().getText() === "language") {
-                        return option.optionValue().getText();
-                    }
+        for (const prequel of BackendUtils.childContexts(this.tree, ANTLRv4Parser.RULE_prequelConstruct)) {
+            const optionsSpec = BackendUtils.childContext(prequel, ANTLRv4Parser.RULE_optionsSpec);
+            if (!optionsSpec) {
+                continue;
+            }
+
+            for (const option of BackendUtils.childContexts(optionsSpec, ANTLRv4Parser.RULE_option)) {
+                const identifier = BackendUtils.childContext(option, ANTLRv4Parser.RULE_identifier);
+                if (identifier?.getText() === "language") {
+                    return BackendUtils.childContext(option, ANTLRv4Parser.RULE_optionValue)?.getText();
                 }
             }
         }
@@ -1578,21 +1554,25 @@ export class SourceContext implements ISourceContext {
         return undefined;
     }
 
-    private createTargetGenerators(language: string): ITargetGenerator[] {
+    private async createTargetGenerators(language: string): Promise<ITargetGenerator[]> {
         if (language.toLowerCase() === "none") {
             return [];
         }
 
+        const [generatorsModule, typeScriptGeneratorModule] = await Promise.all([
+            import("@antlr-ng/antlr-ng-default-generators"),
+            import("./NullableContextTypeScriptTargetGenerator.js"),
+        ]);
         const constructors: ITargetGeneratorConstructor[] = [
-            JavaTargetGenerator,
-            CppTargetGenerator,
-            CSharpTargetGenerator,
-            DartTargetGenerator,
-            GoTargetGenerator,
-            PHPTargetGenerator,
-            Python3TargetGenerator,
-            SwiftTargetGenerator,
-            NullableContextTypeScriptTargetGenerator,
+            generatorsModule.JavaTargetGenerator,
+            generatorsModule.CppTargetGenerator,
+            generatorsModule.CSharpTargetGenerator,
+            generatorsModule.DartTargetGenerator,
+            generatorsModule.GoTargetGenerator,
+            generatorsModule.PHPTargetGenerator,
+            generatorsModule.Python3TargetGenerator,
+            generatorsModule.SwiftTargetGenerator,
+            typeScriptGeneratorModule.NullableContextTypeScriptTargetGenerator,
         ];
         const name = language.toLowerCase();
         const constructor = constructors.find((candidate) => {

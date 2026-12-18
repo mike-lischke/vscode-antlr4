@@ -55,6 +55,14 @@ Follow `eslint.config.mjs` and `tsconfig.json`; the rules below capture what the
 
 - `camelCase` for values, fields, parameters and methods; `PascalCase` for classes, interfaces, enums, enum members,
   type aliases and type parameters. Properties may be `camelCase` or `UPPER_CASE`.
+- Each TS file contains at most one class (`max-classes-per-file`), and its file name must match the class name
+  (`local/class-file-name`).
+- Do not collect multiple module-level functions in one TS file. Group cohesive local helper/API functions in a
+  class with static methods (for example `AnalysisInterpreter`). Data-oriented utility modules made up of top-level
+  constants and lookup functions (such as `unicode.ts`) are exempt.
+- Avoid small TS files that only contain a few interface declarations. Group interfaces that serve the same task in an
+  existing type module (for example `GrammarModel.ts`).
+- Implement parameterless methods that mainly return state or data as getters (for example `private get backend()`).
 - Prefer `import type` for type-only imports. Use relative imports with the `.js` extension (Node16 resolution); do not
   introduce path aliases.
 - Keep nullability explicit. `strictNullChecks` is on and the lint config rejects unnecessary conditionals
@@ -97,8 +105,7 @@ Follow `eslint.config.mjs` and `tsconfig.json`; the rules below capture what the
 - Focus a single test with `it.only`/`describe.only` while debugging inside the spec file, and remove it before
   finishing. Do not skip tests without a documented reason (existing skipped tests are leftovers, not a pattern to
   copy).
-- `npm run lint` lints `src/**/*.ts`; test code is included in the root `tsconfig.json` and must still follow the same
-  style.
+- `npm run lint` lints `src/**/*.ts` and `tests/**/*.ts` with the same rules.
 - Note: existing failures that are unrelated to your change should be reported, not silently fixed.
 
 ---
@@ -108,11 +115,10 @@ Follow `eslint.config.mjs` and `tsconfig.json`; the rules below capture what the
 | Purpose | Command |
 |---------|---------|
 | Install dependencies | `npm i` |
-| Generate the ANTLRv4 parser/lexer | `npm run generate` |
 | Lint, type-check and build | `npm run check` |
 | Build the extension bundle (transpile only) | `npm run build` |
 | Watch build | `npm run build-watch` |
-| Lint `src` | `npm run lint` |
+| Lint sources and tests | `npm run lint` |
 | Lint one file | `npx eslint <file>` |
 | Unit tests (Vitest) | `npm run test` |
 | Unit tests with coverage | `npm run local-test` |
@@ -120,19 +126,17 @@ Follow `eslint.config.mjs` and `tsconfig.json`; the rules below capture what the
 | Package the extension (`.vsix`) | `npm run package` |
 | Publish to the Marketplace | `npm run publish` |
 
-`npm run build` first regenerates the ignored ANTLRv4 parser files with `npm run generate` and then bundles
-`src/extension.ts` and the webview scripts with Vite (`vite.config.ts`) into `out/main.mjs` and
+`npm run build` bundles `src/extension.ts` and the webview scripts with Vite (`vite.config.ts`) into `out/main.mjs` and
 `out/webview-scripts/*.mjs` as ES module builds with `vscode` and Node builtins external; Vite only transpiles. The
-type check runs in `npm run check`, which runs `npm run generate`, ESLint, `npm run tsc:native -- -b` (the native
-TypeScript 7 CLI from the `typescript-native` alias, which type-checks the root project without emitting files) and the
-Vite bundle (`npm run bundle`). The extension package entry is `./out/main.mjs` in `package.json`; the ESM entry point requires VS Code 1.100 or newer, and
-`engines.vscode` is currently `^1.150.0` to match `@types/vscode` (see
+type check runs in `npm run check`, which runs ESLint, `npm run tsc:native -- -b` (the native TypeScript 7 CLI from the
+`typescript-native` alias, which type-checks the root project without emitting files) and the Vite bundle
+(`npm run bundle`). The extension package entry is `./out/main.mjs` in `package.json`; the ESM entry point requires
+VS Code 1.100 or newer, and `engines.vscode` is currently `^1.150.0` to match `@types/vscode` (see
 [doc/adr/0008](../doc/adr/0008-esm-extension-entry-point.md)). The code uses `import.meta.dirname` instead of
 `__dirname`. The `typescript` 6.0.3 package remains installed because `typescript-eslint` uses its API.
 
 CI (`.github/workflows/nodejs.yml`) runs on push/pull request to `main` with Node 24.x and 26.x: `npm ci`,
-`npm run check` and `npm test`. `check` generates the ignored ANTLRv4 parser files before the type check and build;
-on a clean checkout run `build` or `check` before `test`. Neither the build nor the tests need a JDK.
+`npm run check` and `npm test`. Neither the build nor the tests need a JDK.
 
 ---
 
@@ -146,13 +150,15 @@ on a clean checkout run `build` or `check` before `test`. Neither the build nor 
 
 ## Documentation
 
-- `readme.md` and `release-notes.md` change only when the user asks for it or when a release is prepared.
-- `doc/*.md` documents user-visible features and settings (`doc/extension-settings.md`, `doc/parser-generation.md`,
-  `doc/grammar-debugging.md`, `doc/graphical-visualizations.md`, `doc/formatting.md`, `doc/sentence-generation.md`,
-  `doc/antlr4-view.md`, `doc/contribute.md`). When a user-visible setting, command or feature changes, update the
-  matching doc and the `contributes` entries in `package.json` in the same change.
+- User documentation (`readme.md`, `release-notes.md` and the user-facing `doc/*.md` files such as
+  `doc/extension-settings.md`, `doc/parser-generation.md`, `doc/grammar-debugging.md`,
+  `doc/graphical-visualizations.md`, `doc/formatting.md`, `doc/sentence-generation.md`, `doc/antlr4-view.md`,
+  `doc/contribute.md`) is updated only directly before a release. Do not update it while features are still in
+  development; collect the changes for release preparation.
+- Architecture decisions remain documented in `doc/adr/` when a structural decision is made.
+- The `contributes` entries in `package.json` are part of the implementation and change together with the feature.
 - Release notes are grouped by version (`## 2.4.7`) with short bullets in the style of the existing entries.
-- Internal refactorings, test changes and type-only changes need no documentation.
+- Internal refactorings, test changes and type-only changes need no user documentation.
 
 ---
 

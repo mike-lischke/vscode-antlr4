@@ -22,8 +22,8 @@ conventions from `.github/copilot-instructions.md` and the patterns of the exist
 There is no VS Code extension-host test suite: tests cover the VS Code-independent backend and plain data returned by
 the facade. Do not add `vscode` imports to the backend or tests just to make a test compile.
 
-Never edit generated files under `src/parser/` or temporary test output folders (`generated-general`, `generated-atn`,
-`generated-debugger`, `.antlr`). Change the grammar/fixture or source code instead.
+Never edit temporary test output folders (`generated-general`, `generated-atn`, `generated-debugger`, `.antlr`).
+Change the grammar/fixture or source code instead.
 
 ## Imports and structure
 
@@ -61,8 +61,5 @@ Never edit generated files under `src/parser/` or temporary test output folders 
 - Commands:
   - `npm run test -- tests/backend/base.spec.ts` for one file.
   - `npm run test` for the full suite, `npm run local-test` with coverage.
-  - `npm run check` for ESLint, the TypeScript check and the Vite bundle; `npm run build` for the ignored ANTLRv4
-    parser files plus the Vite bundle only.
-  - `npm run generate` regenerates the ignored ANTLRv4 parser under `src/parser/` from `grammars/` using antlr-ng
-    (no Java). On a clean checkout run `build` or `check` before the tests.
+  - `npm run check` for ESLint, the TypeScript check and the Vite bundle; `npm run build` for the Vite bundle only.
 - Do not run `npm run package`, `npm run publish` or the extension host unless the user asks.

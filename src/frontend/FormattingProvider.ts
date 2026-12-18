@@ -11,7 +11,7 @@ import {
 import type { IAntlrLanguageService } from "../language-service/api/index.js";
 import { toVSCodeRange } from "./frontend-utilities.js";
 
-export class AntlrFormattingProvider implements DocumentRangeFormattingEditProvider {
+export class FormattingProvider implements DocumentRangeFormattingEditProvider {
     public constructor(private service: IAntlrLanguageService) { }
 
     public async provideDocumentRangeFormattingEdits(document: TextDocument, range: Range,

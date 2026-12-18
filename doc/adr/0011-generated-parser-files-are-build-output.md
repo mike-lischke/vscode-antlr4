@@ -1,6 +1,6 @@
 # 0011 — Generated parser files are build output
 
-- **Status:** Accepted
+- **Status:** Superseded by [0014](0014-pre-language-service.md)
 - **Date:** 2026-12-16
 
 ## Context

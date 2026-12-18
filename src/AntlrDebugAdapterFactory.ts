@@ -11,7 +11,7 @@ import {
 
 import type { IDebugService } from "./backend/DebugService.js";
 import type { IAntlrLanguageService } from "./language-service/api/index.js";
-import { AntlrDebugSession } from "./frontend/AntlrDebugAdapter.js";
+import { AntlrDebugAdapter } from "./frontend/AntlrDebugAdapter.js";
 import { ParseTreeProvider } from "./frontend/webviews/ParseTreeProvider.js";
 import { DebugInputProvider } from "./frontend/webviews/DebugInputProvider.js";
 
@@ -27,7 +27,7 @@ export class AntlrDebugAdapterFactory implements DebugAdapterDescriptorFactory {
             const server = net.createServer((socket) => {
                 server.close();
 
-                const debugSession = new AntlrDebugSession(session.workspaceFolder, this.debugService,
+                const debugSession = new AntlrDebugAdapter(session.workspaceFolder, this.debugService,
                     this.languageService, this.inputProvider, [this.parseTreeProvider]);
                 debugSession.setRunAsServer(true);
                 debugSession.start(socket, socket);

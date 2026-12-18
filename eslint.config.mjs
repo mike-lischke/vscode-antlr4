@@ -8,6 +8,38 @@ import tslint from "typescript-eslint";
 import stylistic from "@stylistic/eslint-plugin";
 import jsdoc from "eslint-plugin-jsdoc";
 import preferArrow from "eslint-plugin-prefer-arrow";
+import { basename, extname } from "node:path";
+
+const classFileNameRule = {
+    meta: {
+        type: "problem",
+        docs: {
+            description: "Require class declarations to use the file name as their class name.",
+        },
+        schema: [],
+        messages: {
+            mismatch: "The class \"{{className}}\" must be declared in \"{{className}}.ts\".",
+        },
+    },
+    create(context) {
+        const fileName = basename(context.filename, extname(context.filename));
+
+        const checkClass = (node) => {
+            if (node.id && node.id.name !== fileName) {
+                context.report({
+                    node,
+                    messageId: "mismatch",
+                    data: { className: node.id.name },
+                });
+            }
+        };
+
+        return {
+            ClassDeclaration: checkClass,
+            ClassExpression: checkClass,
+        };
+    },
+};
 
 export default tslint.config(
     eslint.configs.recommended,
@@ -16,12 +48,10 @@ export default tslint.config(
     jsdoc.configs["flat/recommended"],
     {
         // This must be in its own object to avoid a bug in the ESLint parser.
-        // Generated sources live in folders named `generated` or `.antlr` and are excluded from linting. The ANTLRv4
-        // parser/lexer is checked in under `src/parser`.
+        // Generated sources live in folders named `generated` or `.antlr` and are excluded from linting.
         ignores: [
             "**/generated/**",
             "**/.antlr/**",
-            "src/parser/ANTLRv4*.ts",
             "out/**",
         ],
     },
@@ -30,6 +60,11 @@ export default tslint.config(
             "@stylistic": stylistic,
             "jsdoc": jsdoc,
             "prefer-arrow": preferArrow,
+            "local": {
+                rules: {
+                    "class-file-name": classFileNameRule,
+                },
+            },
         },
         languageOptions: {
             parser: tslint.parser,
@@ -60,6 +95,8 @@ export default tslint.config(
             ],
             "brace-style": ["error", "1tbs", { "allowSingleLine": false }],
             "curly": ["error", "all"],
+            "max-classes-per-file": ["error", 1],
+            "local/class-file-name": "error",
             "arrow-body-style": ["error", "always"],
             "@stylistic/padding-line-between-statements": [
                 "error",

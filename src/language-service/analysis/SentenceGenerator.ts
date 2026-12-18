@@ -7,18 +7,18 @@ import * as vm from "vm";
 import * as fs from "fs";
 
 import {
-    ATNState, BlockStartState, PlusBlockStartState, StarLoopEntryState, Transition,
-    RuleTransition, StarBlockStartState, RuleStartState, DecisionState, PredicateTransition,
+    ATNState, BlockStartState, CharStream, CommonTokenStream, PlusBlockStartState, StarLoopEntryState, Token,
+    Transition, RuleTransition, StarBlockStartState, RuleStartState, DecisionState, PredicateTransition,
     IntervalSet,
 } from "antlr4ng";
 
-import { ISentenceGenerationOptions, IRuleMappings, PredicateFunction } from "../types.js";
+import {
+    ISentenceGenerationOptions, IRuleMappings, PredicateFunction,
+} from "../api/types.js";
 
-import { printableUnicodePoints, fullUnicodeSet } from "./Unicode.js";
-import { IInterpreterData } from "./InterpreterDataReader.js";
-import { LexerPredicateSymbol } from "./parser-symbols/LexerPredicateSymbol.js";
-import { ParserPredicateSymbol } from "./parser-symbols/ParserPredicateSymbol.js";
-import { SourceContext } from "./SourceContext.js";
+import { PredicateLexerInterpreter } from "./PredicateLexerInterpreter.js";
+import { printableUnicodePoints, fullUnicodeSet } from "./unicode.js";
+import type { IInterpreterData } from "./GrammarModel.js";
 
 /**
  * This class generates a number of strings, each valid input for a given ATN.
@@ -29,8 +29,8 @@ export class SentenceGenerator {
     // Allow evaluating predicates.
     public runPredicate?: PredicateFunction;
 
-    private lexerPredicates: LexerPredicateSymbol[];
-    private parserPredicates: ParserPredicateSymbol[];
+    private lexerPredicates: string[];
+    private parserPredicates: string[];
 
     // Convergence data for recursive rule invocations. We count here the invocation of each alt
     // of a decision state.
@@ -54,20 +54,21 @@ export class SentenceGenerator {
     private inLexer = false;
 
     /**
-     * @param context The context for the grammar file.
-     * @param lexerData The generated lexer data for this grammar.
-     * @param parserData The generated parser data for this grammar.
+     * @param lexerPredicates The lexer predicate texts, indexed by their sempred index.
+     * @param parserPredicates The parser predicate texts, indexed by their sempred index.
+     * @param lexerData The lexer interpreter data for this grammar.
+     * @param parserData The parser interpreter data for this grammar.
      * @param actionFile The name of a file that allows executing predicates/actions.
      */
     public constructor(
-        context: SourceContext,
+        lexerPredicates: string[],
+        parserPredicates: string[],
         private lexerData: IInterpreterData,
         private parserData: IInterpreterData | undefined,
         actionFile: string | undefined) {
 
-        // Get the symbols for all predicates (to enable predicate evaluation).
-        this.lexerPredicates = context.symbolTable.getNestedSymbolsOfTypeSync(LexerPredicateSymbol);
-        this.parserPredicates = context.symbolTable.getNestedSymbolsOfTypeSync(ParserPredicateSymbol);
+        this.lexerPredicates = lexerPredicates;
+        this.parserPredicates = parserPredicates;
 
         // Need to disable a number of linter checks in order to allow importing the action file.
         if (actionFile) {
@@ -153,11 +154,11 @@ export class SentenceGenerator {
             let predicate = "";
             if (this.inLexer) {
                 if (predIndex < this.lexerPredicates.length) {
-                    predicate = this.lexerPredicates[predIndex].context!.getText();
+                    predicate = this.lexerPredicates[predIndex];
                 }
             } else {
                 if (predIndex < this.parserPredicates.length) {
-                    predicate = this.parserPredicates[predIndex].context!.getText();
+                    predicate = this.parserPredicates[predIndex];
                 }
             }
 
@@ -462,12 +463,42 @@ export class SentenceGenerator {
         const wasInLexer = this.inLexer;
         this.inLexer = true;
         try {
-            const [text] = this.generateFromATNSequence(start, start.stopState!, addSpace);
+            const tokenType = this.lexerData.atn.ruleToTokenType[start.ruleIndex] ?? Token.INVALID_TYPE;
+            let result = "";
+            for (let attempt = 0; attempt < 10; ++attempt) {
+                const [text] = this.generateFromATNSequence(start, start.stopState!, addSpace);
+                result = text;
+                if (tokenType === Token.INVALID_TYPE || this.isTokenText(text, tokenType)) {
+                    return result;
+                }
+            }
 
-            return text;
+            return result;
         } finally {
             this.inLexer = wasInLexer;
         }
+    }
+
+    /**
+     * Checks whether a generated token text is recognized as a single token of the expected type. This avoids
+     * ambiguous lexer rules, where a generated string is recognized by a higher-priority token rule instead of
+     * the token the parser expects.
+     *
+     * @param text The generated token text.
+     * @param tokenType The expected token type.
+     *
+     * @returns True if the text is recognized as exactly the expected token.
+     */
+    private isTokenText(text: string, tokenType: number): boolean {
+        const lexer = new PredicateLexerInterpreter("<sentence-generator>", this.lexerData,
+            CharStream.fromString(text), this.lexerPredicates, this.runPredicate);
+        const tokenStream = new CommonTokenStream(lexer);
+        tokenStream.fill();
+        const tokens = tokenStream.getTokens().filter((token) => {
+            return token.channel === Token.DEFAULT_CHANNEL;
+        });
+
+        return tokens.length === 2 && tokens[0].type === tokenType && tokens[1].type === Token.EOF;
     }
 
     /**

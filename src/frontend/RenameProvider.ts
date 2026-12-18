@@ -4,13 +4,13 @@
  */
 
 import {
-    TextDocument, Position, CancellationToken, Uri, WorkspaceEdit, RenameProvider,
+    TextDocument, Position, CancellationToken, Uri, WorkspaceEdit, RenameProvider as IRenameProvider,
 } from "vscode";
 
 import type { IAntlrLanguageService } from "../language-service/api/index.js";
 import { toVSCodeRange } from "./frontend-utilities.js";
 
-export class AntlrRenameProvider implements RenameProvider {
+export class RenameProvider implements IRenameProvider {
     public constructor(private service: IAntlrLanguageService) { }
 
     public async provideRenameEdits(document: TextDocument, position: Position, newName: string,

@@ -3,12 +3,68 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
-import type { GrammarType, SymbolKind } from "../../types.js";
-import type { IRRDDiagramNode } from "../../webview-scripts/types.js";
+import type { IRRDDiagramNode } from "./rrd-types.js";
+import type { GrammarType, SymbolKind } from "./enums.js";
 
-export { CodeActionType, GrammarType, SymbolKind } from "../../types.js";
-export type { IFormattingOptions, IGenerationOptions, ISentenceGenerationOptions } from "../../types.js";
-export type { IATNGraphData } from "../../webview-scripts/types.js";
+export type * from "./rrd-types.js";
+export { CodeActionType, GrammarType, SymbolKind } from "./enums.js";
+
+export interface IGenerationOptions {
+    baseDir?: string;
+    libDir?: string;
+    outputDir?: string;
+    package?: string;
+    language?: string;
+    listeners?: boolean;
+    visitors?: boolean;
+}
+
+export interface ISentenceGenerationOptions {
+    count?: number;
+    convergenceFactor?: number;
+    minParserIterations?: number;
+    maxParserIterations?: number;
+    minLexerIterations?: number;
+    maxLexerIterations?: number;
+    maxRecursions?: number;
+    maxRecursionLabel?: string;
+    ruleMappings?: IRuleMappings;
+    actionFile?: string;
+}
+
+export type IRuleMappings = Record<string, string | string[]>;
+
+export type PredicateFunction = (predicate: string) => boolean;
+
+export interface IFormattingOptions {
+    [key: string]: boolean | number | string | undefined;
+    disabled?: boolean;
+    alignTrailingComments?: boolean;
+    allowShortBlocksOnASingleLine?: boolean;
+    breakBeforeBraces?: boolean;
+    columnLimit?: number;
+    continuationIndentWidth?: number;
+    indentWidth?: number;
+    keepEmptyLinesAtTheStartOfBlocks?: boolean;
+    maxEmptyLinesToKeep?: number;
+    reflowComments?: boolean;
+    spaceBeforeAssignmentOperators?: boolean;
+    tabWidth?: number;
+    useTab?: boolean;
+    alignColons?: "none" | "trailing" | "hanging";
+    singleLineOverrulesHangingColon?: boolean;
+    allowShortRulesOnASingleLine?: boolean;
+    alignSemicolons?: "none" | "ownLine" | "hanging";
+    breakBeforeParens?: boolean;
+    ruleInternalsOnSingleLine?: boolean;
+    minEmptyLines?: number;
+    groupedAlignments?: boolean;
+    alignFirstTokens?: boolean;
+    alignLexerCommands?: boolean;
+    alignActions?: boolean;
+    alignLabels?: boolean;
+    alignTrailers?: boolean;
+}
 
 /** A position in a document, using LSP conventions: 0-based lines and columns. */
 export interface IPosition {
@@ -177,6 +233,7 @@ export interface IRuleInfo {
     mode?: string;
     fragment?: boolean;
     startRule?: boolean;
+    definition?: IDefinition;
 }
 
 export interface ITokenInfo {
@@ -209,6 +266,7 @@ export interface IInterpreterDataSnapshot {
     channels: string[];
     modes: string[];
     serializedATN: number[];
+    predicates: string[];
 }
 
 export interface IAnalysisSnapshot {

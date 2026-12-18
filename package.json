@@ -124,26 +124,15 @@
                 "antlr4.generation": {
                     "type": "object",
                     "default": {
-                        "mode": "internal",
                         "listeners": true,
                         "visitors": false
                     },
                     "description": "Settings related to parser generation",
                     "properties": {
-                        "mode": {
-                            "type": "string",
-                            "default": "internal",
-                            "description": "Determines the mode for code generation (none at all, only for internal use, also for external use)",
-                            "enum": [
-                                "none",
-                                "internal",
-                                "external"
-                            ]
-                        },
                         "outputDir": {
                             "type": "string",
                             "default": "",
-                            "description": "Output dir where all output is generated (relative to grammar or absolute path)"
+                            "description": "Output dir where generated files are written (relative to grammar or absolute path); defaults to the grammar folder"
                         },
                         "importDir": {
                             "type": "string",
@@ -400,10 +389,21 @@
                 "command": "antlr.tools.generateSentences",
                 "title": "Generate Sentences for Rule",
                 "category": "ANTLR"
+            },
+            {
+                "command": "antlr.generate",
+                "title": "Generate Parser",
+                "category": "ANTLR"
             }
         ],
         "menus": {
-            "explorer/context": [],
+            "explorer/context": [
+                {
+                    "when": "resourceLangId == antlr",
+                    "command": "antlr.generate",
+                    "group": "antlr@1"
+                }
+            ],
             "editor/title/context": [
                 {
                     "when": "resourceLangId == antlr",
@@ -438,6 +438,11 @@
                     "when": "resourceLangId == antlr",
                     "command": "antlr.tools.generateSentences",
                     "group": "antlr@4"
+                },
+                {
+                    "when": "resourceLangId == antlr",
+                    "command": "antlr.generate",
+                    "group": "antlr@5"
                 }
             ]
         },
@@ -576,15 +581,14 @@
         "vscode:prepublish": "npm run check && npm run bundle:package",
         "test": "vitest run --no-watch --no-coverage",
         "test-coverage": "vitest run --no-watch --coverage",
-        "generate": "tsx scripts/generate.ts",
-        "lint": "eslint \"./src/**/*.ts\"",
-        "check": "npm run generate && npm run lint && npm run tsc:native -- -b && npm run bundle",
+        "lint": "eslint \"./src/**/*.ts\" \"./tests/**/*.ts\"",
+        "check": "npm run lint && npm run tsc:native -- -b && npm run bundle",
         "tsc:native": "node ./node_modules/typescript-native/bin/tsc",
         "bundle": "vite build --mode debug",
         "bundle:package": "vite build --mode production",
-        "build": "npm run generate && npm run bundle",
-        "build:package": "npm run generate && npm run bundle:package",
-        "build-watch": "npm run generate && vite build --watch --mode debug"
+        "build": "npm run bundle",
+        "build:package": "npm run bundle:package",
+        "build-watch": "vite build --watch --mode debug"
     },
     "dependencies": {
         "@antlr-ng/antlr-ng": "2.0.0",

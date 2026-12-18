@@ -13,7 +13,7 @@ describe("Code Generation", () => {
     const backend = new AntlrFacade(".", process.cwd()); // Search path is cwd for this test.
 
     beforeAll(() => {
-        return AntlrFacade.initialize();
+        AntlrFacade.initialize();
     });
 
     afterEach(() => {
@@ -29,7 +29,7 @@ describe("Code Generation", () => {
     });
 
     it("A standard generation run (CSharp), split grammar", async () => {
-        let result = await backend.generate("tests/backend/test-data/TParser.g4", {
+        const result = await backend.generate("tests/backend/test-data/TParser.g4", {
             outputDir: "generated-general",
             language: "CSharp",
         });
@@ -53,22 +53,9 @@ describe("Code Generation", () => {
         temp = backend.getATNGraph("tests/backend/test-data/TParser.g4", "stat");
         expect(temp).toBeUndefined();
 
-        // Load interpreter data only (no real generation happens), using the data generated above.
-        result = await backend.generate("tests/backend/test-data/TParser.g4", {
-            outputDir: "generated-general",
-            language: "CSharp",
-            loadOnly: true,
-        });
-
-        // No dependencies are returned since data is only loaded, not generated.
-        expect(result).toHaveLength(0);
-
-        // Now load the lexer data too.
-        result = await backend.generate("tests/backend/test-data/TLexer.g4", {
-            outputDir: "generated-general",
-            language: "CSharp",
-            loadOnly: true,
-        });
+        // Load the interpreter data from the generated files without generating again.
+        const debuggerInstance = backend.createDebugger("tests/backend/test-data/TParser.g4", "", "generated-general");
+        expect(debuggerInstance).toBeDefined();
 
         const dollarGraph = backend.getATNGraph("tests/backend/test-data/TLexer.g4", "Dollar");
         const statGraph = backend.getATNGraph("tests/backend/test-data/TParser.g4", "stat");
@@ -150,17 +137,11 @@ describe("Code Generation", () => {
         }
     });
 
-    it("Interpreter load w/o existing data, split grammar", async () => {
-        const result = await backend.generate("tests/backend/test-data/TParser.g4", {
-            outputDir: "generated-general",
-            language: "CSharp",
-            loadOnly: true,
-        });
-        expect(result).toHaveLength(0);
-        expect(!fs.existsSync("generated-general/"));
-
-        const graph = backend.getATNGraph("tests/backend/test-data/TParser.g4", "stat");
-        expect(graph).toBeUndefined();
+    it("Does not load interpreter data when generated files are missing", () => {
+        const context = backend.getContext("tests/backend/test-data/TParser.g4");
+        expect(context.setupInterpreters("generated-general")).toBe("");
+        expect(backend.getATNGraph("tests/backend/test-data/TParser.g4", "stat")).toBeUndefined();
+        expect(fs.existsSync("generated-general/")).toBeFalsy();
     });
 
     it("A generation run with settings, split grammar (typescript, cpp)", async () => {
@@ -283,7 +264,7 @@ describe("Code Generation", () => {
 
             const future = new Date(Date.now() + 60_000);
             fs.utimesSync(grammarFile, future, future);
-            await backend.generate(grammarFile, { outputDir: folder, loadOnly: true });
+            backend.getContext(grammarFile).setupInterpreters(folder);
             expect(backend.getATNGraph(grammarFile, "start")).toBeUndefined();
         } finally {
             backend.releaseGrammar(grammarFile);

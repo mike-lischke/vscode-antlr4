@@ -16,7 +16,8 @@ import {
     DiagnosticSeverity as ServiceDiagnosticSeverity, IDiagnostic, IGenerationOptions, IRange,
 } from "./language-service/api/index.js";
 import { LocalAntlrLanguageService } from "./language-service/LocalAntlrLanguageService.js";
-import { LocalDebugService } from "./backend/DebugService.js";
+import { DebugService } from "./backend/DebugService.js";
+import { GrammarBackend } from "./backend/GrammarBackend.js";
 import { FrontendUtils } from "./frontend/FrontendUtils.js";
 import { toVSCodeRange } from "./frontend/frontend-utilities.js";
 import { ProgressIndicator } from "./frontend/ProgressIndicator.js";
@@ -31,18 +32,18 @@ import { ParseTreeProvider } from "./frontend/webviews/ParseTreeProvider.js";
 import { DebugInputProvider } from "./frontend/webviews/DebugInputProvider.js";
 
 import { ChannelsProvider } from "./frontend/ChannelsProvider.js";
-import { AntlrCodeLensProvider } from "./frontend/CodeLensProvider.js";
-import { AntlrCompletionItemProvider } from "./frontend/CompletionItemProvider.js";
-import { AntlrDefinitionProvider } from "./frontend/DefinitionProvider.js";
-import { AntlrFormattingProvider } from "./frontend/FormattingProvider.js";
-import { AntlrHoverProvider } from "./frontend/HoverProvider.js";
+import { CodeLensProvider } from "./frontend/CodeLensProvider.js";
+import { CompletionItemProvider } from "./frontend/CompletionItemProvider.js";
+import { DefinitionProvider } from "./frontend/DefinitionProvider.js";
+import { FormattingProvider } from "./frontend/FormattingProvider.js";
+import { HoverProvider } from "./frontend/HoverProvider.js";
 import { ImportsProvider } from "./frontend/ImportsProvider.js";
 import { LexerSymbolsProvider } from "./frontend/LexerSymbolsProvider.js";
 import { ModesProvider } from "./frontend/ModesProvider.js";
 import { ParserSymbolsProvider } from "./frontend/ParserSymbolsProvider.js";
-import { AntlrReferenceProvider } from "./frontend/ReferenceProvider.js";
-import { AntlrRenameProvider } from "./frontend/RenameProvider.js";
-import { AntlrSymbolProvider } from "./frontend/SymbolProvider.js";
+import { ReferenceProvider } from "./frontend/ReferenceProvider.js";
+import { RenameProvider } from "./frontend/RenameProvider.js";
+import { SymbolProvider } from "./frontend/SymbolProvider.js";
 
 import { Log, LogLevel } from "./backend/Log.js";
 
@@ -61,7 +62,7 @@ export class ExtensionHost {
 
     private readonly importDir: string | undefined;
     private readonly service: LocalAntlrLanguageService;
-    private readonly debugService: LocalDebugService;
+    private readonly debugService: DebugService;
     private readonly progress = new ProgressIndicator();
 
     private readonly diagnosticCollection = languages.createDiagnosticCollection("antlr");
@@ -75,26 +76,24 @@ export class ExtensionHost {
 
     private parseTreeProvider: ParseTreeProvider;
     private debugInputProvider: DebugInputProvider;
-    private codeLensProvider!: AntlrCodeLensProvider;
+    private codeLensProvider!: CodeLensProvider;
     private diagramProvider: RailroadDiagramProvider;
     private atnGraphProvider: ATNGraphProvider;
     private sentenceGenerationProvider: SentenceGenerationProvider;
-
-    private changeTimers = new Map<string, ReturnType<typeof setTimeout>>(); // Keyed by file name.
 
     public constructor(context: ExtensionContext) {
         Log.setChannel(outputChannel);
         Log.updateLogLevel(workspace.getConfiguration("antlr4").get<LogLevel>("log") ?? "none");
 
         this.importDir = workspace.getConfiguration("antlr4.generation").get<string>("importDir");
-        this.service = new LocalAntlrLanguageService();
+        this.service = new LocalAntlrLanguageService(new GrammarBackend(context.extensionPath, this.importDir ?? ""));
         void this.service.initialize({
             initializationOptions: {
                 baseDir: context.extensionPath,
                 importDir: this.importDir ?? "",
             },
         });
-        this.debugService = new LocalDebugService(context.extensionPath, this.importDir ?? "");
+        this.debugService = new DebugService(context.extensionPath, this.importDir ?? "");
 
         this.importsProvider = new ImportsProvider(this.service);
         context.subscriptions.push(window.registerTreeDataProvider("antlr4.imports", this.importsProvider));
@@ -135,9 +134,7 @@ export class ExtensionHost {
             this.updateTreeProviders(editor.document);
         }
 
-        // Load interpreter + cache data for each open document, if there's any.
-        const doNotGenerate = workspace.getConfiguration("antlr4.generation").mode === "none";
-
+        // Load cached ATN layouts for each open document.
         for (const document of workspace.textDocuments) {
             if (FrontendUtils.isGrammarFile(document)) {
                 this.service.didOpen({
@@ -147,31 +144,29 @@ export class ExtensionHost {
                     text: document.getText(),
                 });
                 const antlrPath = path.join(path.dirname(document.fileName), ".antlr");
-                void this.initializeDocument(document, antlrPath, !doNotGenerate).catch((error: unknown) => {
-                    Log.error([error]);
-                });
+                ATNGraphProvider.addStatesForGrammar(antlrPath, document.fileName);
             }
         }
     }
 
     private addProvidersAndCommands(context: ExtensionContext): void {
         context.subscriptions.push(languages.registerHoverProvider(ExtensionHost.antlrSelector,
-            new AntlrHoverProvider(this.service)));
+            new HoverProvider(this.service)));
         context.subscriptions.push(languages.registerDefinitionProvider(ExtensionHost.antlrSelector,
-            new AntlrDefinitionProvider(this.service)));
+            new DefinitionProvider(this.service)));
         context.subscriptions.push(languages.registerDocumentSymbolProvider(ExtensionHost.antlrSelector,
-            new AntlrSymbolProvider(this.service)));
-        this.codeLensProvider = new AntlrCodeLensProvider(this.service);
+            new SymbolProvider(this.service)));
+        this.codeLensProvider = new CodeLensProvider(this.service);
         context.subscriptions.push(languages.registerCodeLensProvider(ExtensionHost.antlrSelector,
             this.codeLensProvider));
         context.subscriptions.push(languages.registerCompletionItemProvider(ExtensionHost.antlrSelector,
-            new AntlrCompletionItemProvider(this.service), " ", ":", "@", "<", "{", "["));
+            new CompletionItemProvider(this.service), " ", ":", "@", "<", "{", "["));
         context.subscriptions.push(languages.registerDocumentRangeFormattingEditProvider(ExtensionHost.antlrSelector,
-            new AntlrFormattingProvider(this.service)));
+            new FormattingProvider(this.service)));
         context.subscriptions.push(languages.registerRenameProvider(ExtensionHost.antlrSelector,
-            new AntlrRenameProvider(this.service)));
+            new RenameProvider(this.service)));
         context.subscriptions.push(languages.registerReferenceProvider(ExtensionHost.antlrSelector,
-            new AntlrReferenceProvider(this.service)));
+            new ReferenceProvider(this.service)));
 
         // The single RRD diagram command.
         context.subscriptions.push(commands.registerTextEditorCommand("antlr.rrd.singleRule",
@@ -208,6 +203,14 @@ export class ExtensionHost {
                 void this.showSentenceGeneration(textEditor);
             }),
         );
+
+        // Explicit parser generation.
+        context.subscriptions.push(commands.registerCommand("antlr.generate", async (uri?: Uri) => {
+            const document = uri ? await workspace.openTextDocument(uri) : window.activeTextEditor?.document;
+            if (document && FrontendUtils.isGrammarFile(document)) {
+                await this.generateGrammar(document);
+            }
+        }));
 
         // Debugging support.
         context.subscriptions.push(
@@ -250,6 +253,7 @@ export class ExtensionHost {
                 }
 
                 this.codeLensProvider.refresh();
+                this.updateTreeProviders(document);
                 void FrontendUtils.updateVsCodeContext(this.service, document);
             }
         }));
@@ -262,18 +266,13 @@ export class ExtensionHost {
                     version: document.version,
                     text: document.getText(),
                 });
-                this.regenerateBackgroundData(document);
+                const antlrPath = path.join(path.dirname(document.fileName), ".antlr");
+                ATNGraphProvider.addStatesForGrammar(antlrPath, document.fileName);
             }
         }));
 
         context.subscriptions.push(workspace.onDidCloseTextDocument((document: TextDocument) => {
             if (FrontendUtils.isGrammarFile(document)) {
-                const timer = this.changeTimers.get(document.fileName);
-                if (timer) {
-                    clearTimeout(timer);
-                    this.changeTimers.delete(document.fileName);
-                }
-
                 this.service.didClose({ uri: document.uri.toString() });
                 this.diagnosticCollection.set(document.uri, []);
             }
@@ -281,33 +280,9 @@ export class ExtensionHost {
 
         context.subscriptions.push(workspace.onDidChangeTextDocument((event: TextDocumentChangeEvent) => {
             if (event.contentChanges.length > 0 && FrontendUtils.isGrammarFile(event.document)) {
-
-                const fileName = event.document.fileName;
                 this.service.didChange({ uri: event.document.uri.toString(), version: event.document.version }, [
                     { text: event.document.getText() },
                 ]);
-
-                const timer = this.changeTimers.get(fileName);
-                if (timer) {
-                    clearTimeout(timer);
-                }
-
-                this.changeTimers.set(fileName, setTimeout(() => {
-                    this.changeTimers.delete(fileName);
-                    this.regenerateBackgroundData(event.document);
-                }, 300));
-            }
-        }));
-
-        context.subscriptions.push(workspace.onDidSaveTextDocument((document: TextDocument) => {
-            if (FrontendUtils.isGrammarFile(document)) {
-                const timer = this.changeTimers.get(document.fileName);
-                if (timer) {
-                    clearTimeout(timer);
-                    this.changeTimers.delete(document.fileName);
-                }
-
-                this.regenerateBackgroundData(document);
             }
         }));
 
@@ -332,21 +307,6 @@ export class ExtensionHost {
                 Log.updateLogLevel(level);
             }
         }));
-    }
-
-    private async initializeDocument(document: TextDocument, antlrPath: string,
-        generateIfNeeded: boolean): Promise<void> {
-        try {
-            await this.service.generate(document.uri.toString(), {
-                outputDir: antlrPath,
-                loadOnly: true,
-                generateIfNeeded,
-            });
-
-            ATNGraphProvider.addStatesForGrammar(antlrPath, document.fileName);
-        } catch (error) {
-            Log.error([error]);
-        }
     }
 
     private async showSentenceGeneration(textEditor: TextEditor): Promise<void> {
@@ -391,42 +351,23 @@ export class ExtensionHost {
     }
 
     /**
-     * For certain services we have to (re)generate files from grammars in the background:
-     * - syntactic + semantic grammar analysis by the ANTLR tool
-     * - generate interpreter data (for debugging + web views)
+     * Generates parser files for the given grammar on explicit user request.
      *
-     * @param document For which to generate the data.
+     * @param document The grammar document to generate.
      */
-    private regenerateBackgroundData(document: TextDocument): void {
-        if (workspace.getConfiguration("antlr4.generation").mode === "none") {
-            return;
-        }
-
-        const externalMode = workspace.getConfiguration("antlr4.generation").mode === "external";
-
-        this.progress.startAnimation();
+    private async generateGrammar(document: TextDocument): Promise<void> {
+        const configuration = workspace.getConfiguration("antlr4.generation");
         const basePath = path.dirname(document.fileName);
-        const antlrPath = path.join(basePath, ".antlr");
-
-        // In internal mode we generate files with the default target language into our .antlr folder.
-        // In external mode the files are generated into the given output folder (or the folder where the
-        // main grammar is). In this case we have to move the interpreter data to our .antlr folder.
-        let outputDir = antlrPath;
-        if (externalMode) {
-            outputDir = workspace.getConfiguration("antlr4.generation").outputDir as string;
-            if (!outputDir) {
-                outputDir = basePath;
-            } else {
-                if (!path.isAbsolute(outputDir)) {
-                    outputDir = path.join(basePath, outputDir);
-                }
-            }
+        let outputDir = configuration.get<string>("outputDir") ?? "";
+        if (!outputDir) {
+            outputDir = basePath;
+        } else if (!path.isAbsolute(outputDir)) {
+            outputDir = path.join(basePath, outputDir);
         }
 
         try {
             fs.ensureDirSync(outputDir);
         } catch (error) {
-            this.progress.stopAnimation();
             void window.showErrorMessage("Cannot create output folder: " + (error as string));
 
             return;
@@ -436,52 +377,27 @@ export class ExtensionHost {
             baseDir: basePath,
             libDir: this.importDir,
             outputDir,
-            listeners: false,
-            visitors: false,
-            language: workspace.getConfiguration("antlr4.generation").get<string>("language"),
-            package: workspace.getConfiguration("antlr4.generation").get<string>("package"),
+            listeners: configuration.get<boolean>("listeners") ?? true,
+            visitors: configuration.get<boolean>("visitors") ?? false,
+            language: configuration.get<string>("language"),
+            package: configuration.get<string>("package"),
         };
 
-        if (externalMode) {
-            options.listeners = workspace.getConfiguration("antlr4.generation").get<boolean>("listeners");
-            options.visitors = workspace.getConfiguration("antlr4.generation").get<boolean>("visitors");
-        }
-
-        const result = this.service.generate(document.uri.toString(), options);
-        result.then(() => {
-            // Finally move interpreter files to our internal folder and reload that.
-            if (externalMode && antlrPath !== outputDir) {
-                try {
-                    const files = fs.readdirSync(outputDir);
-                    for (const file of files) {
-                        if (file.endsWith(".interp")) {
-                            const sourceFile = path.join(outputDir, file);
-                            fs.moveSync(sourceFile, path.join(antlrPath, file), { overwrite: true });
-                        }
-                    }
-                } catch (reason) {
-                    this.progress.stopAnimation();
-                    Log.error([reason]);
-                }
+        this.progress.startAnimation();
+        try {
+            await this.service.generate(document.uri.toString(), options);
+            if (window.activeTextEditor?.document.fileName === document.fileName) {
+                this.atnGraphProvider.update(window.activeTextEditor, true);
             }
-
-            this.service.generate(document.uri.toString(), { outputDir: antlrPath, loadOnly: true }).then(() => {
-                if (window.activeTextEditor?.document.fileName === document.fileName) {
-                    this.atnGraphProvider.update(window.activeTextEditor, true);
-                }
-                this.updateTreeProviders(document);
-
-                this.progress.stopAnimation();
-            }).catch((reason: unknown) => {
-                this.progress.stopAnimation();
-                Log.error([reason]);
-            });
-
-        }).catch((reason: unknown) => {
-            this.progress.stopAnimation();
+            this.updateTreeProviders(document);
+        } catch (reason: unknown) {
             Log.error([reason]);
+            void window.showErrorMessage("Parser generation failed: "
+                + (reason instanceof Error ? reason.message : String(reason)));
             this.processOpenGrammarDiagnostics();
-        });
+        } finally {
+            this.progress.stopAnimation();
+        }
     }
 
     private processOpenGrammarDiagnostics(): void {

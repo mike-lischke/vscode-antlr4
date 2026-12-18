@@ -12,21 +12,11 @@ description: >-
 Run the stages in order. Do not move on until the current stage is clean. Fix the cause; do not hide problems behind
 suppressions, disabled rules, skipped tests or relaxed compiler options.
 
-## Stage 0: Generated backend parser
-
-- The backend imports the ANTLRv4 parser from `src/parser/` (`ANTLRv4Lexer.ts`, `ANTLRv4Parser.ts`, …). Those files
-  are generated from `grammars/ANTLRv4Lexer.g4` and `grammars/ANTLRv4Parser.g4` (with `grammars/predefined.tokens`)
-  by `npm run generate` and are ignored by Git.
-- `npm run check` and `npm run build` regenerate them automatically; on a clean checkout `npm run test` alone needs a
-  prior `npm run build` or `npm run check`. `npm run generate` runs antlr-ng without Java and changes only ignored
-  files. Never edit generated files under `src/parser/` by hand.
-- `src/generated/` is an unused gitignored leftover; do not build on it or regenerate into it.
-
 ## Stage 1: Lint, type check and build (`npm run check`)
 
-- `npm run check` runs `npm run generate`, ESLint, `npm run tsc:native -- -b` (native TypeScript 7 CLI from
-  `typescript-native`; type-checks the root project, including `src/webview-scripts`, without emitting files) and the
-  Vite bundle (`npm run bundle`, transpiling `src/extension.ts` and the webview scripts into `out/main.mjs` and
+- `npm run check` runs ESLint, `npm run tsc:native -- -b` (native TypeScript 7 CLI from `typescript-native`;
+  type-checks the root project, including `src/webview-scripts`, without emitting files) and the Vite bundle
+  (`npm run bundle`, transpiling `src/extension.ts` and the webview scripts into `out/main.mjs` and
   `out/webview-scripts/*.mjs` as ES module builds with `vscode` and Node builtins external). Collect all errors and
   fix them.
 - Common causes: missing `.js` extension in relative imports, missing `import type` for type-only imports, nullable
@@ -39,15 +29,15 @@ suppressions, disabled rules, skipped tests or relaxed compiler options.
 
 ## Stage 2: Lint (`npm run lint`)
 
-- `npm run lint` runs ESLint (flat config `eslint.config.mjs`, ESLint 10) over `src/**/*.ts`; generated files
-  (`**/generated/**`, `**/.antlr/**`, `src/parser/ANTLRv4*.ts`, `out/**`) are ignored.
+- `npm run lint` runs ESLint (flat config `eslint.config.mjs`, ESLint 10) over `src/**/*.ts` and `tests/**/*.ts`;
+  generated files (`**/generated/**`, `**/.antlr/**`, `out/**`) are ignored.
 - The config enables `strictTypeChecked` and `stylisticTypeChecked`. ESLint is the convention gate: 120 columns,
   4-space indentation, double quotes, semicolons, braces on every block, member ordering, explicit accessibility, JSDoc
   rules, no `any`, no unnecessary conditions, no unsafe enum comparisons/assignments, no unsafe class-instance
   assertions, no floating promises. Prefer `instanceof`/type guards over casts. Fix findings in the code; do not add
   rules to an ignore list and do not add `eslint-disable` comments.
 - `npx eslint --fix <changed files>` is safe for formatting-only issues, but review the result; re-run until clean.
-- Test code is not covered by the `npm run lint` script; still keep it in the same style.
+- Test code is covered by `npm run lint` and follows the same rules as source code.
 
 ## Stage 3: Unit tests (`npm run test`)
 

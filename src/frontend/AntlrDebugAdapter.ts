@@ -20,7 +20,7 @@ import type { IDebugService } from "../backend/DebugService.js";
 import { ParseTreeProvider } from "./webviews/ParseTreeProvider.js";
 import { DebugInputProvider } from "./webviews/DebugInputProvider.js";
 import { DiagnosticSeverity } from "../language-service/api/index.js";
-import type { IAntlrLanguageService } from "../language-service/api/index.js";
+import type { IAnalysisSnapshot, IAntlrLanguageService } from "../language-service/api/index.js";
 import { IParseTreeNode } from "../types.js";
 import { Semaphore } from "./Semaphore.js";
 
@@ -49,7 +49,7 @@ const varRef = {
     tokens: 3000,
 } as const;
 
-export class AntlrDebugSession extends DebugSession {
+export class AntlrDebugAdapter extends DebugSession {
     private static threadId = 1;
 
     private debugger: GrammarDebugger | undefined;
@@ -189,7 +189,7 @@ export class AntlrDebugSession extends DebugSession {
         this.loadedGrammar = args.grammar;
 
         const grammarUri = Uri.file(args.grammar).toString();
-        void this.languageService.getDiagnostics(grammarUri).then((diagnostics) => {
+        void this.languageService.getDiagnostics(grammarUri).then(async (diagnostics) => {
             if (diagnostics.some((diagnostic) => {
                 return diagnostic.severity === DiagnosticSeverity.Error;
             })) {
@@ -202,13 +202,15 @@ export class AntlrDebugSession extends DebugSession {
                 return;
             }
 
-            this.continueLaunch(response, args);
+            const snapshot = await this.languageService.getAnalysisSnapshot(grammarUri);
+            this.continueLaunch(response, args, snapshot);
         });
     }
 
-    protected continueLaunch(response: DebugProtocol.LaunchResponse, args: ILaunchRequestArguments): void {
+    protected continueLaunch(response: DebugProtocol.LaunchResponse, args: ILaunchRequestArguments,
+        snapshot: IAnalysisSnapshot): void {
         try {
-            this.setup(args.grammar, args.actionFile);
+            this.setup(args.grammar, args.actionFile, snapshot);
             for (const consumer of this.consumers) {
                 consumer.debugger = this.debugger!;
                 consumer.refresh(Uri.file(args.grammar));
@@ -303,7 +305,7 @@ export class AntlrDebugSession extends DebugSession {
         // We have no threads, so return a dummy entry.
         response.body = {
             threads: [
-                new Thread(AntlrDebugSession.threadId, "Interpreter"),
+                new Thread(AntlrDebugAdapter.threadId, "Interpreter"),
             ],
         };
         this.sendResponse(response);
@@ -554,36 +556,35 @@ export class AntlrDebugSession extends DebugSession {
         this.sendResponse(response);
     }
 
-    private setup(grammar: string, actionFile: string) {
-        const basePath = path.dirname(grammar);
-        this.debugger = this.debugService.createDebugger(grammar, actionFile, path.join(basePath, ".antlr"));
+    private setup(grammar: string, actionFile: string, snapshot: IAnalysisSnapshot) {
+        this.debugger = this.debugService.createDebugger(grammar, actionFile, snapshot);
         if (!this.debugger) {
-            throw Error("Debugger creation failed. There are grammar errors.");
+            throw Error("Debugger creation failed. The analysis snapshot contains no interpreter data.");
         }
 
         if (!this.debugger.isValid) {
             throw Error("Debugger creation failed. You are either trying to debug an unsupported file type or " +
-                "no interpreter data has been generated yet for the given grammar.");
+                "the grammar could not be analyzed completely.");
         }
 
         this.debugger.on("stopOnStep", () => {
             this.notifyConsumers(Uri.file(grammar));
-            this.sendEvent(new StoppedEvent("step", AntlrDebugSession.threadId));
+            this.sendEvent(new StoppedEvent("step", AntlrDebugAdapter.threadId));
         });
 
         this.debugger.on("stopOnPause", () => {
             this.notifyConsumers(Uri.file(grammar));
-            this.sendEvent(new StoppedEvent("pause", AntlrDebugSession.threadId));
+            this.sendEvent(new StoppedEvent("pause", AntlrDebugAdapter.threadId));
         });
 
         this.debugger.on("stopOnBreakpoint", () => {
             this.notifyConsumers(Uri.file(grammar));
-            this.sendEvent(new StoppedEvent("breakpoint", AntlrDebugSession.threadId));
+            this.sendEvent(new StoppedEvent("breakpoint", AntlrDebugAdapter.threadId));
         });
 
         this.debugger.on("stopOnException", () => {
             this.notifyConsumers(Uri.file(grammar));
-            this.sendEvent(new StoppedEvent("exception", AntlrDebugSession.threadId));
+            this.sendEvent(new StoppedEvent("exception", AntlrDebugAdapter.threadId));
         });
 
         this.debugger.on("breakpointValidated", (bp: IGrammarBreakPoint) => {

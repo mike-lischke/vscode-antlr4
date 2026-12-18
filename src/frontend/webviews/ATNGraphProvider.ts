@@ -12,6 +12,7 @@ import {
     IATNGraphData, IATNGraphLayoutNode, IATNGraphRendererData, IATNStateSaveMessage,
 } from "../../webview-scripts/types.js";
 import { FrontendUtils } from "../FrontendUtils.js";
+import { buildATNGraph } from "../ATNGraphBuilder.js";
 import { IWebviewMessage, WebviewProvider } from "./WebviewProvider.js";
 import atnGraphTemplate from "./templates/ATNGraph.html?raw";
 
@@ -201,7 +202,8 @@ export class ATNGraphProvider extends WebviewProvider {
         let graphData: IATNGraphData | undefined;
         if (ruleName) {
             try {
-                graphData = await this.service.getATNGraph(uri.toString(), ruleName);
+                const snapshot = await this.service.getAnalysisSnapshot(uri.toString());
+                graphData = buildATNGraph(snapshot.lexer, snapshot.parser, ruleName);
 
                 if (graphData) {
                     const ruleTransformation = fileTransformations[ruleName];

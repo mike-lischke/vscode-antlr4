@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 
 import { AntlrFacade } from "../../src/backend/facade.js";
-import { layoutRailroadDiagram } from "../../src/webview-scripts/RailroadDiagramLayout.js";
+import { RailroadDiagramLayout } from "../../src/webview-scripts/RailroadDiagramLayout.js";
 import {
     computeInlineDiagramLayout,
 } from "../../src/webview-scripts/RailroadDiagramRenderer.js";
@@ -129,7 +129,7 @@ describe("Advanced Symbol Information", () => {
 
         try {
             const [result] = backend.getRRDScript(file, "alterTablespace", new RegExp("$^"), 0);
-            const layout = layoutRailroadDiagram(result, "center");
+            const layout = RailroadDiagramLayout.layoutRailroadDiagram(result, "center");
             const host = computeInlineDiagramLayout(1000, layout.width, layout.height);
             expect(layout.width).toBe(1246.5);
             expect(layout.height).toBe(192);

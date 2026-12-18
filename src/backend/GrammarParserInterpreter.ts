@@ -9,7 +9,8 @@ import {
     TerminalNode, TokenStream, Transition,
 } from "antlr4ng";
 
-import { TerminalDefContext } from "../parser/ANTLRv4Parser.js";
+import { grammarRules, grammarTokens } from "../language-service/syntax/GrammarSyntaxParser.js";
+import { BackendUtils } from "./BackendUtils.js";
 import {
     ContextSymbolTable,
 } from "./ContextSymbolTable.js";
@@ -45,19 +46,27 @@ export class GrammarParserInterpreter extends ParserInterpreter {
     public pauseRequested = false;
 
     private startIsLeftRecursiveRule = false;
-    private predicates: ParserPredicateSymbol[] = [];
+    private predicates: string[] = [];
 
     public constructor(
         private eventSink: (event: string | symbol, ...args: unknown[]) => void,
         private runPredicate: PredicateFunction | undefined,
-        private mainContext: SourceContext,
+        private mainContext: SourceContext | undefined,
         parserData: IInterpreterData,
-        input: TokenStream) {
+        input: TokenStream,
+        predicates?: string[]) {
 
-        super(mainContext.fileName, parserData.vocabulary, parserData.ruleNames, parserData.atn, input);
+        super(mainContext?.fileName ?? "<grammar>", parserData.vocabulary, parserData.ruleNames, parserData.atn,
+            input);
 
-        this.predicates = this.mainContext.symbolTable.getNestedSymbolsOfTypeSync(ParserPredicateSymbol);
-
+        if (predicates) {
+            this.predicates = [...predicates];
+        } else if (mainContext) {
+            this.predicates = mainContext.symbolTable.getNestedSymbolsOfTypeSync(ParserPredicateSymbol).map(
+                (symbol) => {
+                    return symbol.context?.getText() ?? "";
+                });
+        }
     }
 
     public start(startRuleIndex: number): ParserRuleContext {
@@ -142,19 +151,28 @@ export class GrammarParserInterpreter extends ParserInterpreter {
                 case ATNState.RULE_START: {
                     const ruleName = this.ruleNameFromIndex(this.atnState.ruleIndex);
                     if (ruleName) {
-                        const ruleSymbol = this.mainContext.resolveSymbol(ruleName);
-                        if (ruleSymbol) {
-                            // Get the source name from the symbol's symbol table (which doesn't
-                            // necessarily correspond to the one we have set for the debugger).
-                            const st = ruleSymbol.symbolTable as ContextSymbolTable;
+                        if (!this.mainContext) {
                             this.callStack.push({
                                 name: ruleName,
-                                current: [ruleSymbol],
-                                next: [ruleSymbol],
-                                source: st.owner ? st.owner.fileName : undefined,
+                                current: [],
+                                next: [],
+                                source: undefined,
                             });
                         } else {
-                            throw new Error("Cannot find rule \"" + ruleName + "\" - debugging aborted.");
+                            const ruleSymbol = this.mainContext.resolveSymbol(ruleName);
+                            if (ruleSymbol) {
+                                // Get the source name from the symbol's symbol table (which doesn't
+                                // necessarily correspond to the one we have set for the debugger).
+                                const st = ruleSymbol.symbolTable as ContextSymbolTable;
+                                this.callStack.push({
+                                    name: ruleName,
+                                    current: [ruleSymbol],
+                                    next: [ruleSymbol],
+                                    source: st.owner ? st.owner.fileName : undefined,
+                                });
+                            } else {
+                                throw new Error("Cannot find rule \"" + ruleName + "\" - debugging aborted.");
+                            }
                         }
                     }
                     // [fall-through]
@@ -231,7 +249,7 @@ export class GrammarParserInterpreter extends ParserInterpreter {
     public override sempred(_localctx: ParserRuleContext | null, ruleIndex: number, predIndex: number): boolean {
         if (this.runPredicate) {
             if (predIndex < this.predicates.length) {
-                let predicate = this.predicates[predIndex].context!.getText();
+                let predicate = this.predicates[predIndex];
                 if (predicate.length > 2) {
                     predicate = predicate.substring(1, predicate.length - 1); // Remove outer curly braces.
                     try {
@@ -291,11 +309,11 @@ export class GrammarParserInterpreter extends ParserInterpreter {
                 } else {
                     if (candidate.name === ";") { // Special case: end of rule.
                         frame.next.push(candidate);
-                    } else if (candidate.context instanceof TerminalDefContext) {
-                        if (candidate.context.TOKEN_REF()) {
-                            if (terminalMatches(candidate.context.TOKEN_REF()!)) {
-                                frame.next.push(candidate);
-                            }
+                    } else if (candidate.context instanceof ParserRuleContext
+                        && candidate.context.ruleIndex === grammarRules.RULE_terminalDef) {
+                        const token = BackendUtils.terminalNode(candidate.context, grammarTokens.TOKEN_REF);
+                        if (token && terminalMatches(token)) {
+                            frame.next.push(candidate);
                         }
                     } else if (candidate.context instanceof TerminalNode) {
                         if (terminalMatches(candidate.context)) {

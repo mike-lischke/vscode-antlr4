@@ -29,7 +29,7 @@ describe("Runtime interpreters", () => {
     beforeAll(async () => {
         AntlrFacade.initialize();
         await backend.generate(parserFile, { outputDir, language: "CSharp" });
-        await backend.generate(lexerFile, { outputDir, loadOnly: true });
+        await backend.generate(lexerFile, { outputDir, language: "CSharp" });
         await backend.generate(sentencesFile, { outputDir, language: "CSharp" });
         await backend.generate(debuggerFile, { outputDir, language: "CSharp" });
         await backend.generate(lexerPredicateFile, { outputDir, language: "CSharp" });
@@ -225,10 +225,11 @@ describe("Runtime interpreters", () => {
         }
     });
 
-    it("Reports missing lexer data for a split parser", async () => {
+    it("Reports missing lexer data for a split parser", () => {
         const isolated = new AntlrFacade(".", process.cwd());
         try {
-            await isolated.generate(parserFile, { outputDir, loadOnly: true });
+            isolated.loadGrammar(parserFile);
+            isolated.getContext(parserFile).setupInterpreters(outputDir);
             // Drop the imported lexer context so no interpreter data is available for it.
             isolated.releaseGrammar(lexerFile);
 

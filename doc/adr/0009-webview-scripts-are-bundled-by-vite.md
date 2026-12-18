@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-16
 - **Supersedes:** [0007](0007-webview-scripts-are-a-separate-browser-project.md)
-- **Partially superseded by:** [0013](0013-railroad-diagrams-use-own-layout-engine.md)
+- **Partially superseded by:** [0013](0013-railroad-diagrams-use-own-layout-engine.md), [0014](0014-pre-language-service.md)
 
 ## Context
 

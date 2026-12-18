@@ -7,6 +7,80 @@ import { ParseTree, ParserRuleContext, TerminalNode, Token } from "antlr4ng";
 
 export class BackendUtils {
     /**
+     * Returns the first child context with the given rule index.
+     *
+     * @param context The parent context.
+     * @param ruleIndex The rule index to look for.
+     *
+     * @returns The child context, if found.
+     */
+    public static childContext(context: ParserRuleContext, ruleIndex: number): ParserRuleContext | undefined {
+        for (const child of context.children) {
+            if (child instanceof ParserRuleContext && child.ruleIndex === ruleIndex) {
+                return child;
+            }
+        }
+
+        return undefined;
+    }
+
+    /**
+     * Returns all child contexts with the given rule index.
+     *
+     * @param context The parent context.
+     * @param ruleIndex The rule index to look for.
+     *
+     * @returns The matching child contexts.
+     */
+    public static childContexts(context: ParserRuleContext, ruleIndex: number): ParserRuleContext[] {
+        const result: ParserRuleContext[] = [];
+        for (const child of context.children) {
+            if (child instanceof ParserRuleContext && child.ruleIndex === ruleIndex) {
+                result.push(child);
+            }
+        }
+
+        return result;
+    }
+
+    /**
+     * Returns the first child terminal with the given token type.
+     *
+     * @param context The parent context.
+     * @param tokenType The token type to look for.
+     *
+     * @returns The terminal node, if found.
+     */
+    public static terminalNode(context: ParserRuleContext, tokenType: number): TerminalNode | undefined {
+        for (const child of context.children) {
+            if (child instanceof TerminalNode && child.symbol.type === tokenType) {
+                return child;
+            }
+        }
+
+        return undefined;
+    }
+
+    /**
+     * Returns all child terminals with the given token type.
+     *
+     * @param context The parent context.
+     * @param tokenType The token type to look for.
+     *
+     * @returns The matching terminal nodes.
+     */
+    public static terminalNodes(context: ParserRuleContext, tokenType: number): TerminalNode[] {
+        const result: TerminalNode[] = [];
+        for (const child of context.children) {
+            if (child instanceof TerminalNode && child.symbol.type === tokenType) {
+                result.push(child);
+            }
+        }
+
+        return result;
+    }
+
+    /**
      * Get the lowest level parse tree, which covers the given position.
      *
      * @param root The start point to search from.

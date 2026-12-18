@@ -11,7 +11,7 @@ import type { IAntlrLanguageService } from "../language-service/api/index.js";
 import { toVSCodeRange } from "./frontend-utilities.js";
 import { symbolDescriptionFromEnum, translateSymbolKind } from "./Symbol.js";
 
-export class AntlrSymbolProvider implements DocumentSymbolProvider {
+export class SymbolProvider implements DocumentSymbolProvider {
     public constructor(private service: IAntlrLanguageService) { }
 
     public async provideDocumentSymbols(document: TextDocument,
