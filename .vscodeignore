@@ -1,5 +1,7 @@
 .vscode/
 .vscode-test/
+.vscode-test-out/
+.vscode-test.mjs
 .github/
 **/.antlr
 
@@ -18,4 +20,5 @@ vitest.config.ts
 .gitignore
 .eslintignore
 tsconfig.json
+tsconfig.e2e.json
 typings/**

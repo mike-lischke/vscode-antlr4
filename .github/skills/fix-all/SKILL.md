@@ -3,8 +3,8 @@ name: fix-all
 description: >-
   Use when: the user says "fix all errors", "make everything green", "run all
   checks", "fix everything", or "green build". Runs the project pipeline —
-  build/type check, lint, unit tests — fixing errors at each stage before
-  moving to the next.
+  build/type check, lint, unit tests, E2E tests — fixing errors at each stage
+  before moving to the next.
 ---
 
 # Fix All — Project Pipeline
@@ -54,6 +54,16 @@ suppressions, disabled rules, skipped tests or relaxed compiler options.
 - Re-run until all tests pass and nothing is skipped without a documented reason.
 - If the suite still has unrelated pre-existing failures, report them separately instead of changing them.
 
+## Stage 4: E2E tests (`npm run test:e2e`)
+
+- Runs the extension-host smoke tests in `tests/e2e/` with `@vscode/test-cli` and `@vscode/test-electron`. The script
+  builds the extension, compiles the tests with `tsconfig.e2e.json` into `.vscode-test-out/`, downloads stable VS Code
+  into `.vscode-test/` and opens `tests/e2e/workspace`. On Linux run `xvfb-run -a npm run test:e2e`.
+- The runner skips unrelated built-in extensions (Copilot chat, git) and `scripts/RunE2e.ts` filters VS Code platform
+  logs; fix any failure in the extension or test, and keep the output free of platform noise.
+- Tests must clean generated fixture output (`generated/`, `.e2e-tmp/`) in `finally`/`afterEach`.
+- Re-run until all tests pass.
+
 ## Final report
 
 Report:
@@ -61,5 +71,5 @@ Report:
 - Any files that needed non-obvious changes, with the reason.
 - Anything you could not fix, and why.
 
-Do not run `npm run package`, `npm run publish`, the VS Code extension host or dependency installations as part of this
-skill unless the user asks.
+Stage 4 starts the VS Code extension host as part of the E2E suite. Do not run `npm run package`, `npm run publish` or
+dependency installations as part of this skill unless the user asks.

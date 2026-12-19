@@ -578,17 +578,17 @@
     "scripts": {
         "publish": "vsce publish",
         "package": "vsce package",
-        "vscode:prepublish": "npm run check && npm run bundle:package",
+        "vscode:prepublish": "npm run check && npm test && npm run test:e2e && npm run bundle:package",
         "test": "vitest run --no-watch --no-coverage",
         "test-coverage": "vitest run --no-watch --coverage",
+        "test:e2e": "npm run build && npm run tsc:native -- -p tsconfig.e2e.json && tsx scripts/RunE2e.ts",
         "lint": "eslint \"./src/**/*.ts\" \"./tests/**/*.ts\"",
         "check": "npm run lint && npm run tsc:native -- -b && npm run bundle",
         "tsc:native": "node ./node_modules/typescript-native/bin/tsc",
         "bundle": "vite build --mode debug",
         "bundle:package": "vite build --mode production",
         "build": "npm run bundle",
-        "build:package": "npm run bundle:package",
-        "build-watch": "vite build --watch --mode debug"
+        "build:package": "npm run bundle:package"
     },
     "dependencies": {
         "@antlr-ng/antlr-ng": "2.0.0",
@@ -607,9 +607,12 @@
         "@stylistic/eslint-plugin": "6.1.0",
         "@types/d3": "7.4.3",
         "@types/fs-extra": "11.0.4",
+        "@types/mocha": "10.0.10",
         "@types/node": "26.6.12",
         "@types/vscode": "1.150.0",
         "@vitest/coverage-v8": "5.1.2",
+        "@vscode/test-cli": "0.0.16",
+        "@vscode/test-electron": "4.0.0",
         "eslint": "10.17.0",
         "eslint-plugin-jsdoc": "65.8.4",
         "eslint-plugin-prefer-arrow": "1.2.3",

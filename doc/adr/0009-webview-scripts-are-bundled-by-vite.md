@@ -31,11 +31,11 @@ or the `vscode` module at runtime.
   use `import type` for `vscode` and `d3`; runtime imports are limited to browser-safe modules such as the shared enum
   definitions from `src/types.ts`, which Vite bundles.
 - The extension package still ships `out/main.mjs`; no `.d.ts` files are needed for running or debugging the extension.
-- Local debug builds (`npm run build`, `npm run build-watch`, mode `debug`) use inline source maps so the extension
+- Local debug builds (`npm run build`, mode `debug`) use inline source maps so the extension
   and webview scripts can be debugged against their TypeScript sources in the VS Code debugger and Webview Developer
   Tools. DevTools cannot fetch `.map` files through the webview resource scheme, hence inline maps. Packaged builds
-  (`npm run build:package`, triggered by `vscode:prepublish` after `npm run check`) use mode `production` without
-  source maps; `.vscodeignore` additionally excludes `**/*.map`.
+  (`npm run build:package`, triggered by `vscode:prepublish` after checks, unit tests and E2E tests) use mode
+  `production` without source maps; `.vscodeignore` additionally excludes `**/*.map`.
 
 ## Consequences
 

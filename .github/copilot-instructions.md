@@ -106,6 +106,13 @@ Follow `eslint.config.mjs` and `tsconfig.json`; the rules below capture what the
   finishing. Do not skip tests without a documented reason (existing skipped tests are leftovers, not a pattern to
   copy).
 - `npm run lint` lints `src/**/*.ts` and `tests/**/*.ts` with the same rules.
+- Extension-host E2E tests live in `tests/e2e/*.test.ts` and use Mocha globals with `@vscode/test-cli` and
+  `@vscode/test-electron`. `npm run test:e2e` builds the extension, compiles the tests with `tsconfig.e2e.json` into
+  `.vscode-test-out/`, downloads a VS Code build into `.vscode-test/` and opens the fixture workspace
+  `tests/e2e/workspace`. `npm run test:e2e` runs in CI (wrapped in `xvfb-run` on Linux) and in `vscode:prepublish`
+  during packaging; it needs Electron and a display. The runner skips unrelated built-in extensions (Copilot chat,
+  git) and `scripts/RunE2e.ts` filters VS Code platform log lines from the runner output, so only build/test output
+  remains. Clean fixture output such as `generated/` and `.e2e-tmp/` in the tests.
 - Note: existing failures that are unrelated to your change should be reported, not silently fixed.
 
 ---
@@ -117,11 +124,11 @@ Follow `eslint.config.mjs` and `tsconfig.json`; the rules below capture what the
 | Install dependencies | `npm i` |
 | Lint, type-check and build | `npm run check` |
 | Build the extension bundle (transpile only) | `npm run build` |
-| Watch build | `npm run build-watch` |
 | Lint sources and tests | `npm run lint` |
 | Lint one file | `npx eslint <file>` |
 | Unit tests (Vitest) | `npm run test` |
-| Unit tests with coverage | `npm run local-test` |
+| Extension-host E2E tests | `npm run test:e2e` |
+| Unit tests with coverage | `npm run test-coverage` |
 | One test file | `npm run test -- tests/backend/base.spec.ts` |
 | Package the extension (`.vsix`) | `npm run package` |
 | Publish to the Marketplace | `npm run publish` |
@@ -136,7 +143,9 @@ VS Code 1.100 or newer, and `engines.vscode` is currently `^1.150.0` to match `@
 `__dirname`. The `typescript` 6.0.3 package remains installed because `typescript-eslint` uses its API.
 
 CI (`.github/workflows/nodejs.yml`) runs on push/pull request to `main` with Node 24.x and 26.x: `npm ci`,
-`npm run check` and `npm test`. Neither the build nor the tests need a JDK.
+`npm run check`, `npm test` and `npm run test:e2e` via `xvfb-run`. `vscode:prepublish` runs `npm run check`,
+`npm test`, `npm run test:e2e` and `npm run bundle:package` before `vsce package`/`publish`. Neither the build nor
+the tests need a JDK.
 
 ---
 

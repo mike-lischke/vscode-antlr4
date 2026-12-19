@@ -2,6 +2,9 @@ out
 node_modules
 generated
 coverage
+.vscode-test
+.vscode-test-out
+.e2e-tmp
 vscode-antlr4-*.vsix
 .antlr
 *.tsbuildinfo

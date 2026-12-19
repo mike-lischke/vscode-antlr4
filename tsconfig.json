@@ -15,6 +15,7 @@
         "skipLibCheck": true,
         "types": [
             "node",
+            "mocha",
         ],
     },
     "compileOnSave": true,

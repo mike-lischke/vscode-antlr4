@@ -4,42 +4,9 @@
         {
             "label": "build",
             "type": "npm",
-            "script": "build-watch",
-            "isBackground": true,
+            "script": "build",
             "group": "build",
-            "problemMatcher": [
-                {
-                    "owner": "typescript",
-                    "source": "ts",
-                    "applyTo": "closedDocuments",
-                    "fileLocation": "relative",
-                    "severity": "error",
-                    "pattern": [
-                        {
-                            "regexp": "^\\s*✘\\s*\\[ERROR\\]\\s*(.+)$",
-                            "message": 1
-                        },
-                        {
-                            "regexp": "^\\s*$"
-                        },
-                        {
-                            "regexp": "^\\s*(.+):(\\d+):(\\d+):$",
-                            "file": 1,
-                            "line": 2,
-                            "column": 3
-                        }
-                    ],
-                    "background": {
-                        "activeOnStart": true,
-                        "beginsPattern": {
-                            "regexp": "\\s*(building|build started)"
-                        },
-                        "endsPattern": {
-                            "regexp": "^built in \\d+ms"
-                        }
-                    }
-                },
-            ]
+            "problemMatcher": []
         },
         {
             "label": "tsc",

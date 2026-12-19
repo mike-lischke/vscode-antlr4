@@ -61,7 +61,9 @@ generation), `antlr4-c3` (symbol tables and code completion) and `antlr-format` 
   Keep webview scripts browser-compatible: no Node.js APIs or runtime `vscode`/`d3` imports, and use `import type` for
   type-only imports.
 - Tests exercise the backend through `AntlrFacade` and `SourceContext` with relative paths from the repository root.
-  Do not start the VS Code extension host, install packages or run `npm run package`/`publish` unless the user asks.
+  The extension-host E2E suite in `tests/e2e/` runs with `npm run test:e2e`; it is part of CI (with `xvfb-run` on
+  Linux) and `vscode:prepublish`, and needs a VS Code download, Electron and a display. Do not start the VS Code
+  extension host, install packages or run `npm run package`/`publish` unless the user asks.
 - If the repository has pre-existing failures unrelated to your change, report them; do not silently fix or hide them.
 
 ## Project conventions

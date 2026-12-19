@@ -18,9 +18,12 @@ conventions from `.github/copilot-instructions.md` and the patterns of the exist
 | Grammar debugger and sentence generation | `tests/backend/debugger.spec.ts`, `sentence-generation.spec.ts` |
 | A reported bug | add a case to `tests/backend/bugs.spec.ts` or a new `tests/backend/<bug>.spec.ts` with its grammar in `tests/backend/test-data/` |
 | Test utilities | `tests/backend/test-helpers.ts` |
+| VS Code activation, commands, providers, formatting, code lenses, generation and webviews | `tests/e2e/extension.test.ts` with fixtures in `tests/e2e/workspace/` |
+| Fixture cleanup and waits in extension-host tests | `tests/e2e/E2eUtils.ts` |
 
-There is no VS Code extension-host test suite: tests cover the VS Code-independent backend and plain data returned by
-the facade. Do not add `vscode` imports to the backend or tests just to make a test compile.
+Backend tests cover the VS Code-independent backend with Vitest and must not import `vscode`. The extension-host suite
+in `tests/e2e/` uses Mocha globals and may import `vscode`; it runs through `npm run test:e2e` with
+`@vscode/test-cli` and needs a VS Code download, Electron and a display (`xvfb-run` on Linux CI).
 
 Never edit temporary test output folders (`generated-general`, `generated-atn`, `generated-debugger`, `.antlr`).
 Change the grammar/fixture or source code instead.
@@ -60,6 +63,7 @@ Change the grammar/fixture or source code instead.
 - Fix all failures in a file; do not leave skipped tests behind without a documented reason.
 - Commands:
   - `npm run test -- tests/backend/base.spec.ts` for one file.
-  - `npm run test` for the full suite, `npm run local-test` with coverage.
+  - `npm run test` for the full unit suite, `npm run test-coverage` with coverage.
+  - `npm run test:e2e` for the extension-host suite (on Linux: `xvfb-run -a npm run test:e2e`).
   - `npm run check` for ESLint, the TypeScript check and the Vite bundle; `npm run build` for the Vite bundle only.
 - Do not run `npm run package`, `npm run publish` or the extension host unless the user asks.

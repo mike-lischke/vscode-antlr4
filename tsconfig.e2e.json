@@ -1,0 +1,15 @@
+{
+    "extends": "./tsconfig.json",
+    "compilerOptions": {
+        "noEmit": false,
+        "outDir": ".vscode-test-out",
+        "rootDir": "tests/e2e",
+        "types": [
+            "node",
+            "mocha"
+        ]
+    },
+    "include": [
+        "tests/e2e/**/*.ts"
+    ]
+}

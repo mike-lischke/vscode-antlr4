@@ -1,0 +1,9 @@
+{
+    "antlr4.generation": {
+        "outputDir": "generated",
+        "language": "TypeScript"
+    },
+    "antlr4.referencesCodeLens.enabled": true,
+    "chat.disableAIFeatures": true,
+    "chat.agent.enabled": false
+}

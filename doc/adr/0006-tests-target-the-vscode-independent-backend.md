@@ -30,23 +30,33 @@ already drives the backend directly with real grammar files.
   random; its assertions use filtering, options or other seed-independent checks instead of exact strings.
 - `src/backend/` never imports `vscode`. That boundary is what keeps the suite runnable without a VS Code instance and
   is enforced in review.
-- `npm run test` is the CI gate and runs without coverage. `npm run local-test` uses the V8 coverage provider with the
-  thresholds inherited from the former Jest configuration; they are currently not met and not enforced in CI.
+- `npm run test` is the CI gate and runs without coverage. `npm run test-coverage` uses the V8 coverage provider with
+  the thresholds inherited from the former Jest configuration and is not enforced in CI.
+- A separate extension-host smoke suite lives in `tests/e2e/` and uses Mocha globals with `@vscode/test-cli` and
+  `@vscode/test-electron` (`npm run test:e2e`). The script builds the extension, compiles the tests with
+  `tsconfig.e2e.json` into `.vscode-test-out/`, opens the fixture workspace `tests/e2e/workspace` in a downloaded
+  stable VS Code and covers activation, commands, diagnostics, providers, formatting, code lenses, generation and
+  webview creation. It is separate from `npm test`, runs in CI (wrapped in `xvfb-run` on Linux) and is part of
+  `vscode:prepublish` during packaging; it needs a VS Code download (`.vscode-test/`), Electron and a display. The
+  runner skips unrelated built-in extensions (Copilot chat, git) and `scripts/RunE2e.ts` filters VS Code platform
+  logs from the test output; tests clean their generated fixture output (`generated/`, `.e2e-tmp/`).
 
 ## Consequences
 
-- The suite runs in a few seconds on every change and needs no VS Code, display, Electron or JDK. Target code
+- The unit suite runs in a few seconds on every change and needs no VS Code, display, Electron or JDK. Target code
   generation runs in-process with antlr-ng ([0010](0010-target-code-generation-uses-antlr-ng.md)).
-- The frontend providers, the debug adapter and the webview scripts have no automated tests; they are verified manually
-  or by review. The only frontend-adjacent coverage is the implicit one through the backend contract.
+- Frontend providers and the main VS Code wiring are covered by the extension-host smoke suite, which runs in CI and
+  before packaging; the debug adapter and the webview scripts still have no automated tests and are verified manually
+  or by review. The backend contract continues to cover their shared logic.
 - The legacy coverage thresholds need a deliberate decision (raise coverage or lower thresholds) before they can become
   a gate.
 - Cleanup discipline is mandatory: leaked grammars or generated folders in one spec affect later specs.
 
 ## Alternatives
 
-- **Run tests in the VS Code extension host (`@vscode/test-electron`).** Enables provider tests, but requires Electron,
-  a display and a much slower loop; not suitable as the default unit suite.
+- **Run the full test suite in the VS Code extension host (`@vscode/test-electron`).** Enables provider tests, but
+  requires Electron, a display and a much slower loop; not suitable as the default unit suite. A small smoke suite is
+  kept separately instead.
 - **Mock the `vscode` module.** The backend avoids the import; mocking would hide boundary violations instead of
   exposing them.
 - **Snapshot tests for graphs and parse trees.** Rejected; snapshots churn with unrelated output changes and hide
