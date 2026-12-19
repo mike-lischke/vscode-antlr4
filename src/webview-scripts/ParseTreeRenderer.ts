@@ -21,15 +21,31 @@ interface IParseTreeRenderNode extends IParseTreeNode {
     childrenBackup?: ParseTreeLayoutNode[];
 }
 
+export interface IParseTreeBounds {
+    minX: number;
+    minY: number;
+    maxX: number;
+    maxY: number;
+}
+
+export interface IParseTreeTransform {
+    x: number;
+    y: number;
+    k: number;
+}
+
 // Type aliases for better handling/reading.
 type ParseTreeLayoutNode = d3.HierarchyPointNode<IParseTreeRenderNode>;
 type ParseTreeSelection = d3.Selection<SVGElement, ParseTreeLayoutNode, SVGElement, IParseTreeRenderNode>;
 
 // The parse tree renderer is used in webviews as a single instance class.
 export class ParseTreeRenderer {
+    private static readonly parseTreePadding = 40;
+    private static readonly minParseTreeScale = 0.01;
+
     private readonly duration = 200;
-    private readonly width = 1000;
-    private readonly height = 1000;
+    private width = 1000;
+    private height = 1000;
 
     private nodeSizeFactor = 1;
     private nodeWidth = 60;
@@ -81,6 +97,32 @@ export class ParseTreeRenderer {
     }
 
     /**
+     * Computes the initial zoom transform that fits a parse tree's bounds into the available viewport.
+     *
+     * @param viewWidth The viewport width.
+     * @param viewHeight The viewport height.
+     * @param bounds The tree bounds in layout coordinates.
+     * @param maxScale The maximum initial scale.
+     *
+     * @returns The transform to place the whole tree inside the viewport.
+     */
+    public static computeTransform(viewWidth: number, viewHeight: number,
+        bounds: IParseTreeBounds, maxScale: number): IParseTreeTransform {
+        const width = Math.max(1, bounds.maxX - bounds.minX);
+        const height = Math.max(1, bounds.maxY - bounds.minY);
+        const availableWidth = Math.max(1, viewWidth - ParseTreeRenderer.parseTreePadding * 2);
+        const availableHeight = Math.max(1, viewHeight - ParseTreeRenderer.parseTreePadding * 2);
+        const scale = Math.max(ParseTreeRenderer.minParseTreeScale,
+            Math.min(maxScale, availableWidth / width, availableHeight / height));
+
+        return {
+            x: (viewWidth - width * scale) / 2 - bounds.minX * scale,
+            y: (viewHeight - height * scale) / 2 - bounds.minY * scale,
+            k: scale,
+        };
+    }
+
+    /**
      * @returns the currently active top level transformation.
      */
     public get transform(): string {
@@ -102,14 +144,6 @@ export class ParseTreeRenderer {
             ...this.data,
             ...data,
         };
-
-        this.svg.call(this.zoom)
-            // eslint-disable-next-line @typescript-eslint/unbound-method
-            .call(this.zoom.transform, d3.zoomIdentity
-                .translate(this.data.initialTranslateX - this.rectW / 2, this.data.initialTranslateY)
-                .scale(this.data.initialScale),
-            )
-            .on("dblclick.zoom", null);
 
         this.nodeWidth = this.data.horizontal ? 60 : 190;
         this.nodeHeight = this.data.horizontal ? 190 : 60;
@@ -133,6 +167,7 @@ export class ParseTreeRenderer {
         this.root.data.y0 = y0;
 
         this.updateLayouts();
+        this.fitTree();
         this.update(this.root);
     }
 
@@ -344,6 +379,52 @@ export class ParseTreeRenderer {
                 this.cluster.nodeSize([this.rectW, this.nodeHeight]);
             }
         }
+    }
+
+    private fitTree(): void {
+        if (!this.data || !this.root) {
+            return;
+        }
+
+        const element = this.svg.node();
+        const measuredWidth = element?.clientWidth ?? 0;
+        const measuredHeight = element?.clientHeight ?? 0;
+        this.width = measuredWidth > 0 ? measuredWidth : 1000;
+        this.height = measuredHeight > 0 ? measuredHeight : 1000;
+        this.svg.attr("viewBox", `0 0 ${this.width} ${this.height}`);
+
+        const horizontal = this.data.horizontal;
+        const rectWidth = (horizontal ? this.nodeHeight : this.nodeWidth) * this.nodeSizeFactor * 0.9;
+        let minX = Number.POSITIVE_INFINITY;
+        let minY = Number.POSITIVE_INFINITY;
+        let maxX = Number.NEGATIVE_INFINITY;
+        let maxY = Number.NEGATIVE_INFINITY;
+        for (const node of this.root.descendants()) {
+            const x = horizontal ? node.y : node.x;
+            const y = horizontal ? node.x : node.y;
+            const width = horizontal ? rectWidth + 160 : rectWidth;
+            const height = horizontal ? this.rectH : this.rectH + 40;
+            minX = Math.min(minX, x);
+            minY = Math.min(minY, y);
+            maxX = Math.max(maxX, x + width);
+            maxY = Math.max(maxY, y + height);
+        }
+
+        const bounds: IParseTreeBounds = {
+            minX: Number.isFinite(minX) ? minX : 0,
+            minY: Number.isFinite(minY) ? minY : 0,
+            maxX: Number.isFinite(maxX) ? maxX : this.width,
+            maxY: Number.isFinite(maxY) ? maxY : this.height,
+        };
+        const transform = ParseTreeRenderer.computeTransform(this.width, this.height, bounds,
+            this.data.initialScale);
+        this.svg.call(this.zoom);
+        this.svg.call((selection) => {
+            this.zoom.transform(selection, d3.zoomIdentity
+                .translate(transform.x, transform.y)
+                .scale(transform.k));
+        });
+        this.svg.on("dblclick.zoom", null);
     }
 
     /**

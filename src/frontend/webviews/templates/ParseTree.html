@@ -54,39 +54,43 @@
         </span>
     </div>
 
-    <svg></svg>
-    <script nonce="__nonce__" type="module">
-        import { ParseTreeRenderer } from "__rendererScriptPath__";
-        import { GraphExport } from "__exportScriptPath__";
+    <div class="workspace">
+        <main class="graphCanvas">
+            <svg></svg>
+            <script nonce="__nonce__" type="module">
+                import { ParseTreeRenderer } from "__rendererScriptPath__";
+                import { GraphExport } from "__exportScriptPath__";
 
-        // Register a listener for data changes.
-        window.addEventListener("message", (event) => {
-            switch (event.data.command) {
-                case "updateParseTreeData": {
-                    parseTreeRenderer.loadNewTree({ parseTreeData: event.data.treeData });
+                // Register a listener for data changes.
+                window.addEventListener("message", (event) => {
+                    switch (event.data.command) {
+                        case "updateParseTreeData": {
+                            parseTreeRenderer.loadNewTree({ parseTreeData: event.data.treeData });
 
-                    break;
-                }
+                            break;
+                        }
 
-                default:
-            }
-        });
+                        default:
+                    }
+                });
 
-        parseTreeRenderer = new ParseTreeRenderer();
-        graphExport = new GraphExport();
+                parseTreeRenderer = new ParseTreeRenderer();
+                graphExport = new GraphExport();
 
-        parseTreeRenderer.loadNewTree({
-            parseTreeData: __parseTreeData__,
-            useCluster: __useCluster__,
-            horizontal: __horizontal__,
-            width: 1000,
-            height: 1000,
-            initialScale: 0.75,
-            initialTranslateX: __initialTranslateX__,
-            initialTranslateY: __initialTranslateY__,
-        });
-        parseTreeRenderer.initSwitches();
-    </script>
+                parseTreeRenderer.loadNewTree({
+                    parseTreeData: __parseTreeData__,
+                    useCluster: __useCluster__,
+                    horizontal: __horizontal__,
+                    width: 1000,
+                    height: 1000,
+                    initialScale: 0.75,
+                    initialTranslateX: __initialTranslateX__,
+                    initialTranslateY: __initialTranslateY__,
+                });
+                parseTreeRenderer.initSwitches();
+            </script>
+        </main>
+    </div>
 </body>
 
 </html>
