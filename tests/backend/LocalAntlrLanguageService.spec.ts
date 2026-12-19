@@ -345,4 +345,57 @@ describe("LocalAntlrLanguageService", () => {
             service.generateSentences(missingUri, "rule", {});
         }).toThrow(`Grammar not available: ${missingUri}`);
     });
+
+    it("Resolves rule definitions across full rules and inside rule bodies", async () => {
+        const source = [
+            "grammar ruleRanges;",
+            "",
+            "start: expression EOF;",
+            "",
+            "expression",
+            "    : NUMBER",
+            "    | ID",
+            "    ;",
+            "",
+            "fragment LETTER: [a-z];",
+            "ID: LETTER+;",
+            "NUMBER: [0-9]+;",
+        ].join("\n");
+        const uri = openGrammar("tests/backend/test-data/ruleRanges.g4", source);
+        const info = await service.getGrammarInfo(uri);
+        const startRule = info.rules.find((rule) => {
+            return rule.name === "start";
+        });
+        expect(startRule?.definition?.text).toBe("start: expression EOF;");
+        expect(startRule?.definition?.range).toEqual({
+            start: { line: 2, character: 0 },
+            end: { line: 2, character: 22 },
+        });
+
+        const expressionRule = info.rules.find((rule) => {
+            return rule.name === "expression";
+        });
+        expect(expressionRule?.definition?.text)
+            .toBe("expression\n    : NUMBER\n    | ID\n    ;");
+        expect(expressionRule?.definition?.range).toEqual({
+            start: { line: 4, character: 0 },
+            end: { line: 7, character: 5 },
+        });
+
+        const fragmentRule = info.rules.find((rule) => {
+            return rule.name === "LETTER";
+        });
+        expect(fragmentRule?.definition?.text).toBe("fragment LETTER: [a-z];");
+        expect(fragmentRule?.definition?.range).toEqual({
+            start: { line: 9, character: 0 },
+            end: { line: 9, character: 23 },
+        });
+
+        expect(await service.getRuleAtPosition(uri, { line: 2, character: 3 }))
+            .toEqual({ name: "start", index: 0 });
+        expect(await service.getRuleAtPosition(uri, { line: 5, character: 6 }))
+            .toEqual({ name: "expression", index: 1 });
+        expect(await service.getRuleAtPosition(uri, { line: 9, character: 3 }))
+            .toMatchObject({ name: "LETTER" });
+    });
 });

@@ -13,7 +13,7 @@ import {
 } from "vscode";
 
 import {
-    DiagnosticSeverity as ServiceDiagnosticSeverity, IDiagnostic, IGenerationOptions, IRange,
+    DiagnosticSeverity as ServiceDiagnosticSeverity, IDiagnostic, IGenerationOptions, IRange, IRuleAtPosition,
 } from "./language-service/api/index.js";
 import { LocalAntlrLanguageService } from "./language-service/LocalAntlrLanguageService.js";
 import { DebugService } from "./backend/DebugService.js";
@@ -171,29 +171,21 @@ export class ExtensionHost {
         // The single RRD diagram command.
         context.subscriptions.push(commands.registerTextEditorCommand("antlr.rrd.singleRule",
             (textEditor: TextEditor, _edit: TextEditorEdit) => {
-                this.diagramProvider.showWebview(textEditor.document.uri, {
-                    title: "RRD: " + path.basename(textEditor.document.fileName),
-                    fullList: false,
-                });
+                void this.showRailroadDiagram(textEditor, false);
             }),
         );
 
         // The full RRD diagram command.
         context.subscriptions.push(commands.registerTextEditorCommand("antlr.rrd.allRules",
             (textEditor: TextEditor, _edit: TextEditorEdit) => {
-                this.diagramProvider.showWebview(textEditor.document.uri, {
-                    title: "RRD: " + path.basename(textEditor.document.fileName),
-                    fullList: true,
-                });
+                void this.showRailroadDiagram(textEditor, true);
             }),
         );
 
         // The ATN graph command.
         context.subscriptions.push(commands.registerTextEditorCommand("antlr.atn.singleRule",
             (textEditor: TextEditor, _edit: TextEditorEdit) => {
-                this.atnGraphProvider.showWebview(textEditor.document.uri, {
-                    title: "ATN: " + path.basename(textEditor.document.fileName),
-                });
+                void this.showATNGraph(textEditor);
             }),
         );
 
@@ -205,8 +197,10 @@ export class ExtensionHost {
         );
 
         // Explicit parser generation.
-        context.subscriptions.push(commands.registerCommand("antlr.generate", async (uri?: Uri) => {
-            const document = uri ? await workspace.openTextDocument(uri) : window.activeTextEditor?.document;
+        context.subscriptions.push(commands.registerCommand("antlr.generate", async (uri?: unknown) => {
+            const document = uri instanceof Uri
+                ? await workspace.openTextDocument(uri)
+                : window.activeTextEditor?.document;
             if (document && FrontendUtils.isGrammarFile(document)) {
                 await this.generateGrammar(document);
             }
@@ -309,10 +303,35 @@ export class ExtensionHost {
         }));
     }
 
-    private async showSentenceGeneration(textEditor: TextEditor): Promise<void> {
+    private async ruleAtCursor(textEditor: TextEditor): Promise<IRuleAtPosition | undefined> {
         const caret = textEditor.selection.active;
-        const ruleAtPosition = await this.service.getRuleAtPosition(textEditor.document.uri.toString(),
+
+        return this.service.getRuleAtPosition(textEditor.document.uri.toString(),
             { line: caret.line, character: caret.character });
+    }
+
+    private async showRailroadDiagram(textEditor: TextEditor, fullList: boolean): Promise<void> {
+        if (!fullList) {
+            const ruleAtPosition = await this.ruleAtCursor(textEditor);
+            this.diagramProvider.setRule(ruleAtPosition?.name, ruleAtPosition?.index);
+        }
+
+        this.diagramProvider.showWebview(textEditor.document.uri, {
+            title: "RRD: " + path.basename(textEditor.document.fileName),
+            fullList,
+        });
+    }
+
+    private async showATNGraph(textEditor: TextEditor): Promise<void> {
+        const ruleAtPosition = await this.ruleAtCursor(textEditor);
+        this.atnGraphProvider.setRule(ruleAtPosition?.name, ruleAtPosition?.index);
+        this.atnGraphProvider.showWebview(textEditor.document.uri, {
+            title: "ATN: " + path.basename(textEditor.document.fileName),
+        });
+    }
+
+    private async showSentenceGeneration(textEditor: TextEditor): Promise<void> {
+        const ruleAtPosition = await this.ruleAtCursor(textEditor);
 
         this.sentenceGenerationProvider.setRule(ruleAtPosition?.name);
         this.sentenceGenerationProvider.showWebview(textEditor.document.uri, {

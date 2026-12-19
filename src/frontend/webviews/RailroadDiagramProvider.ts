@@ -16,6 +16,11 @@ import railroadDiagramFullListTemplate from "./templates/RailroadDiagramFullList
 import railroadDiagramTemplate from "./templates/RailroadDiagram.html?raw";
 
 export class RailroadDiagramProvider extends WebviewProvider {
+    public setRule(ruleName: string | undefined, ruleIndex: number | undefined): void {
+        this.currentRule = ruleName;
+        this.currentRuleIndex = ruleIndex;
+    }
+
     public override async generateContent(webview: Webview, uri: Uri,
         options: IWebviewShowOptions): Promise<string> {
         const fileName = uri.fsPath;
@@ -114,15 +119,14 @@ export class RailroadDiagramProvider extends WebviewProvider {
             { line: caret.line, character: caret.character });
 
         if (ruleAtPosition?.index === undefined) {
+            this.setRule(undefined, undefined);
             super.update(editor);
 
             return;
         }
 
         if (this.currentRule !== ruleAtPosition.name || this.currentRuleIndex !== ruleAtPosition.index || forced) {
-            this.currentRule = ruleAtPosition.name;
-            this.currentRuleIndex = ruleAtPosition.index;
-
+            this.setRule(ruleAtPosition.name, ruleAtPosition.index);
             super.update(editor);
         }
     }

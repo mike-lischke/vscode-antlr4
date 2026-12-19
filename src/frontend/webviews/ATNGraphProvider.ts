@@ -52,6 +52,11 @@ export class ATNGraphProvider extends WebviewProvider {
         }
     }
 
+    public setRule(ruleName: string | undefined, ruleIndex: number | undefined): void {
+        this.currentRule = ruleName;
+        this.currentRuleIndex = ruleIndex;
+    }
+
     public override async generateContent(webview: Webview, uri: Uri): Promise<string> {
         const graphData = await this.prepareRenderData(uri);
 
@@ -173,8 +178,7 @@ export class ATNGraphProvider extends WebviewProvider {
             { line: caret.line, character: caret.character });
 
         if (this.currentRule !== ruleAtPosition?.name || forced) {
-            this.currentRule = ruleAtPosition?.name;
-            this.currentRuleIndex = ruleAtPosition?.index;
+            this.setRule(ruleAtPosition?.name, ruleAtPosition?.index);
             super.update(editor);
         }
     }

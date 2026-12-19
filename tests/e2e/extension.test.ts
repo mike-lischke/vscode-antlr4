@@ -254,21 +254,50 @@ describe("antlr-ng extension integration", () => {
         assert.ok(fs.readFileSync(parserPath, "utf8").includes("export class SampleParser"));
     });
 
+    it("Generates parser files from the active editor without an explicit URI", async () => {
+        await E2eUtils.openGrammar(sampleGrammar);
+        await vscode.commands.executeCommand("antlr.generate");
+
+        assert.ok(fs.existsSync(E2eUtils.fixturePath("generated", "SampleParser.ts")));
+    });
+
     it("Opens the railroad diagram webview for all rules", async () => {
         const document = await E2eUtils.openGrammar(sampleGrammar);
         const editor = await vscode.window.showTextDocument(document);
         editor.selection = new vscode.Selection(2, 3, 2, 3);
 
         await vscode.commands.executeCommand("antlr.rrd.allRules");
-        const tab = await E2eUtils.waitFor("railroad diagram webview tab", () => {
-            return vscode.window.tabGroups.all.flatMap((group) => {
-                return group.tabs;
-            }).find((candidate) => {
-                return candidate.label === "RRD: Sample.g4";
-            });
-        }, () => {
-            return true;
-        });
+        const tab = await E2eUtils.waitForWebviewTab("RRD: Sample.g4");
+        assert.ok(tab.input instanceof vscode.TabInputWebview);
+    });
+
+    it("Opens the single-rule railroad diagram for the rule at the cursor", async () => {
+        const document = await E2eUtils.openGrammar(sampleGrammar);
+        const editor = await vscode.window.showTextDocument(document);
+        editor.selection = new vscode.Selection(5, 6, 5, 6);
+
+        await vscode.commands.executeCommand("antlr.rrd.singleRule");
+        const tab = await E2eUtils.waitForWebviewTab("RRD: Sample.g4");
+        assert.ok(tab.input instanceof vscode.TabInputWebview);
+    });
+
+    it("Opens the ATN graph for the rule at the cursor", async () => {
+        const document = await E2eUtils.openGrammar(sampleGrammar);
+        const editor = await vscode.window.showTextDocument(document);
+        editor.selection = new vscode.Selection(5, 6, 5, 6);
+
+        await vscode.commands.executeCommand("antlr.atn.singleRule");
+        const tab = await E2eUtils.waitForWebviewTab("ATN: Sample.g4");
+        assert.ok(tab.input instanceof vscode.TabInputWebview);
+    });
+
+    it("Opens sentence generation for the rule at the cursor", async () => {
+        const document = await E2eUtils.openGrammar(sampleGrammar);
+        const editor = await vscode.window.showTextDocument(document);
+        editor.selection = new vscode.Selection(5, 6, 5, 6);
+
+        await vscode.commands.executeCommand("antlr.tools.generateSentences");
+        const tab = await E2eUtils.waitForWebviewTab("Sentences: Sample.g4");
         assert.ok(tab.input instanceof vscode.TabInputWebview);
     });
 });

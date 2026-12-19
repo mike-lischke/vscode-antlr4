@@ -121,6 +121,25 @@ export class E2eUtils {
         }
     }
 
+    /**
+     * Waits until a webview tab with the given label is open.
+     *
+     * @param label The expected tab label.
+     *
+     * @returns The open webview tab.
+     */
+    public static waitForWebviewTab(label: string): Promise<vscode.Tab> {
+        return E2eUtils.waitFor(`webview tab ${label}`, () => {
+            return vscode.window.tabGroups.all.flatMap((group) => {
+                return group.tabs;
+            }).find((candidate) => {
+                return candidate.label === label && candidate.input instanceof vscode.TabInputWebview;
+            });
+        }, () => {
+            return true;
+        });
+    }
+
     /** Closes all open webview tabs so panels do not leak between tests. */
     public static async closeWebviewTabs(): Promise<void> {
         const tabs = vscode.window.tabGroups.all.flatMap((group) => {

@@ -5,7 +5,7 @@
 
 import * as path from "node:path";
 
-import type { Grammar } from "@antlr-ng/antlr-ng";
+import type { Grammar, Rule } from "@antlr-ng/antlr-ng";
 import { GrammarAST } from "@antlr-ng/antlr-ng";
 
 import { GrammarType, SymbolKind } from "../api/types.js";
@@ -327,7 +327,7 @@ export class GrammarModelBuilder {
                     kind: SymbolKind.ParserRule,
                     index: rule.index,
                 };
-                const definition = GrammarModelBuilder.ruleDefinition(rule.ast);
+                const definition = GrammarModelBuilder.ruleDefinition(rule);
                 if (definition) {
                     info.definition = definition;
                 }
@@ -352,7 +352,7 @@ export class GrammarModelBuilder {
                 if (rule.mode !== undefined) {
                     info.mode = rule.mode;
                 }
-                const definition = GrammarModelBuilder.ruleDefinition(rule.ast);
+                const definition = GrammarModelBuilder.ruleDefinition(rule);
                 if (definition) {
                     info.definition = definition;
                 }
@@ -385,7 +385,7 @@ export class GrammarModelBuilder {
             if (symbolic) {
                 const rule = lexerGrammar?.rules.get(symbolic);
                 if (rule) {
-                    const definition = GrammarModelBuilder.ruleDefinition(rule.ast);
+                    const definition = GrammarModelBuilder.ruleDefinition(rule);
                     if (definition) {
                         token.definition = definition;
                     }
@@ -398,28 +398,56 @@ export class GrammarModelBuilder {
         return tokens;
     }
 
-    private static ruleDefinition(ast: GrammarAST): IDefinition | undefined {
-        const nameNode = ast.children[0] as GrammarAST | undefined;
-        const token = nameNode?.token;
-        if (!token || token.line < 1) {
+    private static ruleDefinition(rule: Rule): IDefinition | undefined {
+        const nameNode = rule.ast.children[0] as GrammarAST | undefined;
+        const nameTokenIndex = nameNode?.token?.tokenIndex;
+        if (nameTokenIndex === undefined || nameTokenIndex < 0) {
             return undefined;
         }
 
-        const text = ast.getText();
-        const lines = text.split("\n");
-        const startLine = token.line - 1;
-        const startCharacter = Math.max(token.column, 0);
-        const lastLine = lines[lines.length - 1];
+        const tokenStream = rule.g.originalTokenStream;
+        let startIndex = nameTokenIndex;
+        for (const modifier of rule.modifiers ?? []) {
+            const modifierIndex = modifier.token?.tokenIndex;
+            if (modifierIndex !== undefined && modifierIndex >= 0) {
+                startIndex = Math.min(startIndex, modifierIndex);
+            }
+        }
+
+        if (startIndex >= tokenStream.size) {
+            return undefined;
+        }
+
+        const startToken = tokenStream.get(startIndex);
+        if (startToken.line < 1) {
+            return undefined;
+        }
+
+        let endIndex = nameTokenIndex;
+        for (let i = nameTokenIndex + 1; i < tokenStream.size; ++i) {
+            if (tokenStream.get(i).text === ";") {
+                endIndex = i;
+
+                break;
+            }
+        }
+
+        const endToken = tokenStream.get(endIndex);
+        let text = "";
+        for (let i = startIndex; i <= endIndex; ++i) {
+            text += tokenStream.get(i).text ?? "";
+        }
 
         return {
             text,
             range: {
-                start: { line: startLine, character: startCharacter },
+                start: {
+                    line: startToken.line - 1,
+                    character: Math.max(startToken.column, 0),
+                },
                 end: {
-                    line: startLine + Math.max(lines.length - 1, 0),
-                    character: lines.length === 1
-                        ? startCharacter + Array.from(lines[0]).length
-                        : Array.from(lastLine).length,
+                    line: endToken.line - 1,
+                    character: Math.max(endToken.column, 0) + (endToken.text?.length ?? 0),
                 },
             },
         };
