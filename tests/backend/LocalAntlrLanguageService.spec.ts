@@ -122,6 +122,53 @@ describe("LocalAntlrLanguageService", () => {
         }
     });
 
+    it("Invalidates and reanalyzes dependent grammars when a dependency changes", async () => {
+        vi.useFakeTimers();
+        try {
+            const lexerGrammar = "tests/backend/test-data/TLexer.g4";
+            const parserUri = openGrammar(parserGrammar);
+            const lexerUri = openGrammar(lexerGrammar);
+            const analyses: IAnalysisChangedEvent[] = [];
+            const disposable = service.onDidChangeAnalysis((event) => {
+                analyses.push(event);
+            });
+
+            expect((await service.getAnalysisSnapshot(parserUri)).state).toBe("valid");
+            analyses.length = 0;
+
+            const lexerSource = fs.readFileSync(lexerGrammar, "utf8");
+            const brokenSource = lexerSource.replace("Return: 'return';", "Return: MissingRule;");
+            service.didChange({ uri: lexerUri, version: 2 }, [{ text: brokenSource }]);
+            vi.advanceTimersByTime(300);
+
+            expect(analyses.some((event) => {
+                return event.uri === parserUri && event.state === "degraded";
+            })).toBe(true);
+            const brokenSnapshot = await service.getAnalysisSnapshot(parserUri);
+            expect(brokenSnapshot.state).toBe("degraded");
+            expect(brokenSnapshot.parser).toBeUndefined();
+            expect((await service.getDiagnostics(lexerUri)).some((diagnostic) => {
+                return diagnostic.severity === DiagnosticSeverity.Error;
+            })).toBe(true);
+
+            analyses.length = 0;
+            service.didChange({ uri: lexerUri, version: 3 }, [{ text: lexerSource }]);
+            vi.advanceTimersByTime(300);
+
+            expect(analyses.some((event) => {
+                return event.uri === parserUri && event.state === "valid";
+            })).toBe(true);
+            const fixedSnapshot = await service.getAnalysisSnapshot(parserUri);
+            expect(fixedSnapshot.state).toBe("valid");
+            expect(fixedSnapshot.parser?.ruleNames).toEqual(expect.arrayContaining(["main"]));
+            expect(await service.getDiagnostics(lexerUri)).toEqual([]);
+
+            disposable.dispose();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it("Maps antlr-ng diagnostics to 0-based LSP diagnostics and fires events", async () => {
         const outputDir = "generated-language-service-diagnostics";
         const uri = openGrammar(tGrammar);

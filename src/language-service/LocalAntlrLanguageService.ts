@@ -64,6 +64,8 @@ export class LocalAntlrLanguageService implements IAntlrLanguageService {
         },
     );
     private readonly affectedAnalysisFiles = new Map<string, Set<string>>();
+    private readonly dependenciesByDocument = new Map<string, Set<string>>();
+    private readonly dependentAnalyses = new Map<string, Set<string>>();
 
     private readonly grammarBackend: IGrammarBackend | undefined;
     private baseDir: string;
@@ -111,6 +113,18 @@ export class LocalAntlrLanguageService implements IAntlrLanguageService {
         return afterStart && beforeEnd;
     }
 
+    private static stateForEntry(entry: IAnalysisEntry<IGrammarAnalysis>): AnalysisState {
+        for (const diagnostics of entry.diagnosticsByFile.values()) {
+            if (diagnostics.some((diagnostic) => {
+                return diagnostic.severity === DiagnosticSeverity.Error;
+            })) {
+                return "degraded";
+            }
+        }
+
+        return "valid";
+    }
+
     public get onDidChangeDiagnostics(): IEvent<IDiagnosticsChangedEvent> {
         return this.diagnosticsEmitter.event;
     }
@@ -131,6 +145,9 @@ export class LocalAntlrLanguageService implements IAntlrLanguageService {
 
         this.grammarBackend?.initialize(this.baseDir, this.importDir);
         this.scheduler.clear();
+        this.affectedAnalysisFiles.clear();
+        this.dependenciesByDocument.clear();
+        this.dependentAnalyses.clear();
 
         return Promise.resolve({ capabilities: { generation: true } });
     }
@@ -158,6 +175,8 @@ export class LocalAntlrLanguageService implements IAntlrLanguageService {
         this.disposed = true;
         this.scheduler.dispose();
         this.affectedAnalysisFiles.clear();
+        this.dependenciesByDocument.clear();
+        this.dependentAnalyses.clear();
 
         for (const document of this.documentStore.all()) {
             this.grammarBackend?.releaseGrammar(this.pathFor(document.uri));
@@ -177,6 +196,7 @@ export class LocalAntlrLanguageService implements IAntlrLanguageService {
         const filePath = this.pathFor(document.uri);
         this.grammarBackend?.loadGrammar(filePath, document.text);
         this.scheduler.analyze(this.createAnalysisJob(document.uri, document.version, filePath));
+        this.invalidateDependents(filePath, document.uri);
     }
 
     public didChange(document: IVersionedTextDocumentIdentifier,
@@ -185,6 +205,7 @@ export class LocalAntlrLanguageService implements IAntlrLanguageService {
         const filePath = this.pathFor(document.uri);
         this.grammarBackend?.setText(filePath, updated.text);
         this.scheduler.schedule(this.createAnalysisJob(document.uri, document.version, filePath));
+        this.invalidateDependents(filePath, document.uri);
     }
 
     public didClose(document: ITextDocumentIdentifier): void {
@@ -197,7 +218,9 @@ export class LocalAntlrLanguageService implements IAntlrLanguageService {
 
         this.scheduler.remove(document.uri);
         this.affectedAnalysisFiles.delete(document.uri);
+        this.removeAnalysisDependencies(document.uri);
         this.documentStore.close(document.uri);
+        this.invalidateDependents(filePath, document.uri);
         this.diagnosticsEmitter.fire({ uri: document.uri, diagnostics: [] });
         this.analysisEmitter.fire({ uri: document.uri, state: "degraded" });
     }
@@ -249,9 +272,7 @@ export class LocalAntlrLanguageService implements IAntlrLanguageService {
         const grammarInfo = this.buildGrammarInfo(uri, model);
         const diagnostics = entry?.diagnostics ?? [];
         this.throwIfCancelled(token);
-        const state: AnalysisState = diagnostics.some((response) => {
-            return response.severity === DiagnosticSeverity.Error;
-        }) ? "degraded" : "valid";
+        const state = entry ? LocalAntlrLanguageService.stateForEntry(entry) : "valid";
 
         const snapshot: IAnalysisSnapshot = { uri, state, grammarInfo, diagnostics };
         if (version !== undefined) {
@@ -698,15 +719,119 @@ export class LocalAntlrLanguageService implements IAntlrLanguageService {
             published.add(fileName);
         }
         this.affectedAnalysisFiles.set(entry.uri, published);
+        this.updateAnalysisDependencies(entry.uri, this.analysisDependencies(entry));
 
-        const state: AnalysisState = entry.diagnostics.some((diagnostic) => {
-            return diagnostic.severity === DiagnosticSeverity.Error;
-        }) ? "degraded" : "valid";
-        const event: IAnalysisChangedEvent = { uri: entry.uri, state };
+        const event: IAnalysisChangedEvent = {
+            uri: entry.uri,
+            state: LocalAntlrLanguageService.stateForEntry(entry),
+        };
         if (entry.version !== undefined) {
             event.version = entry.version;
         }
         this.analysisEmitter.fire(event);
+    }
+
+    private analysisDependencies(entry: IAnalysisEntry<IGrammarAnalysis>): Set<string> {
+        const result = new Set<string>();
+        const target = path.resolve(this.baseDir, entry.fileName);
+        const model = entry.result?.models.get(target);
+        const backend = this.grammarBackend;
+        let dependencies: string[];
+        if (model) {
+            dependencies = model.dependencyFiles;
+        } else if (backend?.hasGrammar(entry.fileName)) {
+            dependencies = backend.getDependencies(entry.fileName);
+        } else {
+            dependencies = [];
+        }
+
+        for (const dependency of dependencies) {
+            const normalized = path.resolve(this.baseDir, dependency);
+            if (normalized !== target) {
+                result.add(normalized);
+            }
+        }
+
+        return result;
+    }
+
+    private updateAnalysisDependencies(uri: string, dependencies: Set<string>): void {
+        const previous = this.dependenciesByDocument.get(uri);
+        if (previous) {
+            for (const dependency of previous) {
+                if (!dependencies.has(dependency)) {
+                    this.removeDependent(dependency, uri);
+                }
+            }
+        }
+
+        for (const dependency of dependencies) {
+            let dependents = this.dependentAnalyses.get(dependency);
+            if (!dependents) {
+                dependents = new Set<string>();
+                this.dependentAnalyses.set(dependency, dependents);
+            }
+            dependents.add(uri);
+        }
+
+        if (dependencies.size > 0) {
+            this.dependenciesByDocument.set(uri, dependencies);
+        } else {
+            this.dependenciesByDocument.delete(uri);
+        }
+    }
+
+    private removeAnalysisDependencies(uri: string): void {
+        const dependencies = this.dependenciesByDocument.get(uri);
+        if (!dependencies) {
+            return;
+        }
+
+        for (const dependency of dependencies) {
+            this.removeDependent(dependency, uri);
+        }
+        this.dependenciesByDocument.delete(uri);
+    }
+
+    private removeDependent(fileName: string, uri: string): void {
+        const dependents = this.dependentAnalyses.get(fileName);
+        if (!dependents) {
+            return;
+        }
+
+        dependents.delete(uri);
+        if (dependents.size === 0) {
+            this.dependentAnalyses.delete(fileName);
+        }
+    }
+
+    private invalidateDependents(fileName: string, exceptUri: string): void {
+        const pending = [path.resolve(this.baseDir, fileName)];
+        const affectedUris = new Set<string>();
+        while (pending.length > 0) {
+            const current = pending.pop()!;
+            const dependents = this.dependentAnalyses.get(current);
+            if (!dependents) {
+                continue;
+            }
+
+            for (const uri of [...dependents]) {
+                if (uri === exceptUri || affectedUris.has(uri)) {
+                    continue;
+                }
+
+                affectedUris.add(uri);
+                pending.push(path.resolve(this.baseDir, this.pathFor(uri)));
+            }
+        }
+
+        for (const uri of affectedUris) {
+            this.scheduler.remove(uri);
+            const document = this.documentStore.get(uri);
+            if (document) {
+                this.scheduler.schedule(this.createAnalysisJob(uri, document.version, this.pathFor(uri)));
+            }
+        }
     }
 
     private modelFor(entry: IAnalysisEntry<IGrammarAnalysis> | undefined, uri: string): IGrammarModel | undefined {

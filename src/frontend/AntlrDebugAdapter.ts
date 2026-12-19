@@ -20,7 +20,9 @@ import type { IDebugService } from "../backend/DebugService.js";
 import { ParseTreeProvider } from "./webviews/ParseTreeProvider.js";
 import { DebugInputProvider } from "./webviews/DebugInputProvider.js";
 import { DiagnosticSeverity } from "../language-service/api/index.js";
-import type { IAnalysisSnapshot, IAntlrLanguageService } from "../language-service/api/index.js";
+import type {
+    IAnalysisSnapshot, IAntlrLanguageService, IDiagnostic,
+} from "../language-service/api/index.js";
 import { IParseTreeNode } from "../types.js";
 import { Semaphore } from "./Semaphore.js";
 
@@ -189,20 +191,29 @@ export class AntlrDebugAdapter extends DebugSession {
         this.loadedGrammar = args.grammar;
 
         const grammarUri = Uri.file(args.grammar).toString();
-        void this.languageService.getDiagnostics(grammarUri).then(async (diagnostics) => {
-            if (diagnostics.some((diagnostic) => {
-                return diagnostic.severity === DiagnosticSeverity.Error;
-            })) {
+        void this.languageService.getAnalysisSnapshot(grammarUri).then(async (snapshot) => {
+            if (snapshot.state === "degraded") {
+                const details = await this.collectErrorDiagnostics(grammarUri);
                 this.releaseGrammar();
                 this.sendErrorResponse(response, {
                     id: 1,
-                    format: "Could not launch debug session: the grammar contains issues.",
+                    format: "Could not launch debug session: the grammar contains errors." +
+                        (details.length > 0 ? "\n\n" + details.join("\n") : ""),
                 });
 
                 return;
             }
 
-            const snapshot = await this.languageService.getAnalysisSnapshot(grammarUri);
+            if (!snapshot.lexer && !snapshot.parser) {
+                this.releaseGrammar();
+                this.sendErrorResponse(response, {
+                    id: 1,
+                    format: "Could not launch debug session: no interpreter data is available for this grammar.",
+                });
+
+                return;
+            }
+
             this.continueLaunch(response, args, snapshot);
         });
     }
@@ -652,6 +663,43 @@ export class AntlrDebugAdapter extends DebugSession {
     }
 
     //---- helpers
+
+    private async collectErrorDiagnostics(grammarUri: string): Promise<string[]> {
+        const result: string[] = [];
+        const seen = new Set<string>();
+        const pending = [grammarUri];
+        while (pending.length > 0) {
+            const uri = pending.pop()!;
+            if (seen.has(uri)) {
+                continue;
+            }
+            seen.add(uri);
+
+            const diagnostics = await this.languageService.getDiagnostics(uri);
+            for (const diagnostic of diagnostics) {
+                if (diagnostic.severity === DiagnosticSeverity.Error) {
+                    result.push(this.formatDiagnostic(uri, diagnostic));
+                }
+            }
+
+            for (const dependency of await this.languageService.getDependencies(uri)) {
+                if (!seen.has(dependency)) {
+                    pending.push(dependency);
+                }
+            }
+        }
+
+        return result;
+    }
+
+    private formatDiagnostic(uri: string, diagnostic: IDiagnostic): string {
+        const filePath = Uri.parse(uri).fsPath;
+        const displayPath = this.folder ? path.relative(this.folder.uri.fsPath, filePath) : filePath;
+        const line = diagnostic.range.start.line + 1;
+        const column = diagnostic.range.start.character + 1;
+
+        return `${displayPath.length > 0 ? displayPath : filePath}:${line}:${column} ${diagnostic.message}`;
+    }
 
     private releaseGrammar(): void {
         if (this.loadedGrammar) {
