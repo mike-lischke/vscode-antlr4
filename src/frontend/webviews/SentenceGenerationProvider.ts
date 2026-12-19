@@ -27,6 +27,10 @@ interface ISentenceGenerationInitialData {
 }
 
 export class SentenceGenerationProvider extends WebviewProvider {
+    protected override get webviewKind(): string {
+        return "sentences";
+    }
+
     public setRule(ruleName: string | undefined): void {
         this.currentRule = ruleName;
     }
@@ -34,11 +38,12 @@ export class SentenceGenerationProvider extends WebviewProvider {
     public override async generateContent(webview: Webview, uri: Uri,
         _options: IWebviewShowOptions): Promise<string> {
         const filePath = uri.fsPath;
+        const currentRule = this.currentRule;
         const rules = await this.collectRules(uri.toString());
         const initialData: ISentenceGenerationInitialData = {
             filePath,
             rules,
-            selectedRule: this.selectRule(rules, this.currentRule),
+            selectedRule: this.selectRule(rules, currentRule),
             options: this.loadOptions(filePath),
             defaults: defaultSentenceGenerationOptions,
         };
@@ -79,13 +84,14 @@ export class SentenceGenerationProvider extends WebviewProvider {
 
     protected override async updateContent(uri: Uri): Promise<boolean> {
         const filePath = uri.fsPath;
+        const currentRule = this.currentRule;
         const rules = await this.collectRules(uri.toString());
 
         return this.sendMessage(uri, {
             command: "updateGrammar",
             filePath,
             rules,
-            selectedRule: this.selectRule(rules, this.currentRule),
+            selectedRule: this.selectRule(rules, currentRule),
         });
     }
 

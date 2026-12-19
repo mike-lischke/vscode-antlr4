@@ -16,6 +16,10 @@ import railroadDiagramFullListTemplate from "./templates/RailroadDiagramFullList
 import railroadDiagramTemplate from "./templates/RailroadDiagram.html?raw";
 
 export class RailroadDiagramProvider extends WebviewProvider {
+    protected override get webviewKind(): string {
+        return "rrd";
+    }
+
     public setRule(ruleName: string | undefined, ruleIndex: number | undefined): void {
         this.currentRule = ruleName;
         this.currentRuleIndex = ruleIndex;
@@ -30,14 +34,11 @@ export class RailroadDiagramProvider extends WebviewProvider {
 
         const currentRule = this.currentRule;
         const currentRuleIndex = this.currentRuleIndex;
-        if (!currentRule || currentRuleIndex === undefined) {
-            return this.fillHtmlTemplate(railroadDiagramEmptyTemplate, {
-                contentSecurityPolicy,
-            });
-        }
 
         const basePath = FrontendUtils.getOutPath("", this.context, webview) + "/";
         const rendererScriptPath = FrontendUtils.getOutPath("webview-scripts/RailroadDiagramRenderer.mjs", this.context,
+            webview);
+        const minimapScriptPath = FrontendUtils.getOutPath("webview-scripts/RailroadMinimap.mjs", this.context,
             webview);
         const exportScriptPath = FrontendUtils.getOutPath("webview-scripts/GraphExport.mjs", this.context,
             webview);
@@ -53,6 +54,7 @@ export class RailroadDiagramProvider extends WebviewProvider {
             graphLibPath,
             grammarName: this.escapeHtml(basename(fileName)),
             rendererScriptPath,
+            minimapScriptPath,
             exportScriptPath,
         };
 
@@ -85,6 +87,12 @@ export class RailroadDiagramProvider extends WebviewProvider {
             });
         }
 
+        if (!currentRule || currentRuleIndex === undefined) {
+            return this.fillHtmlTemplate(railroadDiagramEmptyTemplate, {
+                contentSecurityPolicy,
+            });
+        }
+
         const result = await this.service.getRailroadDiagram(uri.toString(), currentRule,
             { stripNamePart, wrapAfter });
 
@@ -112,8 +120,17 @@ export class RailroadDiagramProvider extends WebviewProvider {
     }
 
     private async updateForEditor(editor: TextEditor, forced: boolean): Promise<void> {
-        // Keep track of the currently selected rule in the given editor and trigger a visual update
-        // if the ATN graph is currently visible.
+        // The full diagram list does not depend on the caret position, so caret moves must not rebuild it.
+        if (this.getWebviewOptions(editor.document.uri)?.fullList) {
+            if (forced) {
+                super.update(editor);
+            }
+
+            return;
+        }
+
+        // Keep track of the currently selected rule in the given editor and update an open single-rule
+        // diagram when the rule changes.
         const caret = editor.selection.active;
         const ruleAtPosition = await this.service.getRuleAtPosition(editor.document.uri.toString(),
             { line: caret.line, character: caret.character });

@@ -5,9 +5,12 @@
 
 import { describe, expect, it } from "vitest";
 
+import { railroadNodeHeight } from "../../src/webview-scripts/RailroadDiagramLayout.js";
 import {
     computeInitialDiagramTransform, computeInlineDiagramLayout,
 } from "../../src/webview-scripts/RailroadDiagramRenderer.js";
+
+const minimumScale = 14 / railroadNodeHeight;
 
 describe("Railroad Diagram Renderer", () => {
     it("keeps small diagrams at their natural size and centers them", () => {
@@ -18,28 +21,25 @@ describe("Railroad Diagram Renderer", () => {
         });
     });
 
-    it("caps wide diagrams at the maximum initial width", () => {
-        expect(computeInitialDiagramTransform(1200, 800, 4000, 500)).toEqual({
-            x: 100,
-            y: 337.5,
-            k: 0.25,
-        });
+    it("keeps nodes at the minimum size for wide diagrams", () => {
+        const transform = computeInitialDiagramTransform(1200, 800, 4000, 500);
+        expect(transform.k).toBeCloseTo(minimumScale);
+        expect(transform.x).toBe(0);
+        expect(transform.y).toBeCloseTo(2650 / 11);
     });
 
-    it("caps tall diagrams at the maximum initial height", () => {
-        expect(computeInitialDiagramTransform(1200, 800, 400, 2000)).toEqual({
-            x: 530,
-            y: 50,
-            k: 0.35,
-        });
+    it("keeps nodes at the minimum size for tall diagrams", () => {
+        const transform = computeInitialDiagramTransform(1200, 800, 400, 2000);
+        expect(transform.k).toBeCloseTo(minimumScale);
+        expect(transform.x).toBeCloseTo(5200 / 11);
+        expect(transform.y).toBe(0);
     });
 
-    it("fits into a smaller viewport with padding", () => {
-        expect(computeInitialDiagramTransform(500, 400, 1000, 500)).toEqual({
-            x: 40,
-            y: 95,
-            k: 0.42,
-        });
+    it("keeps nodes at the minimum size in a smaller viewport", () => {
+        const transform = computeInitialDiagramTransform(500, 400, 1000, 500);
+        expect(transform.k).toBeCloseTo(minimumScale);
+        expect(transform.x).toBe(0);
+        expect(transform.y).toBeCloseTo(450 / 11);
     });
 
     it("allocates at least the minimum height for small inline diagrams", () => {
@@ -53,14 +53,11 @@ describe("Railroad Diagram Renderer", () => {
         });
     });
 
-    it("sizes inline diagram hosts from the diagram dimensions", () => {
-        expect(computeInlineDiagramLayout(1000, 2000, 500)).toEqual({
-            height: 298,
-            transform: {
-                x: 0,
-                y: 24,
-                k: 0.5,
-            },
-        });
+    it("grows inline diagram hosts when nodes would become too small", () => {
+        const layout = computeInlineDiagramLayout(1000, 2000, 500);
+        expect(layout.height).toBeCloseTo(4028 / 11);
+        expect(layout.transform.x).toBe(0);
+        expect(layout.transform.y).toBe(24);
+        expect(layout.transform.k).toBeCloseTo(minimumScale);
     });
 });

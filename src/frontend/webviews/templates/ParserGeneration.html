@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<!--
+ * Copyright (c) Mike Lischke. All rights reserved.
+ * Licensed under the MIT License. See License.txt in the project root for license information.
+ -->
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    __contentSecurityPolicy__
+    __styles__
+</head>
+
+<body class="parserGenerationBody">
+    <section class="parserGenerationDialog" aria-labelledby="grammarName">
+        <header class="parserGenerationHeader">
+            <div class="parserGenerationHeaderMain">
+                <span class="parserGenerationHeaderIcon" aria-hidden="true">
+                    <svg viewBox="0 0 16 16">
+                        <path d="M5.5 4 2 8l3.5 4M10.5 4 14 8l-3.5 4M9 3l-2 10" />
+                    </svg>
+                </span>
+                <div class="parserGenerationHeaderText">
+                    <span class="parserGenerationHeaderLabel">Grammar</span>
+                    <h1 id="grammarName" class="parserGenerationGrammarName">No grammar selected</h1>
+                </div>
+            </div>
+            <button id="resetDefaultsButton" class="parserGenerationSecondaryButton" type="button"
+                title="Restore the default generation settings" disabled>
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M3 6a5.5 5.5 0 1 1 .8 5M3 3v3h3" />
+                </svg>
+                <span>Defaults</span>
+            </button>
+        </header>
+
+        <div id="emptyState" class="parserGenerationEmptyState">
+            Open a grammar file to configure parser generation.
+        </div>
+
+        <form id="generationForm" class="parserGenerationForm" novalidate hidden>
+            <div class="parserGenerationContent">
+                <div class="parserGenerationRow">
+                    <label class="parserGenerationField">
+                        <span>Target language</span>
+                        <select id="languageSelect" name="targetLanguage">
+                            <option value="">From grammar (default)</option>
+                        </select>
+                    </label>
+                    <label class="parserGenerationField">
+                        <span>Package / namespace</span>
+                        <input id="packageInput" name="packageNamespace" type="text" spellcheck="false"
+                            placeholder="Optional" autocomplete="off">
+                    </label>
+                </div>
+
+                <div class="parserGenerationDirectoryList">
+                    <div class="parserGenerationField">
+                        <label for="outputDirInput">Output directory</label>
+                        <div class="parserGenerationInputRow">
+                            <input id="outputDirInput" class="parserGenerationMonoInput" name="outputDirectory"
+                                type="text" spellcheck="false" placeholder="Defaults to the grammar folder"
+                                autocomplete="off">
+                            <button id="browseOutputDirButton" class="parserGenerationSecondaryButton" type="button"
+                                title="Select output directory">
+                                Browse…
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="parserGenerationField">
+                        <label for="importDirInput">Import directory</label>
+                        <div class="parserGenerationInputRow">
+                            <input id="importDirInput" class="parserGenerationMonoInput" name="importDirectory"
+                                type="text" spellcheck="false" placeholder="Defaults to the grammar folder"
+                                autocomplete="off">
+                            <button id="browseImportDirButton" class="parserGenerationSecondaryButton" type="button"
+                                title="Select import directory">
+                                Browse…
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <fieldset class="parserGenerationCheckboxGroup">
+                    <legend class="parserGenerationSrOnly">Generation options</legend>
+                    <label class="parserGenerationCheckboxLabel">
+                        <input id="listenersInput" type="checkbox" name="options" value="listeners">
+                        <span>Generate listeners</span>
+                    </label>
+                    <label class="parserGenerationCheckboxLabel">
+                        <input id="visitorsInput" type="checkbox" name="options" value="visitors">
+                        <span>Generate visitors</span>
+                    </label>
+                </fieldset>
+            </div>
+
+            <footer class="parserGenerationFooter">
+                <div id="statusMessage" class="parserGenerationStatus" role="status" aria-live="polite">
+                    <span id="statusSuccessIcon" class="parserGenerationStatusIcon" aria-hidden="true" hidden>
+                        <svg viewBox="0 0 16 16">
+                            <circle cx="8" cy="8" r="6" />
+                            <path d="m5.5 8.2 1.7 1.7 3.4-3.6" />
+                        </svg>
+                    </span>
+                    <span id="statusErrorIcon" class="parserGenerationStatusIcon" aria-hidden="true" hidden>
+                        <svg viewBox="0 0 16 16">
+                            <circle cx="8" cy="8" r="6" />
+                            <path d="M8 5v3.5M8 11h.01" />
+                        </svg>
+                    </span>
+                    <span id="statusText" class="parserGenerationStatusText"></span>
+                </div>
+                <div class="parserGenerationActions">
+                    <button id="generateButton" class="parserGenerationPrimaryButton" type="submit" disabled>
+                        Generate
+                    </button>
+                </div>
+            </footer>
+        </form>
+    </section>
+
+    <script nonce="__nonce__" type="module">
+        import { ParserGenerationRenderer } from "__rendererScriptPath__";
+
+        const vscode = acquireVsCodeApi();
+        new ParserGenerationRenderer(vscode, __initialData__);
+    </script>
+</body>
+
+</html>

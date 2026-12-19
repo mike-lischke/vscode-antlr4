@@ -82,9 +82,26 @@ export class GraphExport {
                 e.parentNode?.removeChild(e);
             });
 
+            workDocument.querySelectorAll(".rrdMinimapViewport").forEach((e) => {
+                e.parentNode?.removeChild(e);
+            });
+
+            // The exported page has no viewport rectangle, so the minimap shows its entries from the top and
+            // can be scrolled independently.
+            workDocument.querySelectorAll<HTMLElement>(".rrdMinimapContent").forEach((e) => {
+                e.style.transform = "";
+            });
+
             workDocument.querySelectorAll("link").forEach((e) => {
                 e.href = e.href.replace(/^.*[\\/]/, "");
             });
+
+            // Exported pages use local stylesheet copies and fragment links, so the webview base URL must not
+            // leak into them. The class also compensates for the removed graph header.
+            workDocument.querySelectorAll("base").forEach((e) => {
+                e.parentNode?.removeChild(e);
+            });
+            workDocument.body.classList.add("graphExport");
 
             const html = workDocument.querySelectorAll("html")[0];
             const args = { command: "saveHTML", name, type, html: html.outerHTML };

@@ -24,6 +24,15 @@ The ATN graph meanwhile uses its own TypeScript layout and renderer modules in `
   `misc/railroad-diagrams.js` was removed.
 - Wrapping (`antlr4.rrd.wrapAfter`) remains a backend model decision, and the wrapped flag continues to select
   left alignment instead of centered alignment.
+- The initial diagram scale never shrinks nodes below 14px. Diagrams that do not fit at that scale start at the
+  minimum node size, aligned top-left, and are panned or zoomed instead of being fitted completely.
+- Zooming an inline diagram in the full-list view with the mouse wheel requires Ctrl/Cmd, so a plain wheel scrolls
+  the diagram list.
+- The full-list RRD view renders a minimap from the same layout primitives in `RailroadMinimap.ts`. Minimap entries
+  keep their natural size and the overview scrolls in sync with the diagram list. A gray viewport rectangle covers
+  the part of the overview that corresponds to the visible list content; dragging the rectangle or using the mouse
+  wheel over the minimap scrolls the list. Minimap entries are anchor links and real SVG DOM, so the exported HTML
+  page keeps a navigable minimap without requiring scripts.
 
 ## Consequences
 

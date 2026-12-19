@@ -243,22 +243,63 @@ describe("antlr-ng extension integration", () => {
         assert.deepStrictEqual(lensLines, [2, 4, 10, 11, 12, 13]);
     });
 
-    it("Generates parser files through the antlr.generate command", async () => {
-        const document = await E2eUtils.openGrammar(sampleGrammar);
-        await vscode.commands.executeCommand("antlr.generate", document.uri);
+    it("Opens the parser generation view without generating immediately", async () => {
+        const grammarPath = E2eUtils.createTempGrammar("ViewOpen", [
+            "options {",
+            "    language = TypeScript;",
+            "}",
+            "",
+        ]);
+        const document = await E2eUtils.openResource(vscode.Uri.file(grammarPath));
+        try {
+            await vscode.commands.executeCommand("antlr.generate", document.uri);
 
-        const parserPath = E2eUtils.fixturePath("generated", "SampleParser.ts");
-        const lexerPath = E2eUtils.fixturePath("generated", "SampleLexer.ts");
-        assert.ok(fs.existsSync(parserPath), "Expected generated parser file");
-        assert.ok(fs.existsSync(lexerPath), "Expected generated lexer file");
-        assert.ok(fs.readFileSync(parserPath, "utf8").includes("export class SampleParser"));
+            assert.strictEqual(fs.existsSync(E2eUtils.fixturePath(".e2e-tmp", "ViewOpenParser.ts")), false);
+        } finally {
+            await E2eUtils.closeDocument(document);
+            E2eUtils.removeFixturePath(".e2e-tmp");
+        }
+    });
+
+    it("Generates parser files through the parser generation command", async () => {
+        const grammarPath = E2eUtils.createTempGrammar("CommandGenerate", [
+            "options {",
+            "    language = TypeScript;",
+            "}",
+            "",
+        ]);
+        const document = await E2eUtils.openResource(vscode.Uri.file(grammarPath));
+        try {
+            await vscode.commands.executeCommand("antlr.generate", document.uri);
+            await vscode.commands.executeCommand("antlr.parserGeneration.generate", document.uri);
+
+            const parserPath = E2eUtils.fixturePath(".e2e-tmp", "CommandGenerateParser.ts");
+            const lexerPath = E2eUtils.fixturePath(".e2e-tmp", "CommandGenerateLexer.ts");
+            assert.ok(fs.existsSync(parserPath), "Expected generated parser file");
+            assert.ok(fs.existsSync(lexerPath), "Expected generated lexer file");
+            assert.ok(fs.readFileSync(parserPath, "utf8").includes("export class CommandGenerateParser"));
+        } finally {
+            await E2eUtils.closeDocument(document);
+            E2eUtils.removeFixturePath(".e2e-tmp");
+        }
     });
 
     it("Generates parser files from the active editor without an explicit URI", async () => {
-        await E2eUtils.openGrammar(sampleGrammar);
-        await vscode.commands.executeCommand("antlr.generate");
+        const grammarPath = E2eUtils.createTempGrammar("ActiveGenerate", [
+            "options {",
+            "    language = TypeScript;",
+            "}",
+            "",
+        ]);
+        const document = await E2eUtils.openResource(vscode.Uri.file(grammarPath));
+        try {
+            await vscode.commands.executeCommand("antlr.parserGeneration.generate");
 
-        assert.ok(fs.existsSync(E2eUtils.fixturePath("generated", "SampleParser.ts")));
+            assert.ok(fs.existsSync(E2eUtils.fixturePath(".e2e-tmp", "ActiveGenerateParser.ts")));
+        } finally {
+            await E2eUtils.closeDocument(document);
+            E2eUtils.removeFixturePath(".e2e-tmp");
+        }
     });
 
     it("Opens the railroad diagram webview for all rules", async () => {
@@ -269,6 +310,52 @@ describe("antlr-ng extension integration", () => {
         await vscode.commands.executeCommand("antlr.rrd.allRules");
         const tab = await E2eUtils.waitForWebviewTab("RRD: Sample.g4");
         assert.ok(tab.input instanceof vscode.TabInputWebview);
+    });
+
+    it("Closes webviews when a grammar closes and restores them when it is reopened", async () => {
+        const temporaryDirectory = E2eUtils.fixturePath(".e2e-tmp");
+        fs.mkdirSync(temporaryDirectory, { recursive: true });
+        const grammarPath = path.join(temporaryDirectory, "CloseRestore.g4");
+        fs.writeFileSync(grammarPath, [
+            "grammar CloseRestore;",
+            "",
+            "start: ID;",
+            "ID: [a-z]+;",
+            "WS: [ \\t\\r\\n]+ -> skip;",
+            "",
+        ].join("\n"), "utf8");
+
+        try {
+            const uri = vscode.Uri.file(grammarPath);
+            await vscode.commands.executeCommand("vscode.open", uri);
+            const editor = vscode.window.activeTextEditor;
+            assert.ok(editor, "Expected the grammar editor to be active");
+            const document = editor.document;
+            assert.strictEqual(document.languageId, "antlr");
+            editor.selection = new vscode.Selection(2, 3, 2, 3);
+
+            await vscode.commands.executeCommand("antlr.rrd.allRules");
+            const tab = await E2eUtils.waitForWebviewTab("RRD: CloseRestore.g4");
+            assert.ok(tab.input instanceof vscode.TabInputWebview);
+
+            await E2eUtils.closeDocument(document);
+            await E2eUtils.waitFor("webview tab to close", () => {
+                return vscode.window.tabGroups.all.flatMap((group) => {
+                    return group.tabs;
+                }).filter((candidate) => {
+                    return candidate.label === "RRD: CloseRestore.g4"
+                        && candidate.input instanceof vscode.TabInputWebview;
+                }).length;
+            }, (count) => {
+                return count === 0;
+            });
+
+            await vscode.commands.executeCommand("vscode.open", uri);
+            const restoredTab = await E2eUtils.waitForWebviewTab("RRD: CloseRestore.g4");
+            assert.ok(restoredTab.input instanceof vscode.TabInputWebview);
+        } finally {
+            E2eUtils.removeFixturePath(".e2e-tmp");
+        }
     });
 
     it("Opens the single-rule railroad diagram for the rule at the cursor", async () => {

@@ -13,18 +13,28 @@
     <script nonce="__nonce__" src="__graphLibPath__"></script>
     <script nonce="__nonce__">
         let graphExport;
+        let minimap;
 
         function filterElements(filter) {
-            const re = new RegExp(filter);
+            let re;
+            try {
+                re = new RegExp(filter);
+            } catch {
+                return;
+            }
+
             const container = document.getElementById("container");
             container.querySelectorAll(".rrdEntry").forEach((element) => {
                 const name = element.querySelector("h3")?.textContent;
-                if (name && !name.match(re)) {
+                if (name && !re.test(name)) {
                     element.style.display = "none";
                 } else {
                     element.style.display = "block";
                 }
             });
+            if (minimap) {
+                minimap.applyFilter(re);
+            }
         };
     </script>
 </head>
@@ -74,9 +84,11 @@
             </div>
         </div>
     </div>
-    <div id="container">
+    <nav id="minimap" class="rrdMinimap" aria-label="Rule minimap"></nav>
+    <div id="container" class="hasMinimap">
         <script nonce="__nonce__" type="module">
             import { RailroadDiagramRenderer } from "__rendererScriptPath__";
+            import { RailroadMinimap } from "__minimapScriptPath__";
             import { vscode } from "__exportScriptPath__";
 
             const parent = document.getElementById("container");
@@ -85,6 +97,7 @@
             for (const entry of __diagramEntries__) {
                 const section = document.createElement("section");
                 section.className = "rrdEntry";
+                section.id = `rrd-${entry.name}`;
 
                 const entryHeader = document.createElement("div");
                 entryHeader.className = "rrdEntryHeader";
@@ -96,12 +109,12 @@
 
                 const resetButton = document.createElement("button");
                 resetButton.type = "button";
-                resetButton.className = "rrdResetButton";
+                resetButton.className = "headerButton rrdResetButton";
                 resetButton.title = "Reset pan and zoom";
                 resetButton.setAttribute("aria-label", `Reset pan and zoom for ${entry.name}`);
                 resetButton.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true">
                     <path d="M3 6a5.5 5.5 0 1 1 .8 5M3 3v3h3" />
-                </svg>`;
+                </svg><span>Reset View</span>`;
                 entryHeader.appendChild(resetButton);
                 section.appendChild(entryHeader);
 
@@ -109,9 +122,10 @@
                 host.className = "rrdDiagramHost";
                 section.appendChild(host);
                 parent.appendChild(section);
-                items.push({ entry, host, resetButton });
+                items.push({ entry, host, resetButton, section });
             }
 
+            const minimapItems = [];
             for (const item of items) {
                 const rendered = renderer.render(item.host, item.entry.diagram, item.entry.alignment, {
                     stateKey: `list:${item.entry.name}`,
@@ -120,6 +134,16 @@
                 item.resetButton.addEventListener("click", () => {
                     rendered.reset();
                 });
+                minimapItems.push({
+                    name: item.entry.name,
+                    layout: rendered.layout,
+                    target: item.section,
+                });
+            }
+
+            const minimapElement = document.getElementById("minimap");
+            if (minimapElement) {
+                minimap = new RailroadMinimap(minimapElement, parent, minimapItems);
             }
         </script>
     </div>

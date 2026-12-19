@@ -11,6 +11,8 @@ import { ExtensionContext, TextEditor, Uri, ViewColumn, Webview, WebviewPanel, w
 import type { IAntlrLanguageService } from "../../language-service/api/index.js";
 import { FrontendUtils } from "../FrontendUtils.js";
 import { applyHtmlTemplate } from "./HtmlTemplate.js";
+import type { IWebviewRestoreState } from "./WebviewRestoreState.js";
+import { WebviewRestoreState } from "./WebviewRestoreState.js";
 
 export interface IWebviewShowOptions {
     fullList?: boolean;
@@ -27,6 +29,7 @@ export class WebviewProvider {
     private static readonly graphTypes = new Set(["rrd", "atn", "parse-tree"]);
     private static readonly webviewSources = new Map<WebviewPanel, Uri>();
     private static activeWebviewPanel: WebviewPanel | undefined;
+    private static shuttingDown = false;
 
     protected currentRule: string | undefined;
     protected currentRuleIndex: number | undefined;
@@ -34,7 +37,19 @@ export class WebviewProvider {
     // Keep track of all created panels, to avoid duplicates.
     private webViewMap = new Map<string, [WebviewPanel, IWebviewShowOptions]>();
 
+    // Panels that are closed programmatically, for example because their grammar was closed. Their remembered
+    // state must survive so that the webviews are restored when the grammar is opened again.
+    private readonly closingPanels = new Set<WebviewPanel>();
+
     public constructor(protected service: IAntlrLanguageService, protected context: ExtensionContext) { }
+
+    /**
+     * Marks the webview providers as shutting down so panel disposal during shutdown does not forget the
+     * webviews that should be restored on the next start.
+     */
+    public static beginShutdown(): void {
+        WebviewProvider.shuttingDown = true;
+    }
 
     public static getActiveGrammarUri(): Uri | undefined {
         const activePanel = WebviewProvider.activeWebviewPanel;
@@ -62,20 +77,31 @@ export class WebviewProvider {
         return undefined;
     }
 
-    public showWebview(uri: Uri, options: IWebviewShowOptions): void {
+    /**
+     * Shows the webview for the given grammar document, creating it if necessary.
+     *
+     * @param uri The URI of the grammar document.
+     * @param options The display options for the webview.
+     * @param preserveFocus If true, the webview is shown without taking the keyboard focus.
+     */
+    public showWebview(uri: Uri, options: IWebviewShowOptions, preserveFocus = false): void {
         const uriString = uri.toString();
+        this.storeRestoreState(uri, options);
 
         if (this.webViewMap.has(uriString)) {
             const [existingPanel] = this.webViewMap.get(uriString)!;
             existingPanel.title = options.title;
             this.webViewMap.set(uriString, [existingPanel, options]);
-            existingPanel.reveal(undefined, false);
+            existingPanel.reveal(undefined, preserveFocus);
             void this.refreshPanel(existingPanel, uri, options);
 
             return;
         }
 
-        const panel = window.createWebviewPanel("antlr4-vscode-webview", options.title, ViewColumn.Two, {
+        const showOptions = preserveFocus
+            ? { viewColumn: ViewColumn.Two, preserveFocus: true }
+            : ViewColumn.Two;
+        const panel = window.createWebviewPanel("antlr4-vscode-webview", options.title, showOptions, {
             enableScripts: true,
             retainContextWhenHidden: true,
         });
@@ -95,15 +121,26 @@ export class WebviewProvider {
 
         panel.onDidDispose(() => {
             stateListener.dispose();
-            this.webViewMap.delete(uriString);
+            if (this.webViewMap.get(uriString)?.[0] === panel) {
+                this.webViewMap.delete(uriString);
+            }
+
             WebviewProvider.webviewSources.delete(panel);
             if (WebviewProvider.activeWebviewPanel === panel) {
                 WebviewProvider.activeWebviewPanel = undefined;
             }
+
+            if (this.closingPanels.delete(panel)) {
+                return;
+            }
+
+            this.removeRestoreState(uri);
         });
 
         void this.loadPanel(panel, uri, options);
-        panel.reveal(undefined, false);
+        if (!preserveFocus) {
+            panel.reveal(undefined, false);
+        }
 
         const messageListener = panel.webview.onDidReceiveMessage((message: IWebviewMessage) => {
             if (this.handleMessage(message)) {
@@ -229,6 +266,7 @@ export class WebviewProvider {
                         }
 
                         const css: string[] = [];
+                        css.push(FrontendUtils.getMiscPath("common.css", this.context));
                         css.push(FrontendUtils.getMiscPath("light.css", this.context));
                         css.push(FrontendUtils.getMiscPath("dark.css", this.context));
                         const customStyles = workspace.getConfiguration("antlr4").customCSS as string | string[];
@@ -255,10 +293,57 @@ export class WebviewProvider {
         this.context.subscriptions.push(messageListener);
     }
 
+    /**
+     * Closes the webview for the given grammar document without forgetting its remembered state.
+     *
+     * @param uri The URI of the grammar document.
+     */
+    public closeWebview(uri: Uri): void {
+        const uriString = uri.toString();
+        const entry = this.webViewMap.get(uriString);
+        if (!entry) {
+            return;
+        }
+
+        const [panel] = entry;
+        this.closingPanels.add(panel);
+        this.webViewMap.delete(uriString);
+        WebviewProvider.webviewSources.delete(panel);
+        if (WebviewProvider.activeWebviewPanel === panel) {
+            WebviewProvider.activeWebviewPanel = undefined;
+        }
+
+        panel.dispose();
+    }
+
+    /**
+     * Restores a remembered webview for the given grammar document, if one was open before.
+     *
+     * @param uri The URI of the grammar document.
+     */
+    public restoreWebview(uri: Uri): void {
+        const kind = this.webviewKind;
+        if (!kind || this.webViewMap.has(uri.toString())) {
+            return;
+        }
+
+        const stored = WebviewRestoreState.parse(
+            this.context.workspaceState.get<unknown>(WebviewRestoreState.keyFor(kind, uri.fsPath)),
+        );
+        if (!stored) {
+            return;
+        }
+
+        this.currentRule = stored.ruleName;
+        this.currentRuleIndex = stored.ruleIndex;
+        this.showWebview(uri, { title: stored.title, fullList: stored.fullList }, true);
+    }
+
     public update(editor: TextEditor): void {
-        const uriString = editor.document.uri.toString();
-        if (this.webViewMap.has(uriString)) {
-            const [panel, options] = this.webViewMap.get(uriString)!;
+        const entry = this.webViewMap.get(editor.document.uri.toString());
+        if (entry) {
+            const [panel, options] = entry;
+            this.storeRestoreState(editor.document.uri, options);
             void this.refreshPanel(panel, editor.document.uri, options);
         }
     }
@@ -272,6 +357,16 @@ export class WebviewProvider {
         entry[0].reveal(undefined, false);
 
         return true;
+    }
+
+    /**
+     * The identifier used to persist this webview for a grammar. Providers that return undefined do not
+     * participate in automatic restoration.
+     *
+     * @returns The webview kind, or undefined when the provider does not participate in restoration.
+     */
+    protected get webviewKind(): string | undefined {
+        return undefined;
     }
 
     protected generateContent(_webview: Webview, _source: Uri,
@@ -342,6 +437,10 @@ export class WebviewProvider {
         return defaults;
     }
 
+    protected getWebviewOptions(uri: Uri): IWebviewShowOptions | undefined {
+        return this.webViewMap.get(uri.toString())?.[1];
+    }
+
     protected getScripts(nonce: string, scripts: string[]): string {
         return scripts.map((source) => {
             return `<script type="module" src="${this.escapeHtml(source)}" nonce="${nonce}"></script>`;
@@ -378,14 +477,52 @@ export class WebviewProvider {
         return randomBytes(16).toString("hex");
     }
 
+    private storeRestoreState(uri: Uri, options: IWebviewShowOptions): void {
+        const kind = this.webviewKind;
+        if (!kind) {
+            return;
+        }
+
+        const state: IWebviewRestoreState = {
+            title: options.title,
+            fullList: options.fullList,
+            ruleName: this.currentRule,
+            ruleIndex: this.currentRuleIndex,
+        };
+        void this.context.workspaceState.update(WebviewRestoreState.keyFor(kind, uri.fsPath), state);
+    }
+
+    private removeRestoreState(uri: Uri): void {
+        const kind = this.webviewKind;
+        if (!kind || WebviewProvider.shuttingDown) {
+            return;
+        }
+
+        void this.context.workspaceState.update(WebviewRestoreState.keyFor(kind, uri.fsPath), undefined);
+    }
+
+    private isCurrentPanel(uri: Uri, panel: WebviewPanel): boolean {
+        return this.webViewMap.get(uri.toString())?.[0] === panel;
+    }
+
     private async refreshPanel(panel: WebviewPanel, uri: Uri, options: IWebviewShowOptions): Promise<void> {
         const updated = await this.updateContent(uri);
+        if (!this.isCurrentPanel(uri, panel)) {
+            return;
+        }
+
         if (!updated) {
-            panel.webview.html = await this.generateContent(panel.webview, uri, options);
+            const html = await this.generateContent(panel.webview, uri, options);
+            if (this.isCurrentPanel(uri, panel)) {
+                panel.webview.html = html;
+            }
         }
     }
 
     private async loadPanel(panel: WebviewPanel, uri: Uri, options: IWebviewShowOptions): Promise<void> {
-        panel.webview.html = await this.generateContent(panel.webview, uri, options);
+        const html = await this.generateContent(panel.webview, uri, options);
+        if (this.isCurrentPanel(uri, panel)) {
+            panel.webview.html = html;
+        }
     }
 }

@@ -121,46 +121,6 @@
                     "default": 3,
                     "description": "Highest number of labels displayed on a transition in an ATN graph"
                 },
-                "antlr4.generation": {
-                    "type": "object",
-                    "default": {
-                        "listeners": true,
-                        "visitors": false
-                    },
-                    "description": "Settings related to parser generation",
-                    "properties": {
-                        "outputDir": {
-                            "type": "string",
-                            "default": "",
-                            "description": "Output dir where generated files are written (relative to grammar or absolute path); defaults to the grammar folder"
-                        },
-                        "importDir": {
-                            "type": "string",
-                            "default": "",
-                            "description": "Location to import grammars from (relative to a grammar or absolute path)"
-                        },
-                        "package": {
-                            "type": "string",
-                            "default": "",
-                            "description": "Package/namespace for generated code"
-                        },
-                        "language": {
-                            "type": "string",
-                            "default": "",
-                            "description": "Specifies the target language for the generated code, overriding what is specified in the grammar"
-                        },
-                        "listeners": {
-                            "type": "boolean",
-                            "default": true,
-                            "description": "Also create listeners on code generation"
-                        },
-                        "visitors": {
-                            "type": "boolean",
-                            "default": false,
-                            "description": "Also create visitors on code generation"
-                        }
-                    }
-                },
                 "antlr4.format": {
                     "type": "object",
                     "default": {
@@ -453,6 +413,13 @@
                     "title": "antlr-ng View",
                     "icon": "misc/antlr-logo.svg"
                 }
+            ],
+            "panel": [
+                {
+                    "id": "antlr4-generation",
+                    "title": "Parser Generation",
+                    "icon": "misc/antlr-logo.svg"
+                }
             ]
         },
         "views": {
@@ -501,6 +468,14 @@
                     "type": "webview",
                     "icon": "misc/rule-light.svg",
                     "visibility": "visible"
+                }
+            ],
+            "antlr4-generation": [
+                {
+                    "id": "antlr4.parserGeneration",
+                    "name": "Parser Generation",
+                    "type": "webview",
+                    "icon": "misc/rule-light.svg"
                 }
             ]
         },

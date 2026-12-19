@@ -15,6 +15,7 @@ import {
 import {
     DiagnosticSeverity as ServiceDiagnosticSeverity, IDiagnostic, IGenerationOptions, IRange, IRuleAtPosition,
 } from "./language-service/api/index.js";
+import type { IParserGenerationSettings } from "./webview-scripts/types.js";
 import { LocalAntlrLanguageService } from "./language-service/LocalAntlrLanguageService.js";
 import { DebugService } from "./backend/DebugService.js";
 import { GrammarBackend } from "./backend/GrammarBackend.js";
@@ -30,6 +31,7 @@ import { RailroadDiagramProvider } from "./frontend/webviews/RailroadDiagramProv
 import { SentenceGenerationProvider } from "./frontend/webviews/SentenceGenerationProvider.js";
 import { ParseTreeProvider } from "./frontend/webviews/ParseTreeProvider.js";
 import { DebugInputProvider } from "./frontend/webviews/DebugInputProvider.js";
+import { ParserGenerationProvider } from "./frontend/webviews/ParserGenerationProvider.js";
 
 import { ChannelsProvider } from "./frontend/ChannelsProvider.js";
 import { CodeLensProvider } from "./frontend/CodeLensProvider.js";
@@ -60,7 +62,6 @@ export class ExtensionHost {
 
     private static readonly antlrSelector = { language: "antlr", scheme: "file" };
 
-    private readonly importDir: string | undefined;
     private readonly service: LocalAntlrLanguageService;
     private readonly debugService: DebugService;
     private readonly progress = new ProgressIndicator();
@@ -80,20 +81,19 @@ export class ExtensionHost {
     private diagramProvider: RailroadDiagramProvider;
     private atnGraphProvider: ATNGraphProvider;
     private sentenceGenerationProvider: SentenceGenerationProvider;
+    private parserGenerationProvider: ParserGenerationProvider;
 
     public constructor(context: ExtensionContext) {
         Log.setChannel(outputChannel);
         Log.updateLogLevel(workspace.getConfiguration("antlr4").get<LogLevel>("log") ?? "none");
 
-        this.importDir = workspace.getConfiguration("antlr4.generation").get<string>("importDir");
-        this.service = new LocalAntlrLanguageService(new GrammarBackend(context.extensionPath, this.importDir ?? ""));
+        this.service = new LocalAntlrLanguageService(new GrammarBackend(context.extensionPath));
         void this.service.initialize({
             initializationOptions: {
                 baseDir: context.extensionPath,
-                importDir: this.importDir ?? "",
             },
         });
-        this.debugService = new DebugService(context.extensionPath, this.importDir ?? "");
+        this.debugService = new DebugService(context.extensionPath);
 
         this.importsProvider = new ImportsProvider(this.service);
         context.subscriptions.push(window.registerTreeDataProvider("antlr4.imports", this.importsProvider));
@@ -123,6 +123,12 @@ export class ExtensionHost {
         this.diagramProvider = new RailroadDiagramProvider(this.service, context);
         this.atnGraphProvider = new ATNGraphProvider(this.service, context);
         this.sentenceGenerationProvider = new SentenceGenerationProvider(this.service, context);
+        this.parserGenerationProvider = new ParserGenerationProvider(this.service, context,
+            (uri: Uri, settings: IParserGenerationSettings) => {
+                return this.generateGrammar(uri, settings);
+            });
+        context.subscriptions.push(window.registerWebviewViewProvider("antlr4.parserGeneration",
+            this.parserGenerationProvider, { webviewOptions: { retainContextWhenHidden: true } }));
 
         this.registerEventHandlers(context);
         this.addProvidersAndCommands(context);
@@ -133,6 +139,8 @@ export class ExtensionHost {
             void FrontendUtils.updateVsCodeContext(this.service, editor.document);
             this.updateTreeProviders(editor.document);
         }
+
+        this.parserGenerationProvider.updateForEditor(editor);
 
         // Load cached ATN layouts for each open document.
         for (const document of workspace.textDocuments) {
@@ -145,6 +153,7 @@ export class ExtensionHost {
                 });
                 const antlrPath = path.join(path.dirname(document.fileName), ".antlr");
                 ATNGraphProvider.addStatesForGrammar(antlrPath, document.fileName);
+                this.restoreWebviews(document.uri);
             }
         }
     }
@@ -196,15 +205,26 @@ export class ExtensionHost {
             }),
         );
 
-        // Explicit parser generation.
+        // Opens the parser generation view for the given grammar.
         context.subscriptions.push(commands.registerCommand("antlr.generate", async (uri?: unknown) => {
             const document = uri instanceof Uri
                 ? await workspace.openTextDocument(uri)
                 : window.activeTextEditor?.document;
             if (document && FrontendUtils.isGrammarFile(document)) {
-                await this.generateGrammar(document);
+                await this.parserGenerationProvider.showForDocument(document);
             }
         }));
+
+        // Generates with the current per-grammar settings without opening the view (used by tests and automation).
+        context.subscriptions.push(commands.registerCommand("antlr.parserGeneration.generate",
+            async (uri?: unknown) => {
+                const document = uri instanceof Uri
+                    ? await workspace.openTextDocument(uri)
+                    : window.activeTextEditor?.document;
+                if (document && FrontendUtils.isGrammarFile(document)) {
+                    await this.parserGenerationProvider.generateForDocument(document);
+                }
+            }));
 
         // Debugging support.
         context.subscriptions.push(
@@ -262,11 +282,14 @@ export class ExtensionHost {
                 });
                 const antlrPath = path.join(path.dirname(document.fileName), ".antlr");
                 ATNGraphProvider.addStatesForGrammar(antlrPath, document.fileName);
+                this.restoreWebviews(document.uri);
             }
         }));
 
         context.subscriptions.push(workspace.onDidCloseTextDocument((document: TextDocument) => {
             if (FrontendUtils.isGrammarFile(document)) {
+                this.closeWebviews(document.uri);
+                this.parserGenerationProvider.documentClosed(document.uri);
                 this.service.didClose({ uri: document.uri.toString() });
                 this.diagnosticCollection.set(document.uri, []);
             }
@@ -292,6 +315,10 @@ export class ExtensionHost {
             if (textEditor) {
                 void FrontendUtils.updateVsCodeContext(this.service, textEditor.document);
                 this.updateTreeProviders(textEditor.document);
+                this.parserGenerationProvider.updateForEditor(textEditor);
+                if (FrontendUtils.isGrammarFile(textEditor.document)) {
+                    this.restoreWebviews(textEditor.document.uri);
+                }
             }
         }));
 
@@ -339,6 +366,29 @@ export class ExtensionHost {
         });
     }
 
+    /**
+     * Restores the webviews that were open for the given grammar before.
+     *
+     * @param uri The URI of the grammar document.
+     */
+    private restoreWebviews(uri: Uri): void {
+        this.diagramProvider.restoreWebview(uri);
+        this.atnGraphProvider.restoreWebview(uri);
+        this.sentenceGenerationProvider.restoreWebview(uri);
+    }
+
+    /**
+     * Closes all webviews for the given grammar while keeping them remembered for a later restore.
+     *
+     * @param uri The URI of the grammar document.
+     */
+    private closeWebviews(uri: Uri): void {
+        this.diagramProvider.closeWebview(uri);
+        this.atnGraphProvider.closeWebview(uri);
+        this.sentenceGenerationProvider.closeWebview(uri);
+        this.parseTreeProvider.closeWebview(uri);
+    }
+
     private findEditor(document: TextDocument): TextEditor | undefined {
         if (window.activeTextEditor?.document.fileName === document.fileName) {
             return window.activeTextEditor;
@@ -370,14 +420,15 @@ export class ExtensionHost {
     }
 
     /**
-     * Generates parser files for the given grammar on explicit user request.
+     * Generates parser files for the given grammar with the given settings.
      *
-     * @param document The grammar document to generate.
+     * @param uri The URI of the grammar document to generate.
+     * @param settings The parser generation settings to use.
      */
-    private async generateGrammar(document: TextDocument): Promise<void> {
-        const configuration = workspace.getConfiguration("antlr4.generation");
+    private async generateGrammar(uri: Uri, settings: IParserGenerationSettings): Promise<void> {
+        const document = await workspace.openTextDocument(uri);
         const basePath = path.dirname(document.fileName);
-        let outputDir = configuration.get<string>("outputDir") ?? "";
+        let outputDir = settings.outputDir.trim();
         if (!outputDir) {
             outputDir = basePath;
         } else if (!path.isAbsolute(outputDir)) {
@@ -387,19 +438,20 @@ export class ExtensionHost {
         try {
             fs.ensureDirSync(outputDir);
         } catch (error) {
-            void window.showErrorMessage("Cannot create output folder: " + (error as string));
-
-            return;
+            const message = "Cannot create output folder: "
+                + (error instanceof Error ? error.message : String(error));
+            void window.showErrorMessage(message);
+            throw new Error(message, { cause: error });
         }
 
         const options: IGenerationOptions = {
             baseDir: basePath,
-            libDir: this.importDir,
+            libDir: settings.importDir.trim(),
             outputDir,
-            listeners: configuration.get<boolean>("listeners") ?? true,
-            visitors: configuration.get<boolean>("visitors") ?? false,
-            language: configuration.get<string>("language"),
-            package: configuration.get<string>("package"),
+            listeners: settings.listeners,
+            visitors: settings.visitors,
+            language: settings.language.trim(),
+            package: settings.package.trim(),
         };
 
         this.progress.startAnimation();
@@ -414,6 +466,7 @@ export class ExtensionHost {
             void window.showErrorMessage("Parser generation failed: "
                 + (reason instanceof Error ? reason.message : String(reason)));
             this.processOpenGrammarDiagnostics();
+            throw reason instanceof Error ? reason : new Error(String(reason));
         } finally {
             this.progress.stopAnimation();
         }

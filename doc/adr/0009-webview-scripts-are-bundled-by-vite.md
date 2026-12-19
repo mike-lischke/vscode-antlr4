@@ -22,8 +22,8 @@ or the `vscode` module at runtime.
   composite webview project anymore.
 - `vite.config.ts` declares all build entries in one Vite library build (`formats: ["es"]`): `out/main.mjs` for
   `src/extension.ts` and `out/webview-scripts/*.mjs` for `ATNGraphRenderer.ts`, `GraphExport.ts`,
-  `ParseTreeRenderer.ts`, `RailroadDiagramRenderer.ts` and `SentenceGenerationRenderer.ts`. Shared chunks are
-  emitted as `out/chunks/*.mjs`.
+  `ParseTreeRenderer.ts`, `RailroadDiagramRenderer.ts`, `RailroadMinimap.ts` and `SentenceGenerationRenderer.ts`.
+  Shared chunks are emitted as `out/chunks/*.mjs`.
 - The `createRequire` banner for bundled CommonJS dependencies is only added to the `main` entry; webview entries must
   stay free of Node-only imports. `emptyOutDir` is back to Vite's default so `out/` only contains current build
   artifacts.

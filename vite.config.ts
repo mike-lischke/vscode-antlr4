@@ -26,7 +26,10 @@ export default defineConfig(({ mode }) => {
                     "webview-scripts/ATNGraphRenderer": "src/webview-scripts/ATNGraphRenderer.ts",
                     "webview-scripts/GraphExport": "src/webview-scripts/GraphExport.ts",
                     "webview-scripts/ParseTreeRenderer": "src/webview-scripts/ParseTreeRenderer.ts",
+                    "webview-scripts/ParserGenerationRenderer":
+                        "src/webview-scripts/ParserGenerationRenderer.ts",
                     "webview-scripts/RailroadDiagramRenderer": "src/webview-scripts/RailroadDiagramRenderer.ts",
+                    "webview-scripts/RailroadMinimap": "src/webview-scripts/RailroadMinimap.ts",
                     "webview-scripts/SentenceGenerationRenderer":
                         "src/webview-scripts/SentenceGenerationRenderer.ts",
                 },

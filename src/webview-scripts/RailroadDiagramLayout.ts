@@ -12,6 +12,9 @@ const charWidth = 8.5;
 const commentCharWidth = 7;
 const diagramPadding = 20;
 
+/** The natural height of a terminal or non-terminal node in diagram coordinates. */
+export const railroadNodeHeight = 22;
+
 export interface IRRDPathPrimitive {
     type: "path";
     d: string;
@@ -115,7 +118,7 @@ export class RailroadDiagramLayout {
         cls?: string): IRRDLayoutNode {
         const isComment = kind === "comment";
         const width = text.length * (isComment ? commentCharWidth : charWidth) + (isComment ? 10 : 20);
-        const verticalExtent = isComment ? 8 : 11;
+        const verticalExtent = isComment ? 8 : railroadNodeHeight / 2;
 
         return {
             width,
@@ -145,9 +148,9 @@ export class RailroadDiagramLayout {
                         children.push({
                             type: "rect",
                             x: itemX,
-                            y: y - 11,
+                            y: y - verticalExtent,
                             width,
-                            height: 22,
+                            height: railroadNodeHeight,
                             rx: 10,
                             ry: 10,
                         });
@@ -155,9 +158,9 @@ export class RailroadDiagramLayout {
                         children.push({
                             type: "rect",
                             x: itemX,
-                            y: y - 11,
+                            y: y - verticalExtent,
                             width,
-                            height: 22,
+                            height: railroadNodeHeight,
                         });
                     }
 

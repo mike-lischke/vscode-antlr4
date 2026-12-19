@@ -50,6 +50,47 @@ export class E2eUtils {
     }
 
     /**
+     * Writes a grammar into the temporary fixture directory.
+     *
+     * @param grammarName The grammar name, also used as file name.
+     * @param grammarOptions Optional lines inserted after the grammar declaration.
+     *
+     * @returns The absolute path of the created grammar file.
+     */
+    public static createTempGrammar(grammarName: string, grammarOptions: string[] = []): string {
+        const directory = E2eUtils.fixturePath(".e2e-tmp");
+        fs.mkdirSync(directory, { recursive: true });
+        const filePath = path.join(directory, `${grammarName}.g4`);
+        const lines = [
+            `grammar ${grammarName};`,
+            "",
+            ...grammarOptions,
+            "start: ID;",
+            "ID: [a-z]+;",
+            "WS: [ \\t\\r\\n]+ -> skip;",
+            "",
+        ];
+        fs.writeFileSync(filePath, lines.join("\n"), "utf8");
+
+        return filePath;
+    }
+
+    /**
+     * Opens a resource the same way the Explorer does and returns its document.
+     *
+     * @param uri The resource to open.
+     *
+     * @returns The opened text document.
+     */
+    public static async openResource(uri: vscode.Uri): Promise<vscode.TextDocument> {
+        await vscode.commands.executeCommand("vscode.open", uri);
+        const editor = vscode.window.activeTextEditor;
+        assert.ok(editor, "Expected the opened resource to be active");
+
+        return editor.document;
+    }
+
+    /**
      * Polls a value until the given condition is satisfied.
      *
      * @param description The operation being waited for.

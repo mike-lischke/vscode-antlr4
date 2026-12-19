@@ -4,13 +4,15 @@
  */
 
 import type { IRRDDiagramNode, IVSCode, RRDDiagramAlignment } from "./types.js";
-import type { IRRDPrimitive } from "./RailroadDiagramLayout.js";
-import { RailroadDiagramLayout } from "./RailroadDiagramLayout.js";
+import type { IRRDLayoutResult, IRRDPrimitive } from "./RailroadDiagramLayout.js";
+import { RailroadDiagramLayout, railroadNodeHeight } from "./RailroadDiagramLayout.js";
 
 const svgNamespace = "http://www.w3.org/2000/svg";
 const initialDiagramPadding = 40;
 const fullListDiagramPadding = 24;
 const minFullListDiagramHeight = 160;
+const minimumInitialNodeSize = 14;
+const minimumInitialScale = minimumInitialNodeSize / railroadNodeHeight;
 
 export const maxInitialDiagramWidth = 1000;
 export const maxInitialDiagramHeight = 700;
@@ -28,6 +30,7 @@ export interface IRRDRenderOptions {
 
 export interface IRRDRenderedDiagram {
     svg: SVGSVGElement;
+    layout: IRRDLayoutResult;
     reset(): void;
 }
 
@@ -57,23 +60,26 @@ const rendererStateVersion = 2;
  * @param diagramWidth The natural diagram width.
  * @param diagramHeight The natural diagram height.
  *
- * @returns The centered initial transform.
+ * @returns The initial transform, centered where the diagram fits and clamped to the origin otherwise.
  */
 export const computeInitialDiagramTransform = (viewWidth: number, viewHeight: number, diagramWidth: number,
     diagramHeight: number): IRRDDiagramTransform => {
     const availableWidth = Math.max(1, viewWidth - initialDiagramPadding * 2);
     const availableHeight = Math.max(1, viewHeight - initialDiagramPadding * 2);
-    const scale = Math.min(
-        1,
-        maxInitialDiagramWidth / diagramWidth,
-        maxInitialDiagramHeight / diagramHeight,
-        availableWidth / diagramWidth,
-        availableHeight / diagramHeight,
+    const scale = Math.max(
+        minimumInitialScale,
+        Math.min(
+            1,
+            maxInitialDiagramWidth / diagramWidth,
+            maxInitialDiagramHeight / diagramHeight,
+            availableWidth / diagramWidth,
+            availableHeight / diagramHeight,
+        ),
     );
 
     return {
-        x: (viewWidth - diagramWidth * scale) / 2,
-        y: (viewHeight - diagramHeight * scale) / 2,
+        x: Math.max(0, (viewWidth - diagramWidth * scale) / 2),
+        y: Math.max(0, (viewHeight - diagramHeight * scale) / 2),
         k: scale,
     };
 };
@@ -90,15 +96,18 @@ export interface IRRDInlineDiagramLayout {
  * @param diagramWidth The natural diagram width.
  * @param diagramHeight The natural diagram height.
  *
- * @returns The required host height and centered initial transform.
+ * @returns The required host height and initial transform.
  */
 export const computeInlineDiagramLayout = (hostWidth: number, diagramWidth: number,
     diagramHeight: number): IRRDInlineDiagramLayout => {
-    const scale = Math.min(
-        1,
-        maxInitialDiagramWidth / diagramWidth,
-        maxInitialDiagramHeight / diagramHeight,
-        hostWidth / diagramWidth,
+    const scale = Math.max(
+        minimumInitialScale,
+        Math.min(
+            1,
+            maxInitialDiagramWidth / diagramWidth,
+            maxInitialDiagramHeight / diagramHeight,
+            hostWidth / diagramWidth,
+        ),
     );
     const displayHeight = diagramHeight * scale;
     const height = Math.max(minFullListDiagramHeight, displayHeight + fullListDiagramPadding * 2);
@@ -106,7 +115,7 @@ export const computeInlineDiagramLayout = (hostWidth: number, diagramWidth: numb
     return {
         height,
         transform: {
-            x: (hostWidth - diagramWidth * scale) / 2,
+            x: Math.max(0, (hostWidth - diagramWidth * scale) / 2),
             y: (height - displayHeight) / 2,
             k: scale,
         },
@@ -191,32 +200,44 @@ export class RailroadDiagramRenderer {
         let initializing = true;
         const minScale = Math.max(0.001, Math.min(0.15, initialTransform.k * 0.5));
         const zoom = d3.zoom<SVGSVGElement, unknown>()
-            .scaleExtent([minScale, 3])
-            .on("zoom", (event: d3.D3ZoomEvent<SVGSVGElement, unknown>) => {
-                zoomLayer.attr("transform", event.transform.toString());
-                if (!initializing) {
-                    if (!viewport) {
-                        const height = Math.max(minFullListDiagramHeight,
-                            layout.height * event.transform.k + fullListDiagramPadding * 2);
-                        if (Math.abs(height - viewHeight) > 0.5) {
-                            container.style.height = `${height}px`;
-                            setViewportSize(viewWidth, height);
-                        }
-                    }
+            .scaleExtent([minScale, 3]);
+        if (!viewport) {
+            // In the diagram list, a plain mouse wheel must scroll the list; zooming an inline diagram requires
+            // holding a modifier key.
+            zoom.filter((event: Event) => {
+                if (event instanceof WheelEvent) {
+                    return event.ctrlKey || event.metaKey;
+                }
 
-                    if (options.stateKey) {
-                        this.state.diagrams[options.stateKey] = {
-                            x: event.transform.x,
-                            y: event.transform.y,
-                            k: event.transform.k,
-                            diagramWidth: layout.width,
-                            diagramHeight: layout.height,
-                            hostWidth: viewWidth,
-                        };
-                        this.vscode.setState(this.state);
+                return !(event instanceof MouseEvent) || event.button === 0;
+            });
+        }
+
+        zoom.on("zoom", (event: d3.D3ZoomEvent<SVGSVGElement, unknown>) => {
+            zoomLayer.attr("transform", event.transform.toString());
+            if (!initializing) {
+                if (!viewport) {
+                    const height = Math.max(minFullListDiagramHeight,
+                        layout.height * event.transform.k + fullListDiagramPadding * 2);
+                    if (Math.abs(height - viewHeight) > 0.5) {
+                        container.style.height = `${height}px`;
+                        setViewportSize(viewWidth, height);
                     }
                 }
-            });
+
+                if (options.stateKey) {
+                    this.state.diagrams[options.stateKey] = {
+                        x: event.transform.x,
+                        y: event.transform.y,
+                        k: event.transform.k,
+                        diagramWidth: layout.width,
+                        diagramHeight: layout.height,
+                        hostWidth: viewWidth,
+                    };
+                    this.vscode.setState(this.state);
+                }
+            }
+        });
 
         const selection = d3.select<SVGSVGElement, unknown>(svg)
             .call(zoom)
@@ -251,7 +272,7 @@ export class RailroadDiagramRenderer {
             initializing = false;
         };
 
-        return { svg, reset };
+        return { svg, layout, reset };
     }
 
     private appendPrimitive(parent: Element, primitive: IRRDPrimitive): void {

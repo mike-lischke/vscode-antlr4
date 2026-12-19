@@ -57,7 +57,12 @@ export class ATNGraphProvider extends WebviewProvider {
         this.currentRuleIndex = ruleIndex;
     }
 
+    protected override get webviewKind(): string {
+        return "atn";
+    }
+
     public override async generateContent(webview: Webview, uri: Uri): Promise<string> {
+        const ruleIndex = this.currentRuleIndex;
         const graphData = await this.prepareRenderData(uri);
 
         const basePath = FrontendUtils.getOutPath("", this.context, webview) + "/";
@@ -78,7 +83,7 @@ export class ATNGraphProvider extends WebviewProvider {
             graphLibPath,
             grammarName: this.escapeHtml(path.basename(uri.fsPath)),
             ruleName: this.escapeHtml(name),
-            ruleIndex: this.currentRuleIndex === undefined ? "" : `#${this.currentRuleIndex}`,
+            ruleIndex: ruleIndex === undefined ? "" : `#${ruleIndex}`,
             rendererScriptPath,
             exportScriptPath,
             graphData: this.serializeForScript(graphData),
@@ -159,12 +164,13 @@ export class ATNGraphProvider extends WebviewProvider {
     }
 
     protected override async updateContent(uri: Uri): Promise<boolean> {
+        const ruleIndex = this.currentRuleIndex;
         const graphData = await this.prepareRenderData(uri);
 
         this.sendMessage(uri, {
             command: "updateATNTreeData",
             graphData,
-            ruleIndex: this.currentRuleIndex,
+            ruleIndex,
         });
 
         return true;

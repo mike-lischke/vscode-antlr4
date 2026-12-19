@@ -135,6 +135,25 @@ export interface ISentenceGenerationRule {
     kind: "parser" | "lexer";
 }
 
+/** The per-grammar parser generation settings edited in the parser generation view. */
+export interface IParserGenerationSettings {
+    outputDir: string;
+    importDir: string;
+    package: string;
+    language: string;
+    listeners: boolean;
+    visitors: boolean;
+}
+
+/** The state the parser generation view renders. */
+export interface IParserGenerationState {
+    filePath: string;
+    grammarName: string;
+    settings: IParserGenerationSettings;
+    languages: string[];
+    generating: boolean;
+}
+
 export type RRDDiagramAlignment = "left" | "center";
 
 export type {
