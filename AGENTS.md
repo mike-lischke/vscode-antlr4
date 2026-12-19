@@ -26,6 +26,16 @@ the first command.
   and never write file content through redirection or heredocs — the IDE's language services cannot follow that, so
   diagnostics go stale. Creating the parent folder of a new file with `mkdir -p` is fine.
 
+## Never suppress diagnostics without approval
+
+- Never suppress ESLint or TypeScript diagnostics without asking the user first. This includes adding or extending
+  `eslint-disable`, `eslint-disable-next-line`, inline ESLint rule overrides, `@ts-ignore`, `@ts-expect-error`,
+  `@ts-nocheck`, global rule/file exclusions, relaxed `tsconfig*.json` options, and `any` or unsafe casts introduced
+  only to silence a compiler or linter error.
+- Fix the underlying cause instead. If a suppression seems unavoidable, stop before editing, report the exact
+  diagnostic, file and location, explain why it cannot be fixed normally, and wait for explicit user approval.
+- Existing suppressions are not a precedent: do not copy them into new code.
+
 ## What this repository is
 
 `vscode-antlr4` is the VS Code extension for antlr-ng grammar files (`.g`, `.g4`). It provides syntax highlighting,
@@ -55,8 +65,8 @@ generation), `antlr4-c3` (symbol tables and code completion) and `antlr-format` 
   bundle (transpiling the extension to `out/main.mjs` and the webview scripts to `out/webview-scripts/*.mjs`).
   `npm run build` produces the Vite bundles without type checking; `npm run test` runs Vitest over `tests/backend`.
   Run the checks after changes and keep them clean for the code you touch.
-- Keep the linter clean. Fix findings in the code instead of disabling rules; do not add new `eslint-disable`,
-  `@ts-ignore`, `@ts-expect-error` or `any` without asking.
+- Keep the linter and type checker clean. Fix findings in the code; never add `eslint-disable`, `@ts-ignore`,
+  `@ts-expect-error`, `@ts-nocheck`, `any` or other suppressions without prior approval from the user (see above).
 - `src/webview-scripts/` is part of the root TypeScript project and is bundled as separate browser entries by Vite.
   Keep webview scripts browser-compatible: no Node.js APIs or runtime `vscode`/`d3` imports, and use `import type` for
   type-only imports.

@@ -37,8 +37,12 @@ Follow `eslint.config.mjs` and `tsconfig.json`; the rules below capture what the
 - Keep the copyright header of a file. Most source files use the MIT header (`Copyright (c) Mike Lischke`); ported
   grammar/ANTLR files keep their BSD header variant. Do not replace an existing variant.
 - Prefer precise, complete changes over unrelated cleanup. Solve the actual bug before adjusting tests.
-- Never add a suppression (`// @ts-ignore`, `// @ts-expect-error`, `/* eslint-disable … */`, `// cspell: disable`)
-  without asking the user. If one is unavoidable, explain in a comment why it is safe.
+- Never suppress ESLint or TypeScript diagnostics without explicit prior approval from the user — no
+  `eslint-disable`/`eslint-disable-next-line`, inline rule overrides, `@ts-ignore`, `@ts-expect-error`, `@ts-nocheck`,
+  global rule/file exclusions, relaxed `tsconfig*.json` options, or `any`/unsafe casts used to silence an error.
+  Fix the underlying cause; if a suppression seems unavoidable, stop and ask the user with the exact diagnostic, file
+  and location first. Existing suppressions are not a pattern to copy. The same approval rule applies to
+  `// cspell: disable`.
 - Do not use `any` (lint error). Use `unknown` at boundaries and narrow it. `strict` and `noImplicitOverride` are on.
 
 ### Members and ordering

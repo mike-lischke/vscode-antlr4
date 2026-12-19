@@ -40,8 +40,9 @@ For every change, check:
 8. **Tests** — new behavior needs a focused spec in `tests/backend/`; bug fixes need a regression test (fixture in
    `tests/backend/test-data/` plus an assertion, or an entry in `tests/backend/bugs.spec.ts`). Specs import the test API
    from `vitest`, clean up generated folders, release grammars and not depend on random sentence-generation output.
-9. **Generated and temporary output** — no hand edits to test output directories or `.antlr` folders; no new
-   `eslint-disable`, `@ts-ignore`, `@ts-expect-error` or `cspell: disable` without a documented reason.
+9. **Generated, temporary output and suppressions** — no hand edits to test output directories or `.antlr` folders;
+   no new `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `@ts-nocheck`, `cspell: disable`, rule exclusions or
+   relaxed compiler options without explicit prior user approval.
 
 The quality gates are `npm run check` and `npm run test`. Existing failures unrelated to a change are
 reported, not hidden.
