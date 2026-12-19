@@ -18,11 +18,7 @@ export class ModesProvider extends AntlrTreeDataProvider<ModeEntry> {
             const grammarInfo = await this.service.getGrammarInfo(this.currentUri);
             const list: ModeEntry[] = [];
             for (const mode of grammarInfo.modes) {
-                list.push(new ModeEntry(mode, TreeItemCollapsibleState.None, {
-                    title: "<unused>",
-                    command: "",
-                    arguments: [],
-                }));
+                list.push(new ModeEntry(mode, TreeItemCollapsibleState.None));
             }
 
             return list;

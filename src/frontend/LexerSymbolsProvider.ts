@@ -23,11 +23,7 @@ export class LexerSymbolsProvider extends AntlrTreeDataProvider<LexerSymbolItem>
         }
 
         const items: LexerSymbolItem[] = [];
-        items.push(new LexerSymbolItem("-1: EOF", TreeItemCollapsibleState.None, {
-            title: "<unused>",
-            command: "",
-            arguments: [],
-        }));
+        items.push(new LexerSymbolItem("-1: EOF", TreeItemCollapsibleState.None));
         for (let i = 0; i <= vocabulary.maxTokenType; ++i) {
             items.push(await this.generateTreeItem(i, vocabulary, this.currentUri));
         }
@@ -57,11 +53,13 @@ export class LexerSymbolsProvider extends AntlrTreeDataProvider<LexerSymbolItem>
         const alternative = literal ?? "";
         const info = await this.service.getSymbolInfo(uri, symbolic ?? alternative.slice(1, -1));
 
-        const parameters: Command = { title: "", command: "" };
+        let parameters: Command | undefined;
         if (info?.definition) {
-            parameters.title = "";
-            parameters.command = "antlr.selectGrammarRange";
-            parameters.arguments = [info.definition.range];
+            parameters = {
+                title: "",
+                command: "antlr.selectGrammarRange",
+                arguments: [info.definition.range],
+            };
         }
 
         return new LexerSymbolItem(caption, TreeItemCollapsibleState.None, parameters);

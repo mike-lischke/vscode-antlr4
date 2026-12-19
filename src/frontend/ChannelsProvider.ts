@@ -18,11 +18,7 @@ export class ChannelsProvider extends AntlrTreeDataProvider<ChannelEntry> {
                 if (!channel || channel === "null") {
                     continue;
                 }
-                list.push(new ChannelEntry(channel, TreeItemCollapsibleState.None, {
-                    title: "<unused>",
-                    command: "",
-                    arguments: [],
-                }));
+                list.push(new ChannelEntry(channel, TreeItemCollapsibleState.None));
             }
 
             return list;

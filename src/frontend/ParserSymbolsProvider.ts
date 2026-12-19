@@ -27,12 +27,14 @@ export class ParserSymbolsProvider extends AntlrTreeDataProvider<ParserSymbolIte
         const list: ParserSymbolItem[] = [];
         for (const [index, rule] of rules.entries()) {
             const info = await this.service.getSymbolInfo(this.currentUri, rule.name);
-            const parameters: Command = { title: "", command: "" };
+            let parameters: Command | undefined;
             const caption = `${index}: ${rule.name}`;
             if (info?.definition) {
-                parameters.title = "";
-                parameters.command = "antlr.selectGrammarRange";
-                parameters.arguments = [info.definition.range];
+                parameters = {
+                    title: "",
+                    command: "antlr.selectGrammarRange",
+                    arguments: [info.definition.range],
+                };
             }
 
             list.push(new ParserSymbolItem(caption, TreeItemCollapsibleState.None, parameters));
