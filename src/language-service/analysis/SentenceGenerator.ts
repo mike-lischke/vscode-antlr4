@@ -9,7 +9,7 @@ import * as fs from "fs";
 import {
     ATNState, BlockStartState, CharStream, CommonTokenStream, PlusBlockStartState, StarLoopEntryState, Token,
     Transition, RuleTransition, StarBlockStartState, RuleStartState, DecisionState, PredicateTransition,
-    IntervalSet,
+    IntervalSet, NotSetTransition,
 } from "antlr4ng";
 
 import {
@@ -383,16 +383,22 @@ export class SentenceGenerator {
                             // Any other basic transition. See if there is a label we can use.
                             if (this.inLexer) {
                                 if (transition.label && transition.label.minElement > -1) {
-                                    const label = transition.label;
-                                    /*if (transition instanceof NotSetTransition) {
-                                        label = label.complement(IntervalSet.COMPLETE_CHAR_SET);
-                                    }*/
-                                    result += this.getRandomCharacterFromInterval(label);
+                                    const label = transition instanceof NotSetTransition
+                                        ? transition.label.complement(0, 0x10FFFF)
+                                        : transition.label;
+                                    if (label.length > 0) {
+                                        result += this.getRandomCharacterFromInterval(label);
+                                    }
                                 }
                             } else {
-                                if (transition.label && transition.label.maxElement > -1) {
-                                    const randomIndex = Math.floor(Math.random() * transition.label.length);
-                                    const token = this.getIntervalElement(transition.label, randomIndex);
+                                let label = transition.label;
+                                if (label && transition instanceof NotSetTransition) {
+                                    label = label.complement(Token.MIN_USER_TOKEN_TYPE,
+                                        this.lexerData.atn.maxTokenType);
+                                }
+                                if (label && label.maxElement > -1) {
+                                    const randomIndex = Math.floor(Math.random() * label.length);
+                                    const token = this.getIntervalElement(label, randomIndex);
                                     const tokenIndex = this.lexerData.atn.ruleToTokenType.indexOf(token);
                                     if (tokenIndex === -1) {
                                         // Found a virtual token. Either use its mapping as value or

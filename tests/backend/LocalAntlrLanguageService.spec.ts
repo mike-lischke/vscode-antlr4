@@ -393,6 +393,40 @@ describe("LocalAntlrLanguageService", () => {
         }).toThrow(`Grammar not available: ${missingUri}`);
     });
 
+    it("Honors negated sets when generating sentences", async () => {
+        const source = [
+            "grammar negation;",
+            "",
+            "start: NOT_A;",
+            "",
+            "WS: [ \\t\\r\\n]+ -> skip;",
+            "A: 'a';",
+            "NOT_A: ~'a';",
+        ].join("\n");
+        const uri = openGrammar("tests/backend/test-data/negation.g4", source);
+
+        const lexerSentences: string[] = [];
+        for await (const sentence of service.generateSentences(uri, "NOT_A", { count: 20 })) {
+            lexerSentences.push(sentence.trim());
+        }
+        expect(lexerSentences.some((sentence) => {
+            return sentence.length === 1 && sentence !== "a";
+        })).toBe(true);
+        expect(lexerSentences.every((sentence) => {
+            return sentence !== "a";
+        })).toBe(true);
+
+        const parserSentences: string[] = [];
+        for await (const sentence of service.generateSentences(uri, "start", { count: 10 })) {
+            parserSentences.push(sentence.trim());
+        }
+        for (const sentence of parserSentences) {
+            expect(sentence.length).toBe(1);
+            expect(sentence).not.toBe("a");
+            expect(await service.parseTestInput(uri, sentence, "start")).toEqual({ errors: [] });
+        }
+    });
+
     it("Resolves rule definitions across full rules and inside rule bodies", async () => {
         const source = [
             "grammar ruleRanges;",
