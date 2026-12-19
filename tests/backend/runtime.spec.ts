@@ -4,6 +4,7 @@
  */
 
 import * as fs from "fs";
+import * as path from "path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -348,6 +349,50 @@ describe("Runtime interpreters", () => {
             return child.name;
         })).toEqual(["value"]);
         expect(debuggerInstance.getStackInfo(1)).toBe("Invalid Stack Frame");
+    });
+
+    it("Keeps breakpoints from other sources and matches normalized paths", async () => {
+        const debuggerInstance = backend.createDebugger(debuggerFile, "", outputDir);
+        expect(debuggerInstance).toBeDefined();
+        if (!debuggerInstance) {
+            return;
+        }
+
+        const events: string[] = [];
+        for (const name of ["stopOnBreakpoint", "end"]) {
+            debuggerInstance.on(name, () => {
+                events.push(name);
+            });
+        }
+
+        const breakPoint = debuggerInstance.addBreakPoint(path.resolve(debuggerFile), 8);
+        expect(breakPoint.validated).toBe(true);
+        expect(breakPoint.line).toBe(7);
+
+        const otherBreakPoint = debuggerInstance.addBreakPoint("tests/backend/test-data/other.g4", 2);
+        expect(otherBreakPoint.validated).toBe(false);
+        debuggerInstance.clearBreakPointsForSource("tests/backend/test-data/other.g4");
+
+        debuggerInstance.start(debuggerInstance.ruleIndexFromName("start"), "(1)", false);
+        await settle();
+        expect(events).toContain("stopOnBreakpoint");
+
+        const clearedDebugger = backend.createDebugger(debuggerFile, "", outputDir);
+        expect(clearedDebugger).toBeDefined();
+        if (!clearedDebugger) {
+            return;
+        }
+
+        const clearedEvents: string[] = [];
+        clearedDebugger.on("end", () => {
+            clearedEvents.push("end");
+        });
+
+        clearedDebugger.addBreakPoint(path.resolve(debuggerFile), 8);
+        clearedDebugger.clearBreakPointsForSource(debuggerFile);
+        clearedDebugger.start(clearedDebugger.ruleIndexFromName("start"), "(1)", false);
+        await settle();
+        expect(clearedEvents).toEqual(["end"]);
     });
 
     it("Pauses the parser interpreter", async () => {

@@ -291,10 +291,13 @@ export class AntlrDebugAdapter extends DebugSession {
     protected override setBreakPointsRequest(response: DebugProtocol.SetBreakpointsResponse,
         args: DebugProtocol.SetBreakpointsArguments): void {
         if (this.debugger) {
-            this.debugger.clearBreakPoints();
-            if (args.breakpoints && args.source.path) {
-                const actualBreakpoints = args.breakpoints.map((sourceBreakPoint) => {
-                    const { validated, line, id } = this.debugger!.addBreakPoint(args.source.path!,
+            const sourcePath = args.source.path;
+            const requested = args.breakpoints ?? [];
+            let actualBreakpoints: DebugProtocol.Breakpoint[] = [];
+            if (sourcePath) {
+                this.debugger.clearBreakPointsForSource(sourcePath);
+                actualBreakpoints = requested.map((sourceBreakPoint) => {
+                    const { validated, line, id } = this.debugger!.addBreakPoint(sourcePath,
                         this.convertDebuggerLineToClient(sourceBreakPoint.line));
                     const targetBreakPoint = new Breakpoint(validated,
                         this.convertClientLineToDebugger(line)) as DebugProtocol.Breakpoint;
@@ -302,11 +305,11 @@ export class AntlrDebugAdapter extends DebugSession {
 
                     return targetBreakPoint;
                 });
-
-                response.body = {
-                    breakpoints: actualBreakpoints,
-                };
             }
+
+            response.body = {
+                breakpoints: actualBreakpoints,
+            };
         }
 
         this.sendResponse(response);

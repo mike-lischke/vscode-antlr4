@@ -5,6 +5,7 @@
 
 import * as vm from "vm";
 import * as fs from "fs";
+import * as path from "path";
 import { EventEmitter } from "events";
 
 import {
@@ -143,6 +144,16 @@ export class GrammarDebugger extends EventEmitter {
         }
     }
 
+    private static samePath(lhs: string, rhs: string): boolean {
+        const normalize = (value: string): string => {
+            const resolved = path.normalize(path.resolve(value)).normalize("NFC");
+
+            return process.platform === "win32" ? resolved.toLowerCase() : resolved;
+        };
+
+        return normalize(lhs) === normalize(rhs);
+    }
+
     public get isValid(): boolean {
         if (this.debugData) {
             return this.debugData.lexer !== undefined || this.debugData.parser !== undefined;
@@ -222,6 +233,24 @@ export class GrammarDebugger extends EventEmitter {
         this.breakPoints.clear();
         if (this.parser) {
             this.parser.breakPoints.clear();
+        }
+    }
+
+    public clearBreakPointsForSource(source: string): void {
+        let removed = false;
+        for (const [id, breakPoint] of this.breakPoints) {
+            if (GrammarDebugger.samePath(breakPoint.source, source)) {
+                this.breakPoints.delete(id);
+                removed = true;
+            }
+        }
+
+        if (removed) {
+            this.parser?.breakPoints.clear();
+            for (const breakPoint of this.breakPoints.values()) {
+                breakPoint.validated = false;
+                this.validateBreakPoint(breakPoint, false);
+            }
         }
     }
 
@@ -476,10 +505,11 @@ export class GrammarDebugger extends EventEmitter {
      * can only break on enter or on exit of the rule.
      *
      * @param breakPoint The breakpoint to validate.
+     * @param notify Whether to emit a breakpointValidated event.
      */
-    private validateBreakPoint(breakPoint: IGrammarBreakPoint) {
+    private validateBreakPoint(breakPoint: IGrammarBreakPoint, notify = true): void {
         const context = this.contexts.find((entry) => {
-            return entry.fileName === breakPoint.source;
+            return GrammarDebugger.samePath(entry.fileName, breakPoint.source);
         });
 
         if (!context || !this.parserData) {
@@ -505,7 +535,9 @@ export class GrammarDebugger extends EventEmitter {
                 breakPoint.line = rule.definition!.range.start.row;
             }
 
-            this.sendEvent("breakpointValidated", breakPoint);
+            if (notify) {
+                this.sendEvent("breakpointValidated", breakPoint);
+            }
         }
     }
 }
