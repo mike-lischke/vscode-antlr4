@@ -5,8 +5,9 @@
 
 import type {
     CodeActionType, IAnalysisChangedEvent, IAnalysisSnapshot, IGenerationOptions, IGenerationResult, IGrammarInfo,
-    ICancellationToken, IPosition, IRailroadDiagramOptions, IRailroadDiagramResult, IRange, IRuleAtPosition,
-    ISentenceGenerationOptions, IServiceCapabilities, ISymbolInfo, ITextEdit, IWorkspaceEdit,
+    ICancellationToken, IImprovement, IPosition, IRefactoringRequest, IRefactoringResult, IRailroadDiagramOptions,
+    IRailroadDiagramResult, IRange, IRuleAtPosition, ISentenceGenerationOptions, IServiceCapabilities, ISymbolInfo,
+    ITextEdit, IWorkspaceEdit,
 } from "../api/types.js";
 
 export type LspId = number | string;
@@ -122,6 +123,38 @@ export interface LspHover {
     range?: IRange;
 }
 
+export interface LspCommand {
+    title: string;
+    command: string;
+    arguments?: unknown[];
+}
+
+export interface LspCodeActionDisabled {
+    reason: string;
+}
+
+export interface LspCodeAction {
+    title: string;
+    kind?: string;
+    diagnostics?: LspDiagnostic[];
+    edit?: LspWorkspaceEdit;
+    command?: LspCommand;
+    isPreferred?: boolean;
+    disabled?: LspCodeActionDisabled;
+}
+
+export interface LspCodeActionContext {
+    diagnostics?: LspDiagnostic[];
+    only?: string[];
+    triggerKind?: number;
+}
+
+export interface LspCodeActionParams {
+    textDocument: LspTextDocumentIdentifier;
+    range: IRange;
+    context: LspCodeActionContext;
+}
+
 export interface LspPublishDiagnosticsParams {
     uri: string;
     version?: number;
@@ -229,6 +262,7 @@ export interface LspServerCapabilities {
         resolveProvider: boolean;
     };
     renameProvider: boolean;
+    codeActionProvider: boolean;
     documentFormattingProvider: boolean;
     documentRangeFormattingProvider: boolean;
     hoverProvider: boolean;
@@ -304,7 +338,15 @@ export interface IAntlrGenerateParams {
     workDoneToken?: LspId;
 }
 
+export interface IAntlrRefactoringParams {
+    uri: string;
+    request: IRefactoringRequest;
+}
+
 export type LspGenerationResult = IGenerationResult;
+export type LspCodeActionResult = LspCodeAction[];
+export type LspRefactoringResult = IRefactoringResult;
+export type LspImprovement = IImprovement;
 export type LspGrammarInfo = IGrammarInfo;
 export type LspAnalysisSnapshot = IAnalysisSnapshot;
 export type LspSymbolInfo = ISymbolInfo;

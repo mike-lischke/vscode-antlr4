@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg version="1.1" xmlns="http://www.w3.org/2000/svg" x="0" y="0" width="64" height="64" viewBox="0 0 64 64">
+  <g id="Improvement">
+    <path d="M32,2 L39.5,24.5 L62,32 L39.5,39.5 L32,62 L24.5,39.5 L2,32 L24.5,24.5 Z" fill="#C48A10"/>
+    <path d="M50,4 L52.5,11.5 L60,14 L52.5,16.5 L50,24 L47.5,16.5 L40,14 L47.5,11.5 Z" fill="#C48A10"/>
+  </g>
+</svg>

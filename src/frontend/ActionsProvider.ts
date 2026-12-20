@@ -147,7 +147,7 @@ export class ActionsProvider extends AntlrTreeDataProvider<TreeItem> {
             const range = action.definition ? action.definition.range : undefined;
             const command = {
                 title: "Select Grammar Range",
-                command: "antlr.selectGrammarRange",
+                command: "antlr.revealGrammarRange",
                 arguments: [range],
             };
 

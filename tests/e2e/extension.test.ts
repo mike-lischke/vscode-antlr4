@@ -14,14 +14,43 @@ import { E2eUtils } from "./E2eUtils.js";
 const extensionId = "mike-lischke.vscode-antlr4";
 const sampleGrammar = "Sample.g4";
 
+interface IExtensionTestApi {
+    getTreeViewItems(viewId: string, parentLabel?: string): Promise<vscode.TreeItem[]>;
+}
+
 describe("antlr-ng extension integration", () => {
     let extension: vscode.Extension<unknown>;
+    let testApi: IExtensionTestApi | undefined;
+
+    const isRecord = (value: unknown): value is Record<string, unknown> => {
+        return typeof value === "object" && value !== null;
+    };
+
+    const labelOf = (item: vscode.TreeItem): string => {
+        return typeof item.label === "string" ? item.label : item.label?.label ?? "";
+    };
+
+    const viewItems = (viewId: string, parentLabel?: string): Promise<vscode.TreeItem[]> => {
+        const api = testApi;
+        assert.ok(api, "Expected the extension test API");
+
+        return api.getTreeViewItems(viewId, parentLabel);
+    };
+
+    const executeTreeItemCommand = async (item: vscode.TreeItem): Promise<void> => {
+        const command = item.command;
+        assert.ok(command);
+        const args = (command.arguments ?? []) as unknown[];
+        await vscode.commands.executeCommand(command.command, ...args);
+    };
 
     before(async () => {
         const found = vscode.extensions.getExtension(extensionId);
         assert.ok(found, `Extension ${extensionId} was not found`);
         extension = found;
-        await extension.activate();
+        const exported: unknown = await extension.activate();
+        assert.ok(isRecord(exported) && "getTreeViewItems" in exported, "Expected the extension test API");
+        testApi = exported as unknown as IExtensionTestApi;
     });
 
     afterEach(async () => {
@@ -240,7 +269,134 @@ describe("antlr-ng extension integration", () => {
         }).sort((lhs, rhs) => {
             return lhs - rhs;
         });
-        assert.deepStrictEqual(lensLines, [2, 4, 10, 11, 12, 13]);
+        assert.deepStrictEqual(lensLines, [2, 4, 5, 10, 11, 12, 13]);
+
+        const recursionLens = lenses.find((lens) => {
+            return lens.range.start.line === 5;
+        });
+        assert.strictEqual(recursionLens?.command?.title, "precpred(_ctx, 3)");
+    });
+
+    it("Shows a placeholder in the improvements view for grammars without improvements", async () => {
+        await E2eUtils.openGrammar(sampleGrammar);
+
+        const items = await E2eUtils.waitFor("improvements view placeholder", () => {
+            return viewItems("antlr4.improvements");
+        }, (items) => {
+            return items.length === 1 && labelOf(items[0]) === "No improvements found";
+        });
+
+        assert.strictEqual(items[0].collapsibleState, vscode.TreeItemCollapsibleState.None);
+    });
+
+    it("Lists improvements in the sidebar and navigates when clicking an entry", async () => {
+        E2eUtils.createGrammarFile("ImprovementsView", [
+            "grammar ImprovementsView;",
+            "start: item EOF;",
+            "item: ID PLUS NUMBER | ID MINUS NUMBER;",
+            "ID: [a-z]+;",
+            "PLUS: '+';",
+            "MINUS: '-';",
+            "NUMBER: [0-9]+;",
+            "WS: [ \\t\\r\\n]+ -> skip;",
+            "",
+        ]);
+        const document = await E2eUtils.openGrammar(".e2e-tmp", "ImprovementsView.g4");
+        try {
+            const items = await E2eUtils.waitFor("improvements view entries", () => {
+                return viewItems("antlr4.improvements");
+            }, (items) => {
+                return items.some((item) => {
+                    return labelOf(item) === "item";
+                });
+            });
+
+            const item = items.find((entry) => {
+                return labelOf(entry) === "item";
+            });
+            assert.ok(item);
+            assert.strictEqual(item.description, "1 improvement");
+            assert.ok(typeof item.tooltip === "string" && item.tooltip.includes("share the prefix \"ID\""));
+            assert.strictEqual(item.command?.command, "antlr.revealGrammarRange");
+            assert.strictEqual(item.command.arguments?.[1], true);
+
+            await executeTreeItemCommand(item);
+
+            const editor = vscode.window.activeTextEditor;
+            assert.ok(editor);
+            assert.strictEqual(editor.document.uri.toString(), document.uri.toString());
+            assert.strictEqual(editor.selection.isEmpty, true);
+            assert.strictEqual(editor.selection.active.line, 2);
+        } finally {
+            await E2eUtils.closeDocument(document);
+        }
+    });
+
+    it("Lists parser actions and predicates in the actions view without generated entries", async () => {
+        E2eUtils.createGrammarFile("ActionsView", [
+            "grammar ActionsView;",
+            "start: expr EOF;",
+            "expr: expr PLUS expr { report(); }",
+            "    | { flag() }? expr",
+            "    | NUMBER",
+            "    ;",
+            "NUMBER: [0-9]+;",
+            "PLUS: '+';",
+            "WS: [ \\t\\r\\n]+ -> skip;",
+            "",
+        ]);
+        const document = await E2eUtils.openGrammar(".e2e-tmp", "ActionsView.g4");
+        try {
+            const roots = await E2eUtils.waitFor("actions view roots", () => {
+                return viewItems("antlr4.actions");
+            }, (items) => {
+                return items.some((item) => {
+                    return labelOf(item) === "Parser Actions";
+                });
+            });
+            assert.ok(roots.some((item) => {
+                return labelOf(item) === "Parser Predicates";
+            }));
+
+            const parserActions = await viewItems("antlr4.actions", "Parser Actions");
+            assert.strictEqual(parserActions.length, 1);
+            assert.ok(labelOf(parserActions[0]).includes("{ report(); }"));
+
+            const parserPredicates = await viewItems("antlr4.actions", "Parser Predicates");
+            assert.strictEqual(parserPredicates.length, 1);
+            assert.ok(labelOf(parserPredicates[0]).includes("{ flag() }"));
+
+            await executeTreeItemCommand(parserActions[0]);
+
+            const editor = vscode.window.activeTextEditor;
+            assert.ok(editor);
+            assert.strictEqual(editor.document.uri.toString(), document.uri.toString());
+            assert.strictEqual(editor.selection.isEmpty, true);
+            assert.strictEqual(editor.selection.active.line, 2);
+        } finally {
+            await E2eUtils.closeDocument(document);
+        }
+    });
+
+    it("Replaces the removed symbol views with the improvements view", () => {
+        const packageJson: unknown = extension.packageJSON;
+        assert.ok(isRecord(packageJson) && isRecord(packageJson.contributes));
+        const { views, menus } = packageJson.contributes;
+        assert.ok(isRecord(views) && Array.isArray(views["antlr4-view"]));
+
+        const viewIds = views["antlr4-view"].map((view) => {
+            return isRecord(view) && typeof view.id === "string" ? view.id : "";
+        });
+        assert.ok(viewIds.includes("antlr4.improvements"));
+        assert.ok(!viewIds.includes("antlr4.parserSymbols"));
+        assert.ok(!viewIds.includes("antlr4.lexerSymbols"));
+
+        assert.ok(isRecord(menus) && Array.isArray(menus["view/title"]));
+        assert.ok(menus["view/title"].some((entry) => {
+            return isRecord(entry)
+                && entry.command === "antlr.refactor.resetImprovements"
+                && entry.when === "view == antlr4.improvements";
+        }));
     });
 
     it("Opens the parser generation view without generating immediately", async () => {

@@ -52,3 +52,18 @@ export enum CodeActionType {
     ParserPredicate,
     LexerPredicate,
 }
+
+/** Code action kinds, matching the LSP code action kind hierarchy. */
+export enum CodeActionKind {
+    Refactor = "refactor",
+    RefactorExtract = "refactor.extract",
+    RefactorInline = "refactor.inline",
+    RefactorRewrite = "refactor.rewrite",
+}
+
+/** Command identifiers used by code actions that need client-side interaction. */
+export enum RefactoringCommand {
+    ExtractRule = "antlr.refactor.extractRule",
+    ShowImprovements = "antlr.refactor.showImprovements",
+    ResetImprovements = "antlr.refactor.resetImprovements",
+}

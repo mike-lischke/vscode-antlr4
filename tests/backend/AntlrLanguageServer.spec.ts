@@ -13,8 +13,8 @@ import { describe, expect, it, vi } from "vitest";
 import { GrammarBackend } from "../../src/backend/GrammarBackend.js";
 import type { IAntlrLanguageService } from "../../src/language-service/api/index.js";
 import {
-    CodeActionType, DiagnosticSeverity, GrammarType, IAnalysisChangedEvent, ICancellationToken, ICompletionItem,
-    IDiagnostic, IDiagnosticsChangedEvent, IGenerationOptions, IGrammarInfo, IProgressReporter,
+    CodeActionKind, CodeActionType, DiagnosticSeverity, GrammarType, IAnalysisChangedEvent, ICancellationToken,
+    ICompletionItem, IDiagnostic, IDiagnosticsChangedEvent, IGenerationOptions, IGrammarInfo, IProgressReporter,
     IRailroadDiagramResult, IRange, ISentenceGenerationOptions, ISymbolInfo, ITextEdit, IWorkspaceEdit, SymbolKind,
 } from "../../src/language-service/api/index.js";
 import { LocalAntlrLanguageService } from "../../src/language-service/LocalAntlrLanguageService.js";
@@ -213,6 +213,44 @@ const createService = (includeGenerate = true) => {
         getRenameEdits: vi.fn<IAntlrLanguageService["getRenameEdits"]>(() => {
             return resolved({ changes: { [uri]: [{ range, newText: "renamed" }] } });
         }),
+        getCodeActions: vi.fn<IAntlrLanguageService["getCodeActions"]>(() => {
+            return resolved([
+                {
+                    title: "Extract rule",
+                    kind: CodeActionKind.RefactorExtract,
+                    command: {
+                        title: "Extract rule",
+                        command: "antlr.refactor.extractRule",
+                        arguments: [{ uri }],
+                    },
+                },
+                {
+                    title: "Inline rule 'rule'",
+                    kind: CodeActionKind.RefactorInline,
+                    edit: { changes: { [uri]: [{ range, newText: "(A)" }] } },
+                },
+                {
+                    title: "Left factor alternatives",
+                    kind: CodeActionKind.RefactorRewrite,
+                    disabled: { reason: "The block has local options or actions." },
+                },
+            ]);
+        }),
+        getRefactoringEdits: vi.fn<IAntlrLanguageService["getRefactoringEdits"]>(() => {
+            return resolved({ edit: { changes: { [uri]: [{ range, newText: "extracted" }] } } });
+        }),
+        getImprovements: vi.fn<IAntlrLanguageService["getImprovements"]>(() => {
+            return resolved([{
+                id: "leftFactor:rule@1.0",
+                range,
+                title: "Left factor alternatives",
+                description: "The alternatives share the prefix \"a b\".",
+                edit: { changes: { [uri]: [{ range, newText: "(A)" }] } },
+            }]);
+        }),
+        getLeftRecursionPredicates: vi.fn<IAntlrLanguageService["getLeftRecursionPredicates"]>(() => {
+            return resolved([{ range, predicate: "precpred(_ctx, 3)" }]);
+        }),
         formatDocument: vi.fn(() => {
             return resolved([{ range, newText: "formatted" }]);
         }),
@@ -342,6 +380,7 @@ describe("AntlrLanguageServer", () => {
             referencesProvider: true,
             completionProvider: { resolveProvider: false },
             renameProvider: true,
+            codeActionProvider: true,
             documentFormattingProvider: true,
             documentRangeFormattingProvider: true,
             hoverProvider: true,
@@ -1123,5 +1162,97 @@ describe("AntlrLanguageServer", () => {
 
         server.dispose();
         input.end();
+    });
+
+    it("Maps code actions and refactoring requests", async () => {
+        const connection = createConnection();
+        const { service } = createService();
+        new AntlrLanguageServer(service, connection);
+
+        const actions = await connection.request("textDocument/codeAction", {
+            textDocument: { uri },
+            range,
+            context: { diagnostics: [], only: ["refactor"] },
+        });
+        expect(service.getCodeActions).toHaveBeenCalledWith(uri, range, { only: ["refactor"] });
+        expect(actions).toEqual([
+            {
+                title: "Extract rule",
+                kind: CodeActionKind.RefactorExtract,
+                command: {
+                    title: "Extract rule",
+                    command: "antlr.refactor.extractRule",
+                    arguments: [{ uri }],
+                },
+            },
+            {
+                title: "Inline rule 'rule'",
+                kind: CodeActionKind.RefactorInline,
+                edit: { changes: { [uri]: [{ range, newText: "(A)" }] } },
+            },
+            {
+                title: "Left factor alternatives",
+                kind: CodeActionKind.RefactorRewrite,
+                disabled: { reason: "The block has local options or actions." },
+            },
+        ]);
+
+        await connection.request("textDocument/codeAction", {
+            textDocument: { uri },
+            range,
+            context: { diagnostics: [] },
+        });
+        expect(service.getCodeActions).toHaveBeenLastCalledWith(uri, range, {});
+
+        const extractResult = await connection.request("antlr/getRefactoringEdits", {
+            uri,
+            request: { kind: "extractRule", range, name: "extracted", replaceIdentical: true },
+        });
+        expect(service.getRefactoringEdits).toHaveBeenCalledWith(uri, {
+            kind: "extractRule",
+            range,
+            name: "extracted",
+            replaceIdentical: true,
+        });
+        expect(extractResult).toEqual({ edit: { changes: { [uri]: [{ range, newText: "extracted" }] } } });
+
+        await connection.request("antlr/getRefactoringEdits", {
+            uri,
+            request: { kind: "inlineRule", position: range.start, allOccurrences: false, keepRule: true },
+        });
+        expect(service.getRefactoringEdits).toHaveBeenLastCalledWith(uri, {
+            kind: "inlineRule",
+            position: range.start,
+            allOccurrences: false,
+            keepRule: true,
+        });
+
+        await connection.request("antlr/getRefactoringEdits", {
+            uri,
+            request: { kind: "leftFactor", position: range.end },
+        });
+        expect(service.getRefactoringEdits).toHaveBeenLastCalledWith(uri, {
+            kind: "leftFactor",
+            position: range.end,
+        });
+
+        await expect(connection.request("antlr/getRefactoringEdits", {
+            uri,
+            request: { kind: "unknown" },
+        })).rejects.toThrow(LspError);
+
+        const improvements = await connection.request("antlr/getImprovements", { uri });
+        expect(service.getImprovements).toHaveBeenCalledWith(uri);
+        expect(improvements).toEqual([{
+            id: "leftFactor:rule@1.0",
+            range,
+            title: "Left factor alternatives",
+            description: "The alternatives share the prefix \"a b\".",
+            edit: { changes: { [uri]: [{ range, newText: "(A)" }] } },
+        }]);
+
+        const leftRecursionPredicates = await connection.request("antlr/getLeftRecursionPredicates", { uri });
+        expect(service.getLeftRecursionPredicates).toHaveBeenCalledWith(uri);
+        expect(leftRecursionPredicates).toEqual([{ range, predicate: "precpred(_ctx, 3)" }]);
     });
 });

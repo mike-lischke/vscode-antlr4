@@ -10,10 +10,12 @@ import type { IAntlrLanguageService } from "../api/IAntlrLanguageService.js";
 import { CodeActionType, SymbolKind } from "../api/enums.js";
 import { DiagnosticSeverity } from "../api/types.js";
 import type {
-    ICompletionItem, ICancellationToken, IDiagnostic, IDiagnosticsChangedEvent, IFormattingOptions,
-    IGenerationOptions, IGenerationResult, IInitializationOptions, IInitializeParams, ILexTestResult,
-    IParseTestResult, IPosition, IProgressReporter, IRailroadDiagramOptions, IRailroadDiagramResult, IRange,
-    IRuleAtPosition, IRuleMappings, ISentenceGenerationOptions, ISymbolInfo, ITextDocumentContentChange,
+    ICodeAction, ICodeActionContext, ICompletionItem, ICancellationToken, IDiagnostic, IDiagnosticsChangedEvent,
+    IExtractRuleRequest, IFormattingOptions, IGenerationOptions, IGenerationResult, IImprovement,
+    IInitializationOptions, IInitializeParams, IInlineRuleRequest, ILeftRecursionPredicate, ILexTestResult,
+    IParseTestResult, IPosition,
+    IProgressReporter, IRefactoringRequest, IRefactoringResult, IRailroadDiagramOptions, IRailroadDiagramResult,
+    IRange, IRuleAtPosition, IRuleMappings, ISentenceGenerationOptions, ISymbolInfo, ITextDocumentContentChange,
     IWorkspaceEdit,
 } from "../api/types.js";
 import { LspConnection } from "./LspConnection.js";
@@ -22,9 +24,9 @@ import {
     LspCompletionItemKind, LspSymbolKind, LspTextDocumentSyncKind,
 } from "./LspTypes.js";
 import type {
-    ILspMessageConnection, LspCompletionItem, LspDiagnostic, LspDocumentDiagnosticReport, LspDocumentSymbol,
-    LspHover, LspInitializeResult, LspLocation, LspProgressParams, LspPublishDiagnosticsParams, LspTextEdit,
-    LspWorkspaceEdit,
+    ILspMessageConnection, LspCodeAction, LspCompletionItem, LspDiagnostic, LspDocumentDiagnosticReport,
+    LspDocumentSymbol, LspHover, LspInitializeResult, LspLocation, LspProgressParams, LspPublishDiagnosticsParams,
+    LspTextEdit, LspWorkspaceEdit,
 } from "./LspTypes.js";
 
 /**
@@ -612,6 +614,100 @@ export class AntlrLanguageServer {
         return { changes };
     }
 
+    private static mapCodeAction(action: ICodeAction): LspCodeAction {
+        const result: LspCodeAction = {
+            title: action.title,
+            kind: action.kind,
+        };
+
+        if (action.edit) {
+            result.edit = AntlrLanguageServer.mapWorkspaceEdit(action.edit);
+        }
+
+        if (action.command) {
+            result.command = {
+                title: action.command.title,
+                command: action.command.command,
+            };
+            if (action.command.arguments !== undefined) {
+                result.command.arguments = action.command.arguments;
+            }
+        }
+
+        if (action.isPreferred !== undefined) {
+            result.isPreferred = action.isPreferred;
+        }
+
+        if (action.disabled) {
+            result.disabled = { reason: action.disabled.reason };
+        }
+
+        return result;
+    }
+
+    private static refactoringRequest(value: unknown, context: string): IRefactoringRequest {
+        const record = AntlrLanguageServer.record(value, context);
+        const kind = AntlrLanguageServer.requiredString(
+            AntlrLanguageServer.requiredField(record, "kind", context),
+            context,
+        );
+        switch (kind) {
+            case "extractRule": {
+                const extractRequest: IExtractRuleRequest = {
+                    kind,
+                    range: AntlrLanguageServer.range(
+                        AntlrLanguageServer.requiredField(record, "range", context),
+                        context,
+                    ),
+                    name: AntlrLanguageServer.requiredString(
+                        AntlrLanguageServer.requiredField(record, "name", context),
+                        context,
+                    ),
+                };
+                const replaceIdentical = AntlrLanguageServer.optionalBoolean(record.replaceIdentical, context);
+                if (replaceIdentical !== undefined) {
+                    extractRequest.replaceIdentical = replaceIdentical;
+                }
+
+                return extractRequest;
+            }
+
+            case "inlineRule": {
+                const inlineRequest: IInlineRuleRequest = {
+                    kind,
+                    position: AntlrLanguageServer.position(
+                        AntlrLanguageServer.requiredField(record, "position", context),
+                        context,
+                    ),
+                };
+                const allOccurrences = AntlrLanguageServer.optionalBoolean(record.allOccurrences, context);
+                if (allOccurrences !== undefined) {
+                    inlineRequest.allOccurrences = allOccurrences;
+                }
+                const keepRule = AntlrLanguageServer.optionalBoolean(record.keepRule, context);
+                if (keepRule !== undefined) {
+                    inlineRequest.keepRule = keepRule;
+                }
+
+                return inlineRequest;
+            }
+
+            case "leftFactor": {
+                return {
+                    kind,
+                    position: AntlrLanguageServer.position(
+                        AntlrLanguageServer.requiredField(record, "position", context),
+                        context,
+                    ),
+                };
+            }
+
+            default: {
+                throw new LspError(-32602, `Unknown refactoring kind for ${context}.`);
+            }
+        }
+    }
+
     public dispose(): void {
         if (this.disposed) {
             return;
@@ -666,6 +762,9 @@ export class AntlrLanguageServer {
         });
         this.connection.onRequest("textDocument/rename", (params) => {
             return this.rename(params);
+        });
+        this.connection.onRequest("textDocument/codeAction", (params) => {
+            return this.codeActions(params);
         });
         this.connection.onRequest("textDocument/formatting", (params) => {
             return this.formatDocument(params, false);
@@ -732,6 +831,15 @@ export class AntlrLanguageServer {
         });
         this.connection.onRequest("antlr/generate", (params, token) => {
             return this.generate(params, token);
+        });
+        this.connection.onRequest("antlr/getRefactoringEdits", (params) => {
+            return this.refactoringEdits(params);
+        });
+        this.connection.onRequest("antlr/getImprovements", (params) => {
+            return this.improvements(params);
+        });
+        this.connection.onRequest("antlr/getLeftRecursionPredicates", (params) => {
+            return this.leftRecursionPredicates(params);
         });
     }
 
@@ -804,6 +912,7 @@ export class AntlrLanguageServer {
                     resolveProvider: false,
                 },
                 renameProvider: true,
+                codeActionProvider: true,
                 documentFormattingProvider: true,
                 documentRangeFormattingProvider: true,
                 hoverProvider: true,
@@ -979,6 +1088,71 @@ export class AntlrLanguageServer {
         const edit = await this.service.getRenameEdits(uri, position, newName);
 
         return edit ? AntlrLanguageServer.mapWorkspaceEdit(edit) : null;
+    }
+
+    private async codeActions(params: unknown): Promise<LspCodeAction[]> {
+        const context = "textDocument/codeAction";
+        const record = AntlrLanguageServer.record(params, context);
+        const uri = AntlrLanguageServer.documentUri(record, context);
+        const range = AntlrLanguageServer.range(
+            AntlrLanguageServer.requiredField(record, "range", context),
+            context,
+        );
+        const contextRecord = AntlrLanguageServer.optionalRecord(record.context, context);
+        const actionContext: ICodeActionContext = {};
+        if (contextRecord && Array.isArray(contextRecord.only)) {
+            actionContext.only = contextRecord.only.filter((value): value is string => {
+                return typeof value === "string";
+            });
+        }
+
+        const actions = await this.service.getCodeActions(uri, range, actionContext);
+
+        return actions.map((action) => {
+            return AntlrLanguageServer.mapCodeAction(action);
+        });
+    }
+
+    private async refactoringEdits(params: unknown): Promise<IRefactoringResult> {
+        const context = "antlr/getRefactoringEdits";
+        const record = AntlrLanguageServer.record(params, context);
+        const uri = AntlrLanguageServer.uriField(record, context);
+        const request = AntlrLanguageServer.refactoringRequest(
+            AntlrLanguageServer.requiredField(record, "request", context),
+            context,
+        );
+        const result = await this.service.getRefactoringEdits(uri, request);
+        if (result.edit) {
+            return { edit: AntlrLanguageServer.mapWorkspaceEdit(result.edit) };
+        }
+
+        return result.reason !== undefined ? { reason: result.reason } : {};
+    }
+
+    private async leftRecursionPredicates(params: unknown): Promise<ILeftRecursionPredicate[]> {
+        const context = "antlr/getLeftRecursionPredicates";
+        const record = AntlrLanguageServer.record(params, context);
+        const uri = AntlrLanguageServer.uriField(record, context);
+
+        return this.service.getLeftRecursionPredicates(uri);
+    }
+
+    private async improvements(params: unknown): Promise<IImprovement[]> {
+        const context = "antlr/getImprovements";
+        const record = AntlrLanguageServer.record(params, context);
+        const uri = AntlrLanguageServer.uriField(record, context);
+        const improvements = await this.service.getImprovements(uri);
+
+        return improvements.map((improvement) => {
+            if (!improvement.edit) {
+                return improvement;
+            }
+
+            return {
+                ...improvement,
+                edit: AntlrLanguageServer.mapWorkspaceEdit(improvement.edit),
+            };
+        });
     }
 
     private async formatDocument(params: unknown, withRange: boolean): Promise<LspTextEdit[]> {

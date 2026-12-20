@@ -9,7 +9,10 @@ import type { Grammar, Rule } from "@antlr-ng/antlr-ng";
 import { GrammarAST } from "@antlr-ng/antlr-ng";
 
 import { GrammarType, SymbolKind } from "../api/types.js";
-import type { IDefinition, IRuleInfo, ITokenInfo, IVocabularyInfo } from "../api/types.js";
+import type {
+    IDefinition, ILeftRecursionPredicate, IRange, IRuleInfo, ITokenInfo, IVocabularyInfo,
+} from "../api/types.js";
+import { grammarTokens } from "../syntax/GrammarSyntaxParser.js";
 import type { IActionModel, IGrammarModel, IInterpreterDataModel } from "./GrammarModel.js";
 
 /** Converts antlr-ng grammar objects from an analysis run into grammar models. */
@@ -57,6 +60,7 @@ export class GrammarModelBuilder {
                 channels: [...(ownLexer ? lexerData?.data.channels ?? [] : [])],
                 modes: [...(ownLexer ? lexerData?.data.modes ?? [] : [])],
                 actions: GrammarModelBuilder.actions(parserGrammar, ownLexer, grammar),
+                leftRecursionPredicates: GrammarModelBuilder.leftRecursionPredicates(parserGrammar),
                 unreferencedRules: GrammarModelBuilder.unreferencedRules(parserGrammar, ownLexer, grammar),
             };
 
@@ -88,6 +92,11 @@ export class GrammarModelBuilder {
             }
 
             let description = ast.getText();
+            if ((kind === SymbolKind.ParserAction || kind === SymbolKind.LexerAction)
+                && /^\{\s*\}$/.test(description)) {
+                // Empty action blocks have no code to show and no meaningful navigation target.
+                return;
+            }
             if (kind === SymbolKind.ParserPredicate || kind === SymbolKind.LexerPredicate) {
                 if (description.endsWith("?")) {
                     description = description.substring(0, description.length - 1);
@@ -120,16 +129,13 @@ export class GrammarModelBuilder {
                 for (const ast of rule.namedActions.values()) {
                     add(SymbolKind.LocalNamedAction, rule.name, ast);
                 }
-                for (const ast of rule.actions) {
-                    if (ast.astType !== "PredAST") {
+                for (const ast of GrammarModelBuilder.blockActions(rule)) {
+                    if (ast.astType === "PredAST") {
+                        add(SymbolKind.ParserPredicate, "", ast);
+                    } else {
                         add(SymbolKind.ParserAction, "", ast);
                     }
                 }
-            }
-
-            const predicates = GrammarModelBuilder.predicates(parserGrammar);
-            for (const predicate of predicates.entries) {
-                add(SymbolKind.ParserPredicate, "", predicate);
             }
         }
 
@@ -138,20 +144,160 @@ export class GrammarModelBuilder {
                 for (const ast of rule.namedActions.values()) {
                     add(SymbolKind.LocalNamedAction, rule.name, ast);
                 }
-                for (const ast of rule.actions) {
-                    if (ast.astType !== "PredAST") {
+                for (const ast of GrammarModelBuilder.blockActions(rule)) {
+                    if (ast.astType === "PredAST") {
+                        add(SymbolKind.LexerPredicate, "", ast);
+                    } else {
                         add(SymbolKind.LexerAction, "", ast);
                     }
                 }
             }
-
-            const predicates = GrammarModelBuilder.predicates(lexerGrammar);
-            for (const predicate of predicates.entries) {
-                add(SymbolKind.LexerPredicate, "", predicate);
-            }
         }
 
         return actions;
+    }
+
+    private static leftRecursionPredicates(parserGrammar: Grammar | undefined): ILeftRecursionPredicate[] {
+        const result: ILeftRecursionPredicate[] = [];
+        if (!parserGrammar) {
+            return result;
+        }
+
+        for (const rule of parserGrammar.rules.values()) {
+            const candidate = rule as Rule & {
+                recOpAlts?: Map<number, { altNum: number; originalAltAST?: GrammarAST; }>;
+            };
+            const opAlts = candidate.recOpAlts;
+            if (!opAlts || opAlts.size === 0) {
+                continue;
+            }
+
+            // Left-recursive rules are replaced with generated text in rule.actions. The generated precedence
+            // predicates are the ones that do not come from a predicate written in the original rule block.
+            const sourcePredicates = new Map<string, number>();
+            for (const ast of GrammarModelBuilder.blockActions(rule)) {
+                if (ast.astType === "PredAST") {
+                    const text = ast.getText();
+                    sourcePredicates.set(text, (sourcePredicates.get(text) ?? 0) + 1);
+                }
+            }
+
+            const generatedPredicates: GrammarAST[] = [];
+            for (const ast of rule.actions) {
+                if (ast.astType !== "PredAST") {
+                    continue;
+                }
+
+                const text = ast.getText();
+                const count = sourcePredicates.get(text) ?? 0;
+                if (count > 0) {
+                    sourcePredicates.set(text, count - 1);
+                } else {
+                    generatedPredicates.push(ast);
+                }
+            }
+
+            const numAlts = rule.getOriginalNumberOfAlts();
+            const entries = [...opAlts.values()];
+            const aligned = generatedPredicates.length === entries.length;
+            entries.forEach((info, index) => {
+                if (!info.originalAltAST) {
+                    return;
+                }
+
+                const range = GrammarModelBuilder.alternativeRange(rule, info.originalAltAST);
+                if (!range) {
+                    return;
+                }
+
+                let predicate = aligned
+                    ? generatedPredicates[index].getText()
+                    : `{precpred(_ctx, ${numAlts - info.altNum + 1})}?`;
+                if (predicate.startsWith("{") && predicate.endsWith("}?")) {
+                    predicate = predicate.slice(1, -2);
+                }
+
+                result.push({ range, predicate });
+            });
+        }
+
+        return result;
+    }
+
+    private static alternativeRange(rule: Rule, alt: GrammarAST): IRange | undefined {
+        const tokenStream = rule.g.originalTokenStream;
+        const startIndex = alt.getTokenStartIndex();
+        const stopIndex = alt.getTokenStopIndex();
+        if (startIndex < 0 || stopIndex < startIndex || stopIndex >= tokenStream.size) {
+            return undefined;
+        }
+
+        const startToken = tokenStream.get(startIndex);
+        const stopToken = tokenStream.get(stopIndex);
+        if (startToken.line < 1 || stopToken.line < 1) {
+            return undefined;
+        }
+
+        return {
+            start: {
+                line: startToken.line - 1,
+                character: Math.max(startToken.column, 0),
+            },
+            end: {
+                line: stopToken.line - 1,
+                character: Math.max(stopToken.column, 0) + (stopToken.text?.length ?? 0),
+            },
+        };
+    }
+
+    private static blockActions(rule: Rule): GrammarAST[] {
+        const result: GrammarAST[] = [];
+        const block = GrammarModelBuilder.ruleBlock(rule);
+        if (block) {
+            GrammarModelBuilder.collectActions(block, result);
+        }
+
+        return result;
+    }
+
+    private static collectActions(node: GrammarAST, result: GrammarAST[]): void {
+        if (node.astType === "ActionAST" || node.astType === "PredAST") {
+            result.push(node);
+        }
+
+        for (const child of node.children) {
+            if (child instanceof GrammarAST) {
+                GrammarModelBuilder.collectActions(child, result);
+            }
+        }
+    }
+
+    /**
+     * Returns the AST of a rule as it was written in the grammar. antlr-ng replaces left-recursive rules with a
+     * transformed rule whose action and predicate tokens point into generated text, not into the grammar file.
+     *
+     * @param rule The rule to get the source AST for.
+     *
+     * @returns The original rule AST.
+     */
+    private static originalRuleAST(rule: Rule): GrammarAST {
+        const candidate = rule as Rule & { getOriginalAST?: () => GrammarAST; };
+        if (typeof candidate.getOriginalAST === "function") {
+            return candidate.getOriginalAST();
+        }
+
+        return rule.ast;
+    }
+
+    private static ruleBlock(rule: Rule): GrammarAST | undefined {
+        const ast = GrammarModelBuilder.originalRuleAST(rule);
+        for (const child of ast.children) {
+            if (child instanceof GrammarAST && child.getType() === grammarTokens.BLOCK) {
+                return child;
+            }
+        }
+
+        return undefined;
     }
 
     private static actionDefinition(ast: GrammarAST, text: string): IDefinition | undefined {

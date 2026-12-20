@@ -7,7 +7,7 @@ import type { ATN, Vocabulary } from "antlr4ng";
 import type { IInterpreterData as IAntlrNgInterpreterData } from "@antlr-ng/antlr-ng";
 
 import type {
-    GrammarType, IDefinition, IRuleInfo, ITokenInfo, IVocabularyInfo, SymbolKind,
+    GrammarType, IDefinition, ILeftRecursionPredicate, IRuleInfo, ITokenInfo, IVocabularyInfo, SymbolKind,
 } from "../api/types.js";
 
 /** Interpreter data in the runtime form used by antlr4ng interpreters. */
@@ -45,6 +45,7 @@ export interface IGrammarModel {
     channels: string[];
     modes: string[];
     actions: IActionModel[];
+    leftRecursionPredicates: ILeftRecursionPredicate[];
     vocabulary?: IVocabularyInfo;
     unreferencedRules: string[];
     lexer?: IInterpreterDataModel;

@@ -50,6 +50,23 @@ export class E2eUtils {
     }
 
     /**
+     * Writes a grammar file into the temporary fixture directory.
+     *
+     * @param grammarName The grammar name, also used as file name.
+     * @param lines The lines of the grammar.
+     *
+     * @returns The absolute path of the created grammar file.
+     */
+    public static createGrammarFile(grammarName: string, lines: string[]): string {
+        const directory = E2eUtils.fixturePath(".e2e-tmp");
+        fs.mkdirSync(directory, { recursive: true });
+        const filePath = path.join(directory, `${grammarName}.g4`);
+        fs.writeFileSync(filePath, lines.join("\n"), "utf8");
+
+        return filePath;
+    }
+
+    /**
      * Writes a grammar into the temporary fixture directory.
      *
      * @param grammarName The grammar name, also used as file name.
@@ -58,10 +75,7 @@ export class E2eUtils {
      * @returns The absolute path of the created grammar file.
      */
     public static createTempGrammar(grammarName: string, grammarOptions: string[] = []): string {
-        const directory = E2eUtils.fixturePath(".e2e-tmp");
-        fs.mkdirSync(directory, { recursive: true });
-        const filePath = path.join(directory, `${grammarName}.g4`);
-        const lines = [
+        return E2eUtils.createGrammarFile(grammarName, [
             `grammar ${grammarName};`,
             "",
             ...grammarOptions,
@@ -69,10 +83,7 @@ export class E2eUtils {
             "ID: [a-z]+;",
             "WS: [ \\t\\r\\n]+ -> skip;",
             "",
-        ];
-        fs.writeFileSync(filePath, lines.join("\n"), "utf8");
-
-        return filePath;
+        ]);
     }
 
     /**

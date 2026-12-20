@@ -19,16 +19,20 @@ import type { IGrammarModel, IInterpreterDataModel } from "./analysis/GrammarMod
 import type { IAntlrLanguageService } from "./api/IAntlrLanguageService.js";
 import {
     AnalysisState, CodeActionType, DiagnosticSeverity, GrammarType, IAnalysisChangedEvent, IAnalysisSnapshot,
-    IAntlrSettings, ICancellationToken, ICompletionItem, IDefinition, IDiagnostic, IDiagnosticsChangedEvent, IEvent,
-    IFormattingOptions, IGenerationOptions, IGenerationResult, IGrammarInfo, IInitializeParams, IInitializeResult,
-    IInterpreterDataSnapshot, ILexTestResult, ILocation, IParseTestResult, IPosition, IProgressReporter,
-    IRailroadDiagramOptions, IRailroadDiagramResult, IRange, IRuleAtPosition, IRRDDiagramNode,
-    ISentenceGenerationOptions, ISymbolInfo, ITextDocumentContentChange, ITextDocumentIdentifier, ITextDocumentItem,
-    ITextEdit, IVersionedTextDocumentIdentifier, IVocabularyInfo, IWorkspaceEdit, SymbolKind,
+    IAntlrSettings, ICancellationToken, ICodeAction, ICodeActionContext, ICompletionItem, IDefinition, IDiagnostic,
+    IDiagnosticsChangedEvent, IEvent, IFormattingOptions, IGenerationOptions, IGenerationResult, IGrammarInfo,
+    IImprovement, IInitializeParams, IInitializeResult, IInterpreterDataSnapshot, ILeftRecursionPredicate,
+    ILexTestResult, ILocation,
+    IParseTestResult, IPosition, IProgressReporter, IRefactoringRequest, IRefactoringResult, IRailroadDiagramOptions,
+    IRailroadDiagramResult, IRange, IRuleAtPosition, IRRDDiagramNode, ISentenceGenerationOptions, ISymbolInfo,
+    ITextDocumentContentChange, ITextDocumentIdentifier, ITextDocumentItem, ITextEdit,
+    IVersionedTextDocumentIdentifier, IVocabularyInfo, IWorkspaceEdit, SymbolKind,
 } from "./api/types.js";
 import type {
     IBackendDefinition, IBackendRange, IBackendSymbolInfo, IGrammarBackend,
 } from "./local/GrammarBackend.js";
+import { GrammarRefactorer } from "./refactoring/GrammarRefactorer.js";
+import type { IRefactoringOptions } from "./refactoring/GrammarRefactorer.js";
 import { EventEmitter } from "./workspace/EventEmitter.js";
 import { DocumentStore } from "./workspace/DocumentStore.js";
 import { positionAt, rangeOffset } from "./workspace/ls-utilities.js";
@@ -456,6 +460,50 @@ export class LocalAntlrLanguageService implements IAntlrLanguageService {
         }
 
         return Promise.resolve({ changes });
+    }
+
+    public getCodeActions(uri: string, range: IRange, context?: ICodeActionContext): Promise<ICodeAction[]> {
+        const text = this.documentText(uri);
+        if (text === undefined) {
+            return Promise.resolve([]);
+        }
+
+        const options: IRefactoringOptions = {};
+        if (this.hasExternalDependents(uri)) {
+            options.keepRule = true;
+        }
+
+        return Promise.resolve(GrammarRefactorer.getCodeActions(uri, text, range, context, options));
+    }
+
+    public getRefactoringEdits(uri: string, request: IRefactoringRequest): Promise<IRefactoringResult> {
+        const text = this.documentText(uri);
+        if (text === undefined) {
+            return Promise.resolve({ reason: "The grammar document is not available." });
+        }
+
+        const options: IRefactoringOptions = {};
+        if (this.hasExternalDependents(uri)) {
+            options.keepRule = true;
+        }
+
+        return Promise.resolve(GrammarRefactorer.applyRequest(uri, text, request, options));
+    }
+
+    public getImprovements(uri: string): Promise<IImprovement[]> {
+        const text = this.documentText(uri);
+        if (text === undefined) {
+            return Promise.resolve([]);
+        }
+
+        return Promise.resolve(GrammarRefactorer.getImprovements(uri, text));
+    }
+
+    public getLeftRecursionPredicates(uri: string): Promise<ILeftRecursionPredicate[]> {
+        const entry = this.ensureAnalysis(uri);
+        const model = this.modelFor(entry, uri);
+
+        return Promise.resolve(model?.leftRecursionPredicates ?? []);
     }
 
     public formatDocument(uri: string, options: IFormattingOptions, range?: IRange): Promise<ITextEdit[]> {
@@ -1011,6 +1059,31 @@ export class LocalAntlrLanguageService implements IAntlrLanguageService {
         } catch {
             return undefined;
         }
+    }
+
+    private documentText(uri: string): string | undefined {
+        return this.documentStore.get(uri)?.text ?? this.readFile(this.pathFor(uri));
+    }
+
+    private hasExternalDependents(uri: string): boolean {
+        const filePath = path.resolve(this.baseDir, this.pathFor(uri));
+        let dependents = this.dependentAnalyses.get(filePath);
+        if (!dependents) {
+            this.ensureAnalysis(uri);
+            dependents = this.dependentAnalyses.get(filePath);
+        }
+
+        if (!dependents) {
+            return false;
+        }
+
+        for (const dependent of dependents) {
+            if (dependent !== uri) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private pathFor(uri: string): string {

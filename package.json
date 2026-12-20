@@ -88,6 +88,16 @@
                     "default": false,
                     "description": "Enable/disable the references code lens"
                 },
+                "antlr4.improvementsCodeLens.enabled": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Enable/disable code lenses that point out improvements for grammar blocks"
+                },
+                "antlr4.leftRecursionPredicatesCodeLens.enabled": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Enable/disable code lenses that show the precedence predicates generated for alternatives of left-recursive rules"
+                },
                 "antlr4.customCSS": {
                     "type": "array",
                     "items": {
@@ -354,13 +364,36 @@
                 "command": "antlr.generate",
                 "title": "Generate Parser",
                 "category": "ANTLR"
+            },
+            {
+                "command": "antlr.refactor.resetImprovements",
+                "title": "Reset Dismissed Improvements",
+                "category": "antlr-ng",
+                "icon": "$(discard)"
+            }
+        ],
+        "submenus": [
+            {
+                "id": "antlr",
+                "label": "antlr-ng"
+            },
+            {
+                "id": "antlr-explorer",
+                "label": "antlr-ng"
             }
         ],
         "menus": {
+            "view/title": [
+                {
+                    "command": "antlr.refactor.resetImprovements",
+                    "when": "view == antlr4.improvements",
+                    "group": "navigation@1"
+                }
+            ],
             "explorer/context": [
                 {
+                    "submenu": "antlr-explorer",
                     "when": "resourceLangId == antlr",
-                    "command": "antlr.generate",
                     "group": "antlr@1"
                 }
             ],
@@ -380,29 +413,43 @@
             ],
             "editor/context": [
                 {
+                    "submenu": "antlr",
                     "when": "resourceLangId == antlr",
-                    "command": "antlr.rrd.singleRule",
                     "group": "antlr@1"
+                }
+            ],
+            "antlr": [
+                {
+                    "command": "antlr.rrd.singleRule",
+                    "when": "resourceLangId == antlr",
+                    "group": "1_visualize@1"
                 },
                 {
-                    "when": "resourceLangId == antlr",
                     "command": "antlr.rrd.allRules",
-                    "group": "antlr@2"
+                    "when": "resourceLangId == antlr",
+                    "group": "1_visualize@2"
                 },
                 {
-                    "when": "resourceLangId == antlr",
                     "command": "antlr.atn.singleRule",
-                    "group": "antlr@3"
+                    "when": "resourceLangId == antlr",
+                    "group": "1_visualize@3"
                 },
                 {
-                    "when": "resourceLangId == antlr",
                     "command": "antlr.tools.generateSentences",
-                    "group": "antlr@4"
+                    "when": "resourceLangId == antlr",
+                    "group": "2_tools@1"
                 },
                 {
-                    "when": "resourceLangId == antlr",
                     "command": "antlr.generate",
-                    "group": "antlr@5"
+                    "when": "resourceLangId == antlr",
+                    "group": "3_generate@1"
+                }
+            ],
+            "antlr-explorer": [
+                {
+                    "command": "antlr.generate",
+                    "when": "resourceLangId == antlr",
+                    "group": "1_generate@1"
                 }
             ]
         },
@@ -425,16 +472,10 @@
         "views": {
             "antlr4-view": [
                 {
-                    "id": "antlr4.lexerSymbols",
-                    "name": "Lexer Tokens",
-                    "icon": "misc/token-light.svg",
-                    "when": "antlr4.isLexer || antlr4.isCombined"
-                },
-                {
-                    "id": "antlr4.parserSymbols",
-                    "name": "Parser Rules",
-                    "icon": "misc/rule-light.svg",
-                    "when": "antlr4.isParser || antlr4.isCombined"
+                    "id": "antlr4.improvements",
+                    "name": "Improvements",
+                    "icon": "misc/improvement-light.svg",
+                    "when": "antlr4.isLexer || antlr4.isParser || antlr4.isCombined"
                 },
                 {
                     "id": "antlr4.imports",

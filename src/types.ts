@@ -3,12 +3,27 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
+import type { TreeItem } from "vscode";
+
 import { GrammarType, SymbolKind } from "./language-service/api/enums.js";
 
 export { CodeActionType, GrammarType, SymbolKind } from "./language-service/api/enums.js";
 export type {
     IFormattingOptions, IGenerationOptions, IRuleMappings, ISentenceGenerationOptions, PredicateFunction,
 } from "./language-service/api/types.js";
+
+/** Extension API exposed only while running integration tests. */
+export interface IExtensionTestApi {
+    /**
+     * Returns the current children of a sidebar tree view.
+     *
+     * @param viewId The contributed view id.
+     * @param parentLabel The optional label of a root item whose children are requested.
+     *
+     * @returns The tree items provided for the view.
+     */
+    getTreeViewItems(viewId: string, parentLabel?: string): Promise<TreeItem[]>;
+}
 
 /** Multiple symbol kinds can be involved in a symbol lookup. */
 export enum SymbolGroupKind {

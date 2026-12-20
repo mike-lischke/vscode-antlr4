@@ -311,6 +311,39 @@ describe("LocalAntlrLanguageService", () => {
         })).toBe(true);
     });
 
+    it("Lists only source actions and predicates for left-recursive rules", async () => {
+        const source = [
+            "grammar leftRecursiveActions;",
+            "start: expr EOF;",
+            "expr: {flag()}? expr Plus expr",
+            "    | expr Star expr",
+            "    | INT { report(); }",
+            "    ;",
+            "INT: [0-9]+;",
+            "Plus: '+';",
+            "Star: '*';",
+            "WS: [ \\t\\r\\n]+ -> skip;",
+        ].join("\n");
+        const uri = openGrammar("tests/backend/test-data/leftRecursiveActions.g4", source);
+
+        const parserActions = await service.getActions(uri, CodeActionType.ParserAction);
+        expect(parserActions.map((action) => {
+            return action.description;
+        })).toEqual(["{ report(); }"]);
+        expect(parserActions[0].definition?.range.start.line).toBe(4);
+
+        const parserPredicates = await service.getActions(uri, CodeActionType.ParserPredicate);
+        expect(parserPredicates.map((predicate) => {
+            return predicate.description;
+        })).toEqual(["{flag()}"]);
+        expect(parserPredicates[0].definition?.range.start.line).toBe(2);
+
+        const leftRecursionPredicates = await service.getLeftRecursionPredicates(uri);
+        expect(leftRecursionPredicates).toHaveLength(1);
+        expect(leftRecursionPredicates[0].predicate).toBe("precpred(_ctx, 2)");
+        expect(leftRecursionPredicates[0].range.start.line).toBe(3);
+    });
+
     it("Runs lex and parse tests on the analysis snapshot", async () => {
         const actionFile = "tests/backend/test-data/actions.js";
         const predicateUri = openGrammar("tests/backend/test-data/lexerPredicate.g4");

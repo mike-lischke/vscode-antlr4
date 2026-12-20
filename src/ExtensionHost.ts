@@ -8,12 +8,13 @@ import * as fs from "fs-extra";
 
 import {
     window, DiagnosticSeverity, ExtensionContext, workspace, languages, commands, debug, Diagnostic, TextDocument,
-    TextDocumentChangeEvent, TextEditor, TextEditorEdit, TextEditorRevealType, TextEditorSelectionChangeEvent,
-    Selection, ViewColumn, ConfigurationChangeEvent, Uri,
+    TextDocumentChangeEvent, TextEditor, TextEditorEdit, TextEditorSelectionChangeEvent,
+    TextEditorSelectionChangeKind, TreeItem, ViewColumn, ConfigurationChangeEvent, Uri,
 } from "vscode";
 
 import {
-    DiagnosticSeverity as ServiceDiagnosticSeverity, IDiagnostic, IGenerationOptions, IRange, IRuleAtPosition,
+    DiagnosticSeverity as ServiceDiagnosticSeverity, IDiagnostic, IExtractRuleCommandArguments, IGenerationOptions,
+    IImprovementCommandArguments, IRange, IRuleAtPosition, RefactoringCommand,
 } from "./language-service/api/index.js";
 import type { IParserGenerationSettings } from "./webview-scripts/types.js";
 import { LocalAntlrLanguageService } from "./language-service/LocalAntlrLanguageService.js";
@@ -34,16 +35,19 @@ import { DebugInputProvider } from "./frontend/webviews/DebugInputProvider.js";
 import { ParserGenerationProvider } from "./frontend/webviews/ParserGenerationProvider.js";
 
 import { ChannelsProvider } from "./frontend/ChannelsProvider.js";
+import { CodeActionProvider } from "./frontend/CodeActionProvider.js";
 import { CodeLensProvider } from "./frontend/CodeLensProvider.js";
+import { DismissedImprovements } from "./frontend/DismissedImprovements.js";
 import { CompletionItemProvider } from "./frontend/CompletionItemProvider.js";
 import { DefinitionProvider } from "./frontend/DefinitionProvider.js";
 import { FormattingProvider } from "./frontend/FormattingProvider.js";
 import { HoverProvider } from "./frontend/HoverProvider.js";
 import { ImportsProvider } from "./frontend/ImportsProvider.js";
-import { LexerSymbolsProvider } from "./frontend/LexerSymbolsProvider.js";
+import { ImprovementsProvider } from "./frontend/ImprovementsProvider.js";
 import { ModesProvider } from "./frontend/ModesProvider.js";
-import { ParserSymbolsProvider } from "./frontend/ParserSymbolsProvider.js";
+import { NavigationHighlighter } from "./frontend/NavigationHighlighter.js";
 import { ReferenceProvider } from "./frontend/ReferenceProvider.js";
+import { RefactoringActions } from "./frontend/RefactoringActions.js";
 import { RenameProvider } from "./frontend/RenameProvider.js";
 import { SymbolProvider } from "./frontend/SymbolProvider.js";
 
@@ -64,13 +68,14 @@ export class ExtensionHost {
 
     private readonly service: LocalAntlrLanguageService;
     private readonly debugService: DebugService;
+    private readonly dismissedImprovements: DismissedImprovements;
+    private readonly navigationHighlighter = new NavigationHighlighter();
     private readonly progress = new ProgressIndicator();
 
     private readonly diagnosticCollection = languages.createDiagnosticCollection("antlr");
 
     private importsProvider: ImportsProvider;
-    private lexerSymbolsProvider: LexerSymbolsProvider;
-    private parserSymbolsProvider: ParserSymbolsProvider;
+    private improvementsProvider: ImprovementsProvider;
     private channelsProvider: ChannelsProvider;
     private modesProvider: ModesProvider;
     private actionsProvider: ActionsProvider;
@@ -94,15 +99,14 @@ export class ExtensionHost {
             },
         });
         this.debugService = new DebugService(context.extensionPath);
+        this.dismissedImprovements = new DismissedImprovements(context);
+        context.subscriptions.push(this.navigationHighlighter);
 
         this.importsProvider = new ImportsProvider(this.service);
         context.subscriptions.push(window.registerTreeDataProvider("antlr4.imports", this.importsProvider));
 
-        this.lexerSymbolsProvider = new LexerSymbolsProvider(this.service);
-        context.subscriptions.push(window.registerTreeDataProvider("antlr4.lexerSymbols", this.lexerSymbolsProvider));
-
-        this.parserSymbolsProvider = new ParserSymbolsProvider(this.service);
-        context.subscriptions.push(window.registerTreeDataProvider("antlr4.parserSymbols", this.parserSymbolsProvider));
+        this.improvementsProvider = new ImprovementsProvider(this.service, this.dismissedImprovements);
+        context.subscriptions.push(window.registerTreeDataProvider("antlr4.improvements", this.improvementsProvider));
 
         this.channelsProvider = new ChannelsProvider(this.service);
         context.subscriptions.push(window.registerTreeDataProvider("antlr4.channels", this.channelsProvider));
@@ -158,6 +162,47 @@ export class ExtensionHost {
         }
     }
 
+    private static labelOf(item: TreeItem): string | undefined {
+        if (typeof item.label === "string") {
+            return item.label;
+        }
+
+        return item.label?.label;
+    }
+
+    /**
+     * Returns the current children of a sidebar view. Used by the integration tests to inspect view contents.
+     *
+     * @param viewId The contributed view id.
+     * @param parentLabel The optional label of a root item whose children are requested.
+     *
+     * @returns The tree items provided for the view.
+     */
+    public async getTreeViewItems(viewId: string, parentLabel?: string): Promise<TreeItem[]> {
+        switch (viewId) {
+            case "antlr4.improvements": {
+                return this.improvementsProvider.getChildren();
+            }
+
+            case "antlr4.actions": {
+                const roots = (await this.actionsProvider.getChildren()) ?? [];
+                if (parentLabel === undefined) {
+                    return roots;
+                }
+
+                const parent = roots.find((item) => {
+                    return ExtensionHost.labelOf(item) === parentLabel;
+                });
+
+                return parent ? (await this.actionsProvider.getChildren(parent)) ?? [] : [];
+            }
+
+            default: {
+                return [];
+            }
+        }
+    }
+
     private addProvidersAndCommands(context: ExtensionContext): void {
         context.subscriptions.push(languages.registerHoverProvider(ExtensionHost.antlrSelector,
             new HoverProvider(this.service)));
@@ -165,7 +210,7 @@ export class ExtensionHost {
             new DefinitionProvider(this.service)));
         context.subscriptions.push(languages.registerDocumentSymbolProvider(ExtensionHost.antlrSelector,
             new SymbolProvider(this.service)));
-        this.codeLensProvider = new CodeLensProvider(this.service);
+        this.codeLensProvider = new CodeLensProvider(this.service, this.dismissedImprovements);
         context.subscriptions.push(languages.registerCodeLensProvider(ExtensionHost.antlrSelector,
             this.codeLensProvider));
         context.subscriptions.push(languages.registerCompletionItemProvider(ExtensionHost.antlrSelector,
@@ -176,6 +221,23 @@ export class ExtensionHost {
             new RenameProvider(this.service)));
         context.subscriptions.push(languages.registerReferenceProvider(ExtensionHost.antlrSelector,
             new ReferenceProvider(this.service)));
+        context.subscriptions.push(languages.registerCodeActionsProvider(ExtensionHost.antlrSelector,
+            new CodeActionProvider(this.service), { providedCodeActionKinds: CodeActionProvider.providedKinds }));
+
+        const refactoringActions = new RefactoringActions(this.service, this.dismissedImprovements, () => {
+            this.refreshImprovements();
+        });
+        context.subscriptions.push(commands.registerCommand(RefactoringCommand.ExtractRule,
+            (args: IExtractRuleCommandArguments) => {
+                return refactoringActions.extractRule(args);
+            }));
+        context.subscriptions.push(commands.registerCommand(RefactoringCommand.ShowImprovements,
+            (args: IImprovementCommandArguments) => {
+                return refactoringActions.showImprovements(args);
+            }));
+        context.subscriptions.push(commands.registerCommand(RefactoringCommand.ResetImprovements, () => {
+            refactoringActions.resetImprovements();
+        }));
 
         // The single RRD diagram command.
         context.subscriptions.push(commands.registerTextEditorCommand("antlr.rrd.singleRule",
@@ -242,13 +304,15 @@ export class ExtensionHost {
             });
         }));
 
-        context.subscriptions.push(commands.registerCommand("antlr.selectGrammarRange", (range?: IRange) => {
-            if (window.activeTextEditor && range) {
-                const vsRange = toVSCodeRange(range);
-                window.activeTextEditor.selection = new Selection(vsRange.start, vsRange.end);
-                window.activeTextEditor.revealRange(vsRange, TextEditorRevealType.InCenterIfOutsideViewport);
-            }
-        }));
+        context.subscriptions.push(commands.registerCommand("antlr.revealGrammarRange",
+            (range?: IRange, improvement?: boolean): Promise<void> | undefined => {
+                const editor = window.activeTextEditor;
+                if (editor && range) {
+                    return this.navigationHighlighter.highlight(editor, range, improvement === true);
+                }
+
+                return undefined;
+            }));
     }
 
     private registerEventHandlers(context: ExtensionContext): void {
@@ -268,6 +332,7 @@ export class ExtensionHost {
 
                 this.codeLensProvider.refresh();
                 this.updateTreeProviders(document);
+                void this.validateImprovementMarker(event.uri);
                 void FrontendUtils.updateVsCodeContext(this.service, document);
             }
         }));
@@ -308,6 +373,9 @@ export class ExtensionHost {
                 this.diagramProvider.update(event.textEditor);
                 this.atnGraphProvider.update(event.textEditor, false);
                 this.actionsProvider.update(event.textEditor);
+                if (event.kind === TextEditorSelectionChangeKind.Command) {
+                    void this.highlightOutlineSelection(event);
+                }
             }
         }));
 
@@ -326,6 +394,12 @@ export class ExtensionHost {
             if (event.affectsConfiguration("antlr4")) {
                 const level = workspace.getConfiguration("antlr4").get<LogLevel>("log") ?? "none";
                 Log.updateLogLevel(level);
+            }
+
+            if (event.affectsConfiguration("antlr4.referencesCodeLens")
+                || event.affectsConfiguration("antlr4.improvementsCodeLens")
+                || event.affectsConfiguration("antlr4.leftRecursionPredicatesCodeLens")) {
+                this.codeLensProvider.refresh();
             }
         }));
     }
@@ -482,14 +556,70 @@ export class ExtensionHost {
         }
     }
 
+    /** Refreshes the improvement code lenses and view and revalidates the navigation marker. */
+    private refreshImprovements(): void {
+        this.codeLensProvider.refresh();
+        const document = window.activeTextEditor?.document;
+        this.improvementsProvider.refresh(document);
+        if (document) {
+            void this.validateImprovementMarker(document.uri.toString());
+        }
+    }
+
     /**
-     * Updates all used tree providers for the given document.
+     * Removes the navigation marker if the improvement it points to is no longer reported.
      *
-     * @param document The source for the updates.
+     * @param uri The URI of the grammar whose improvements changed.
      */
+    private async validateImprovementMarker(uri: string): Promise<void> {
+        if (this.navigationHighlighter.improvementMarkerUri !== uri) {
+            return;
+        }
+
+        const improvements = this.dismissedImprovements.filter(Uri.parse(uri),
+            await this.service.getImprovements(uri));
+        this.navigationHighlighter.clearIfImprovementMissing(improvements);
+    }
+
+    /**
+     * Applies the navigation marker when the selection change was caused by activating an entry in the Outline view.
+     * The Outline view is a built-in view without a command hook, but it selects the range of the activated symbol.
+     *
+     * @param event The selection change event.
+     */
+    private async highlightOutlineSelection(event: TextEditorSelectionChangeEvent): Promise<void> {
+        if (event.selections.length !== 1) {
+            return;
+        }
+
+        const selection = event.selections[0];
+        const symbols = await this.service.getDocumentSymbols(event.textEditor.document.uri.toString());
+        const matchesSymbol = symbols.some((symbol) => {
+            if (!symbol.definition) {
+                return false;
+            }
+
+            const range = symbol.definition.range;
+            if (selection.start.line !== range.start.line
+                || selection.start.character !== range.start.character) {
+                return false;
+            }
+
+            return selection.isEmpty
+                || (selection.end.line === range.end.line && selection.end.character === range.end.character);
+        });
+        if (!matchesSymbol || !event.textEditor.selection.isEqual(selection)) {
+            return;
+        }
+
+        await this.navigationHighlighter.highlight(event.textEditor, {
+            start: { line: selection.start.line, character: selection.start.character },
+            end: { line: selection.end.line, character: selection.end.character },
+        });
+    }
+
     private updateTreeProviders(document: TextDocument | undefined): void {
-        this.lexerSymbolsProvider.refresh(document);
-        this.parserSymbolsProvider.refresh(document);
+        this.improvementsProvider.refresh(document);
         this.importsProvider.refresh(document);
         this.channelsProvider.refresh(document);
         this.modesProvider.refresh(document);

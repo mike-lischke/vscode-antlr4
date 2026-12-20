@@ -22,6 +22,7 @@ of the outcome.
 | [0014](0014-pre-language-service.md) | Pre-language-service architecture |
 | [0015](0015-webviews-are-restored-per-grammar.md) | Webviews are remembered per grammar |
 | [0016](0016-parser-generation-options-view.md) | Parser generation options live in a panel view |
+| [0017](0017-grammar-refactorings-as-code-actions.md) | Grammar refactorings are code actions, improvements are code lenses |
 
 The operational rules for agents and contributors are in [../../AGENTS.md](../../AGENTS.md) and
 [../../.github/copilot-instructions.md](../../.github/copilot-instructions.md); the ADRs explain *why* those rules

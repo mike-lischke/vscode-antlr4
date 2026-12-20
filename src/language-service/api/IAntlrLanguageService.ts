@@ -4,12 +4,14 @@
  */
 
 import type {
-    CodeActionType, IAnalysisChangedEvent, IAnalysisSnapshot, IAntlrSettings, ICancellationToken,
-    ICompletionItem, IDiagnostic, IDiagnosticsChangedEvent, IEvent, IFormattingOptions, IGenerationOptions,
-    IGenerationResult, IGrammarInfo, IInitializeParams, IInitializeResult, ILexTestResult, ILocation, IParseTestResult,
-    IPosition, IProgressReporter, IRailroadDiagramOptions, IRailroadDiagramResult, IRuleAtPosition, IRange,
-    ISentenceGenerationOptions, ISymbolInfo, ITextDocumentContentChange, ITextDocumentIdentifier, ITextDocumentItem,
-    ITextEdit, IVersionedTextDocumentIdentifier, IWorkspaceEdit,
+    CodeActionType, IAnalysisChangedEvent, IAnalysisSnapshot, IAntlrSettings, ICancellationToken, ICodeAction,
+    ICodeActionContext, ICompletionItem, IDiagnostic, IDiagnosticsChangedEvent, IEvent, IFormattingOptions,
+    IGenerationOptions, IGenerationResult, IGrammarInfo, IImprovement, IInitializeParams, IInitializeResult,
+    ILeftRecursionPredicate, ILexTestResult, ILocation, IParseTestResult, IPosition, IProgressReporter,
+    IRailroadDiagramOptions,
+    IRailroadDiagramResult, IRefactoringRequest, IRefactoringResult, IRuleAtPosition, IRange,
+    ISentenceGenerationOptions, ISymbolInfo, ITextDocumentContentChange, ITextDocumentIdentifier,
+    ITextDocumentItem, ITextEdit, IVersionedTextDocumentIdentifier, IWorkspaceEdit,
 } from "./types.js";
 
 /**
@@ -46,6 +48,10 @@ export interface IAntlrLanguageService {
     getReferenceCount(uri: string, symbolName: string): Promise<number>;
     getCompletion(uri: string, position: IPosition): Promise<ICompletionItem[]>;
     getRenameEdits(uri: string, position: IPosition, newName: string): Promise<IWorkspaceEdit | undefined>;
+    getCodeActions(uri: string, range: IRange, context?: ICodeActionContext): Promise<ICodeAction[]>;
+    getRefactoringEdits(uri: string, request: IRefactoringRequest): Promise<IRefactoringResult>;
+    getImprovements(uri: string): Promise<IImprovement[]>;
+    getLeftRecursionPredicates(uri: string): Promise<ILeftRecursionPredicate[]>;
     formatDocument(uri: string, options: IFormattingOptions, range?: IRange): Promise<ITextEdit[]>;
     getRuleAtPosition(uri: string, position: IPosition): Promise<IRuleAtPosition | undefined>;
 

@@ -3,9 +3,9 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
-import { Range } from "vscode";
+import { Range, Uri, WorkspaceEdit } from "vscode";
 
-import type { IRange } from "../language-service/api/types.js";
+import type { IRange, IWorkspaceEdit } from "../language-service/api/types.js";
 
 /**
  * Converts a language service range (0-based, end-exclusive) into a VS Code range.
@@ -16,4 +16,36 @@ import type { IRange } from "../language-service/api/types.js";
  */
 export const toVSCodeRange = (range: IRange): Range => {
     return new Range(range.start.line, range.start.character, range.end.line, range.end.character);
+};
+
+/**
+ * Converts a VS Code range into a language service range.
+ *
+ * @param range The range to convert.
+ *
+ * @returns The language service range.
+ */
+export const toServiceRange = (range: Range): IRange => {
+    return {
+        start: { line: range.start.line, character: range.start.character },
+        end: { line: range.end.line, character: range.end.character },
+    };
+};
+
+/**
+ * Converts a language service workspace edit into a VS Code workspace edit.
+ *
+ * @param edit The workspace edit to convert.
+ *
+ * @returns The VS Code workspace edit.
+ */
+export const toVSCodeWorkspaceEdit = (edit: IWorkspaceEdit): WorkspaceEdit => {
+    const result = new WorkspaceEdit();
+    for (const [uri, edits] of Object.entries(edit.changes)) {
+        for (const textEdit of edits) {
+            result.replace(Uri.parse(uri), toVSCodeRange(textEdit.range), textEdit.newText);
+        }
+    }
+
+    return result;
 };
