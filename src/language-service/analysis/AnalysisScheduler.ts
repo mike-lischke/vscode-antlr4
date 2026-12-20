@@ -51,6 +51,9 @@ export type AnalysisResultListener<T> = (entry: IAnalysisEntry<T>) => void;
 export class AnalysisScheduler<T> {
     public static readonly defaultDebounce = 300;
 
+    /** Delay used for the fast diagnostics phase so errors appear while the user is typing. */
+    public static readonly diagnosticsDebounce = 100;
+
     private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
     private readonly tokens = new Map<string, CancellationToken>();
     private readonly entries = new Map<string, IAnalysisEntry<T>>();

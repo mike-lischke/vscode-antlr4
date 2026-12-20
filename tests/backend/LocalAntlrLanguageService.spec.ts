@@ -11,6 +11,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 import { GrammarBackend } from "../../src/backend/GrammarBackend.js";
 import { buildATNGraph } from "../../src/frontend/ATNGraphBuilder.js";
+import { AnalysisScheduler } from "../../src/language-service/analysis/AnalysisScheduler.js";
 import {
     CodeActionType, DiagnosticSeverity, GrammarType, IAnalysisChangedEvent, IDiagnosticsChangedEvent, SymbolKind,
 } from "../../src/language-service/api/index.js";
@@ -117,6 +118,76 @@ describe("LocalAntlrLanguageService", () => {
             })).toBe(true);
 
             disposable.dispose();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it("Publishes diagnostics before the deferred model and keeps stale data for navigation", async () => {
+        vi.useFakeTimers();
+        try {
+            const original = "grammar stagedAnalysis;\nstart: ID;\n"
+                + "ID: [a-z]+;\nWS: [ \\t\\r\\n]+ -> skip;\n";
+            const uri = openGrammar("tests/backend/test-data/stagedAnalysis.g4", original);
+            const events: IAnalysisChangedEvent[] = [];
+            const diagnosticsEvents: IDiagnosticsChangedEvent[] = [];
+            const analysisDisposable = service.onDidChangeAnalysis((event) => {
+                events.push(event);
+            });
+            const diagnosticsDisposable = service.onDidChangeDiagnostics((event) => {
+                diagnosticsEvents.push(event);
+            });
+
+            service.didChange({ uri, version: 2 }, [{
+                text: "grammar stagedAnalysis;\nstart: Missing;\nID: [a-z]+;\nWS: [ \\t\\r\\n]+ -> skip;\n",
+            }]);
+            const changed = "grammar stagedAnalysis;\nchanged: ID;\n"
+                + "ID: [a-z]+;\nWS: [ \\t\\r\\n]+ -> skip;\n";
+            service.didChange({ uri, version: 3 }, [{ text: changed }]);
+
+            // No analysis runs per keystroke, and quick reads keep the previous model and diagnostics.
+            expect(events).toEqual([]);
+            expect(diagnosticsEvents).toEqual([]);
+            expect(await service.getDiagnostics(uri)).toEqual([]);
+            expect(await service.getRuleAtPosition(uri, { line: 1, character: 0 }))
+                .toEqual({ name: "start", index: 0 });
+            const staleInfo = await service.getGrammarInfo(uri);
+            expect(staleInfo.rules.some((rule) => {
+                return rule.name === "start";
+            })).toBe(true);
+            const staleSnapshot = await service.getAnalysisSnapshot(uri);
+            expect(staleSnapshot.grammarInfo.rules.some((rule) => {
+                return rule.name === "start";
+            })).toBe(true);
+            expect(events).toEqual([]);
+
+            vi.advanceTimersByTime(AnalysisScheduler.diagnosticsDebounce);
+
+            expect(events.filter((event) => {
+                return event.phase === "diagnostics";
+            })).toHaveLength(1);
+            expect(events[0]).toMatchObject({ uri, version: 3, state: "valid", phase: "diagnostics" });
+            expect(diagnosticsEvents).toHaveLength(1);
+            expect(diagnosticsEvents[0].version).toBe(3);
+            expect(events.some((event) => {
+                return event.phase === "model";
+            })).toBe(false);
+
+            const beforeModel = await service.getAnalysisSnapshot(uri);
+            expect(beforeModel.grammarInfo.rules.some((rule) => {
+                return rule.name === "start";
+            })).toBe(true);
+
+            vi.advanceTimersByTime(AnalysisScheduler.defaultDebounce - AnalysisScheduler.diagnosticsDebounce);
+
+            expect(events.some((event) => {
+                return event.phase === "model" && event.version === 3 && event.state === "valid";
+            })).toBe(true);
+            const afterModel = await service.getRuleAtPosition(uri, { line: 1, character: 0 });
+            expect(afterModel).toEqual({ name: "changed", index: 0 });
+
+            analysisDisposable.dispose();
+            diagnosticsDisposable.dispose();
         } finally {
             vi.useRealTimers();
         }

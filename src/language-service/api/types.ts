@@ -173,6 +173,9 @@ export interface IAntlrSettings {
 /** State of an analysis run for a document. */
 export type AnalysisState = "valid" | "degraded";
 
+/** The analysis phase that produced an analysis change event. */
+export type AnalysisPhase = "diagnostics" | "model";
+
 export interface IDiagnosticsChangedEvent {
     uri: string;
     diagnostics: IDiagnostic[];
@@ -183,6 +186,7 @@ export interface IAnalysisChangedEvent {
     uri: string;
     state: AnalysisState;
     version?: number;
+    phase?: AnalysisPhase;
 }
 
 export interface IDefinition {
@@ -264,7 +268,60 @@ export interface ILeftFactorRequest {
     position: IPosition;
 }
 
-export type IRefactoringRequest = IExtractRuleRequest | IInlineRuleRequest | ILeftFactorRequest;
+/** Request to convert a rule between left-recursive and non-left-recursive forms. */
+export interface ILeftRecursionConversionRequest {
+    kind: "toLeftRecursion" | "toPrecedenceCascade" | "toEbnfLoops" | "rightRecursionToLoops";
+    position: IPosition;
+}
+
+/** The arity of an operator in a precedence table. */
+export type PrecedenceOperatorArity = "prefix" | "infix" | "postfix";
+
+/** One operator entry of a precedence table. */
+export interface IPrecedenceOperator {
+    /** The operator sequence as written in the grammar, for example `PLUS` or `(PLUS | MINUS)`. */
+    operator: string;
+    arity: PrecedenceOperatorArity;
+    associativity: "left" | "right";
+
+    /** The precedence level; 1 is the highest precedence. */
+    level: number;
+
+    /** Optional alternative label without the leading `#`. */
+    label?: string;
+}
+
+/** The precedence table of a directly left-recursive rule. */
+export interface IPrecedenceTable {
+    ruleName: string;
+
+    /** The range of the rule definition. */
+    range: IRange;
+
+    /** Operator entries sorted by precedence level. */
+    operators: IPrecedenceOperator[];
+
+    /** The primary (non-operator) alternatives as source text, separated by `|`. */
+    primary: string;
+
+    /** Whether the rule is currently directly left-recursive. */
+    directlyLeftRecursive: boolean;
+
+    /** Explains why the rule cannot be edited as a precedence table. */
+    reason?: string;
+}
+
+/** Request to create or update a left-recursive rule from a precedence table. */
+export interface IPrecedenceTableRequest {
+    kind: "precedenceTable";
+    ruleName: string;
+    primary: string;
+    operators: IPrecedenceOperator[];
+    position?: IPosition;
+}
+
+export type IRefactoringRequest = IExtractRuleRequest | IInlineRuleRequest | ILeftFactorRequest
+    | ILeftRecursionConversionRequest | IPrecedenceTableRequest;
 
 /** Result of a refactoring request: either the edits to apply or the reason for a refusal. */
 export interface IRefactoringResult {

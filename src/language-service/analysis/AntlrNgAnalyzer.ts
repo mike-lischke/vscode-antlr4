@@ -30,8 +30,8 @@ export interface IAntlrNgAnalysisRequest {
     sourceOverrides: Map<string, string>;
 }
 
-/** Result of an antlr-ng analysis run, independent of target code generation. */
-export interface IGrammarAnalysis {
+/** Fast analysis phase: processed grammars and all reported issues without the derived model. */
+export interface IGrammarDiagnosticsAnalysis {
     /** All processed grammars, including implicit lexer grammars and imports. */
     grammars: Grammar[];
 
@@ -41,6 +41,12 @@ export interface IGrammarAnalysis {
     /** Diagnostics grouped by normalized grammar file name. */
     diagnosticsByFile: Map<string, IDiagnostic[]>;
 
+    /** Grammar models, present only after the deferred model phase completed. */
+    models?: Map<string, IGrammarModel>;
+}
+
+/** Full result of an antlr-ng analysis run, independent of target code generation. */
+export interface IGrammarAnalysis extends IGrammarDiagnosticsAnalysis {
     /** Grammar metadata and interpreter data keyed by normalized grammar file name. */
     models: Map<string, IGrammarModel>;
 }
@@ -152,19 +158,19 @@ export class AntlrNgAnalyzer {
     }
 
     /**
-     * Analyzes the given grammars without generating target code or writing files.
+     * Runs the fast analysis phase: grammar processing and diagnostics, without building the derived grammar model.
      *
      * @param request The analysis input.
      * @param token An optional cancellation token, checked before and after the analysis run.
      *
-     * @returns The analysis result with diagnostics grouped by file.
+     * @returns The processed grammars and diagnostics grouped by file.
      */
-    public analyze(request: IAntlrNgAnalysisRequest, token?: ICancellationToken): IGrammarAnalysis {
-        const empty: IGrammarAnalysis = {
+    public analyzeDiagnostics(request: IAntlrNgAnalysisRequest,
+        token?: ICancellationToken): IGrammarDiagnosticsAnalysis {
+        const empty: IGrammarDiagnosticsAnalysis = {
             grammars: [],
             issues: [],
             diagnosticsByFile: new Map<string, IDiagnostic[]>(),
-            models: new Map<string, IGrammarModel>(),
         };
 
         if (token?.isCancellationRequested) {
@@ -203,7 +209,6 @@ export class AntlrNgAnalyzer {
             diagnostics.push(AntlrNgAnalyzer.mapIssue(issue));
         }
 
-        const models = GrammarModelBuilder.build(result.grammars, request.baseDir);
         if (!token?.isCancellationRequested) {
             AntlrNgAnalyzer.addTargetLanguageDiagnostics(result.grammars, diagnosticsByFile, request.baseDir);
         }
@@ -212,7 +217,39 @@ export class AntlrNgAnalyzer {
             grammars: result.grammars,
             issues: result.issues,
             diagnosticsByFile,
-            models,
         };
+    }
+
+    /**
+     * Builds the derived grammar model in the deferred analysis phase.
+     *
+     * @param analysis The result of the fast diagnostics phase.
+     * @param baseDir The base folder for resolving relative grammar file names.
+     * @param token An optional cancellation token, checked before building the model.
+     *
+     * @returns The grammar models keyed by normalized grammar file name.
+     */
+    public buildModels(analysis: IGrammarDiagnosticsAnalysis, baseDir: string,
+        token?: ICancellationToken): Map<string, IGrammarModel> {
+        if (token?.isCancellationRequested) {
+            return new Map();
+        }
+
+        return GrammarModelBuilder.build(analysis.grammars, baseDir);
+    }
+
+    /**
+     * Runs both analysis phases without generating target code or writing files.
+     *
+     * @param request The analysis input.
+     * @param token An optional cancellation token, checked before and after the analysis run.
+     *
+     * @returns The complete analysis result with diagnostics and grammar models.
+     */
+    public analyze(request: IAntlrNgAnalysisRequest, token?: ICancellationToken): IGrammarAnalysis {
+        const diagnostics = this.analyzeDiagnostics(request, token);
+        const models = this.buildModels(diagnostics, request.baseDir, token);
+
+        return { ...diagnostics, models };
     }
 }

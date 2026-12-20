@@ -28,6 +28,8 @@ export default defineConfig(({ mode }) => {
                     "webview-scripts/ParseTreeRenderer": "src/webview-scripts/ParseTreeRenderer.ts",
                     "webview-scripts/ParserGenerationRenderer":
                         "src/webview-scripts/ParserGenerationRenderer.ts",
+                    "webview-scripts/PrecedenceAssistantRenderer":
+                        "src/webview-scripts/PrecedenceAssistantRenderer.ts",
                     "webview-scripts/RailroadDiagramRenderer": "src/webview-scripts/RailroadDiagramRenderer.ts",
                     "webview-scripts/RailroadMinimap": "src/webview-scripts/RailroadMinimap.ts",
                     "webview-scripts/SentenceGenerationRenderer":

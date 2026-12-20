@@ -7,8 +7,8 @@ import type {
     CodeActionType, IAnalysisChangedEvent, IAnalysisSnapshot, IAntlrSettings, ICancellationToken, ICodeAction,
     ICodeActionContext, ICompletionItem, IDiagnostic, IDiagnosticsChangedEvent, IEvent, IFormattingOptions,
     IGenerationOptions, IGenerationResult, IGrammarInfo, IImprovement, IInitializeParams, IInitializeResult,
-    ILeftRecursionPredicate, ILexTestResult, ILocation, IParseTestResult, IPosition, IProgressReporter,
-    IRailroadDiagramOptions,
+    ILeftRecursionPredicate, ILexTestResult, ILocation, IParseTestResult, IPosition, IPrecedenceTable,
+    IProgressReporter, IRailroadDiagramOptions,
     IRailroadDiagramResult, IRefactoringRequest, IRefactoringResult, IRuleAtPosition, IRange,
     ISentenceGenerationOptions, ISymbolInfo, ITextDocumentContentChange, ITextDocumentIdentifier,
     ITextDocumentItem, ITextEdit, IVersionedTextDocumentIdentifier, IWorkspaceEdit,
@@ -52,6 +52,7 @@ export interface IAntlrLanguageService {
     getRefactoringEdits(uri: string, request: IRefactoringRequest): Promise<IRefactoringResult>;
     getImprovements(uri: string): Promise<IImprovement[]>;
     getLeftRecursionPredicates(uri: string): Promise<ILeftRecursionPredicate[]>;
+    getPrecedenceTable(uri: string, position: IPosition): Promise<IPrecedenceTable | undefined>;
     formatDocument(uri: string, options: IFormattingOptions, range?: IRange): Promise<ITextEdit[]>;
     getRuleAtPosition(uri: string, position: IPosition): Promise<IRuleAtPosition | undefined>;
 

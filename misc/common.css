@@ -1436,3 +1436,206 @@ body.parserGenerationBody {
         grid-template-columns: 1fr;
     }
 }
+
+body.precedenceAssistantBody {
+    height: 100%;
+    overflow: auto;
+    padding: 0;
+    color: var(--vscode-foreground);
+}
+
+.precedenceAssistant {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px 12px;
+    font-size: 12px;
+}
+
+.precedenceHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.precedenceHeaderText {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.precedenceGrammarLabel {
+    font-size: 10px;
+    text-transform: uppercase;
+    color: var(--vscode-descriptionForeground);
+}
+
+.precedenceGrammarName {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.precedenceEmptyState {
+    padding: 16px 4px;
+    color: var(--vscode-descriptionForeground);
+}
+
+.precedenceForm {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.precedenceReason {
+    padding: 8px;
+    border-left: 3px solid var(--vscode-inputValidation-warningBorder);
+    background: var(--vscode-inputValidation-warningBackground);
+}
+
+.precedenceFields {
+    display: grid;
+    grid-template-columns: minmax(120px, 180px) 1fr;
+    gap: 8px;
+}
+
+.precedenceField {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.precedenceField input,
+.precedenceRow input,
+.precedenceRow select {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    padding: 3px 5px;
+    color: var(--vscode-input-foreground);
+    background: var(--vscode-input-background);
+    border: 1px solid var(--vscode-input-border, transparent);
+}
+
+.precedenceTableHeader,
+.precedenceRow {
+    display: grid;
+    grid-template-columns: 52px minmax(120px, 1fr) 88px 92px minmax(80px, 140px) 28px;
+    gap: 6px;
+    align-items: center;
+}
+
+.precedenceTableHeader {
+    color: var(--vscode-descriptionForeground);
+    font-size: 11px;
+}
+
+.precedenceRows {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.precedenceTableActions {
+    display: flex;
+    justify-content: flex-start;
+}
+
+.precedenceRemoveButton,
+.precedenceSecondaryButton,
+.precedencePrimaryButton {
+    padding: 4px 10px;
+    color: var(--vscode-button-secondaryForeground);
+    background: var(--vscode-button-secondaryBackground);
+    border: none;
+    cursor: pointer;
+}
+
+.precedenceRemoveButton {
+    padding: 3px 6px;
+    font-size: 14px;
+    line-height: 1;
+}
+
+.precedencePrimaryButton {
+    color: var(--vscode-button-foreground);
+    background: var(--vscode-button-background);
+}
+
+.precedenceRemoveButton:hover,
+.precedenceSecondaryButton:hover {
+    background: var(--vscode-button-secondaryHoverBackground);
+}
+
+.precedencePrimaryButton:hover {
+    background: var(--vscode-button-hoverBackground);
+}
+
+.precedenceRemoveButton:disabled,
+.precedenceSecondaryButton:disabled,
+.precedencePrimaryButton:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.precedencePreviewBlock {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-height: 0;
+}
+
+.precedencePreviewHeader {
+    color: var(--vscode-descriptionForeground);
+    font-size: 11px;
+}
+
+.precedencePreview {
+    margin: 0;
+    padding: 6px 8px;
+    max-height: 160px;
+    overflow: auto;
+    font-family: var(--vscode-editor-font-family);
+    white-space: pre;
+    background: var(--vscode-textCodeBlock-background);
+}
+
+.precedenceFooter {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.precedenceStatus {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.precedenceStatus.success {
+    color: var(--vscode-testing-iconPassed);
+}
+
+.precedenceStatus.error {
+    color: var(--vscode-errorForeground);
+}
+
+@media (max-width: 520px) {
+    .precedenceFields {
+        grid-template-columns: 1fr;
+    }
+
+    .precedenceTableHeader {
+        display: none;
+    }
+
+    .precedenceRow {
+        grid-template-columns: 44px 1fr 1fr;
+    }
+}

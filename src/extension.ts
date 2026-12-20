@@ -28,6 +28,9 @@ export const activate = (context: ExtensionContext): IExtensionTestApi | undefin
             getTreeViewItems: (viewId, parentLabel) => {
                 return extensionHost.getTreeViewItems(viewId, parentLabel);
             },
+            getPrecedenceAssistantState: () => {
+                return extensionHost.getPrecedenceAssistantState();
+            },
         };
     }
 

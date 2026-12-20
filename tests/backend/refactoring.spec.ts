@@ -6,9 +6,17 @@
 import * as path from "node:path";
 import { pathToFileURL } from "node:url";
 
+import {
+    ATNDeserializer, CharStream, CommonTokenStream, ParserRuleContext, TerminalNode, Vocabulary,
+} from "antlr4ng";
+import type { ParseTree } from "antlr4ng";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { GrammarBackend } from "../../src/backend/GrammarBackend.js";
+import { InterpreterErrorListener } from "../../src/language-service/analysis/InterpreterErrorListener.js";
+import { PredicateLexerInterpreter } from "../../src/language-service/analysis/PredicateLexerInterpreter.js";
+import { PredicateParserInterpreter } from "../../src/language-service/analysis/PredicateParserInterpreter.js";
+import type { IInterpreterData } from "../../src/language-service/analysis/GrammarModel.js";
 import { CodeActionKind } from "../../src/language-service/api/index.js";
 import type {
     ICodeAction, IExtractRuleCommandArguments, IPosition, IRange, IWorkspaceEdit,
@@ -83,6 +91,128 @@ const commandArguments = (action: ICodeAction | undefined): IExtractRuleCommandA
     expect(action?.command).toBeDefined();
 
     return action?.command?.arguments?.[0] as IExtractRuleCommandArguments;
+};
+
+const toInterpreterData = (snapshot: {
+    literalNames: Array<string | null>;
+    symbolicNames: Array<string | null>;
+    ruleNames: string[];
+    channels: string[];
+    modes: string[];
+    serializedATN: number[];
+}): IInterpreterData => {
+    return {
+        atn: new ATNDeserializer().deserialize(snapshot.serializedATN),
+        vocabulary: new Vocabulary(snapshot.literalNames, snapshot.symbolicNames),
+        ruleNames: [...snapshot.ruleNames],
+        channels: [...snapshot.channels],
+        modes: [...snapshot.modes],
+    };
+};
+
+const parseGrammarInput = async (service: LocalAntlrLanguageService, uri: string, input: string,
+    startRule: string): Promise<{ tree: ParserRuleContext; errors: string[]; tokens: string[]; }> => {
+    const snapshot = await service.getAnalysisSnapshot(uri);
+    expect(snapshot.diagnostics).toEqual([]);
+    expect(snapshot.state).toBe("valid");
+    expect(snapshot.lexer).toBeDefined();
+    expect(snapshot.parser).toBeDefined();
+    const lexerSnapshot = snapshot.lexer;
+    const parserSnapshot = snapshot.parser;
+    expect(lexerSnapshot).toBeDefined();
+    expect(parserSnapshot).toBeDefined();
+    if (!lexerSnapshot || !parserSnapshot) {
+        throw new Error("Expected interpreter data.");
+    }
+
+    const errors: string[] = [];
+    const stream = CharStream.fromString(input);
+    const lexer = new PredicateLexerInterpreter("<test>", toInterpreterData(lexerSnapshot), stream,
+        lexerSnapshot.predicates, undefined);
+    lexer.removeErrorListeners();
+    lexer.addErrorListener(new InterpreterErrorListener("Lexer", (message) => {
+        errors.push(message);
+    }));
+    const tokenStream = new CommonTokenStream(lexer);
+    const parser = new PredicateParserInterpreter("<test>", toInterpreterData(parserSnapshot), tokenStream,
+        parserSnapshot.predicates, undefined);
+    parser.buildParseTrees = true;
+    parser.removeErrorListeners();
+    parser.addErrorListener(new InterpreterErrorListener("Parser", (message) => {
+        errors.push(message);
+    }));
+    if (parserSnapshot.predicates.some((predicate) => {
+        return predicate.includes("precpred");
+    })) {
+        const originalSempred = parser.sempred.bind(parser);
+        parser.sempred = (localctx, ruleIndex, predIndex) => {
+            const predicate = parserSnapshot.predicates[predIndex] ?? "";
+            const match = /precpred\(_ctx,\s*(\d+)\)/.exec(predicate);
+            if (match) {
+                return parser.precpred(localctx, Number(match[1]));
+            }
+
+            return originalSempred(localctx, ruleIndex, predIndex);
+        };
+    }
+    const ruleIndex = parser.getRuleIndex(startRule);
+    const tree = parser.parse(ruleIndex);
+    const tokens = tokenStream.getTokens().map((token) => {
+        return token.text;
+    }).filter((text) => {
+        return text !== undefined && text !== "<EOF>";
+    }) as string[];
+
+    return { tree, errors, tokens };
+};
+
+const canonicalExpression = (node: ParseTree): string => {
+    if (node instanceof TerminalNode) {
+        const text = node.getText();
+        if (/^[0-9]+$/.test(text)) {
+            return text;
+        }
+
+        throw new Error(`Unexpected terminal '${text}'.`);
+    }
+
+    if (!(node instanceof ParserRuleContext)) {
+        throw new Error("Unexpected parse tree node.");
+    }
+
+    const operands: string[] = [];
+    const operators: string[] = [];
+    for (const child of node.children) {
+        if (child instanceof TerminalNode) {
+            const text = child.getText();
+            if (text === "+" || text === "-" || text === "*" || text === "/" || text === "^") {
+                operators.push(text);
+            } else if (/^[0-9]+$/.test(text)) {
+                operands.push(text);
+            }
+
+            continue;
+        }
+
+        if (child instanceof ParserRuleContext) {
+            operands.push(canonicalExpression(child));
+        }
+    }
+
+    if (operands.length === 1 && operators.length === 0) {
+        return operands[0];
+    }
+
+    if (operands.length === operators.length + 1) {
+        let result = operands[0];
+        for (let index = 0; index < operators.length; index++) {
+            result = `(${result} ${operators[index]} ${operands[index + 1]})`;
+        }
+
+        return result;
+    }
+
+    throw new Error("Unexpected expression parse tree.");
 };
 
 describe("Grammar refactorings", () => {
@@ -1055,6 +1185,362 @@ describe("Grammar refactorings", () => {
         expect(await service.getCodeActions(uri, { start: secondAlt, end: secondAlt }, {
             only: ["refactor.rewrite"],
         })).toEqual([]);
+    });
+
+    it("Converts a precedence cascade to direct left recursion", async () => {
+        const text = "grammar Test;\nexpr: term (PLUS term | MINUS term)*;\n"
+            + "term: factor (STAR factor | SLASH factor)*;\n"
+            + "factor: INT | OPEN expr CLOSE;\nINT: [0-9]+;\nPLUS: '+';\nMINUS: '-';\nSTAR: '*';\nSLASH: '/';\n"
+            + "OPEN: '(';\nCLOSE: ')';\nWS: [ \\t\\r\\n]+ -> skip;\n";
+        const uri = openGrammar("refactoring-to-lr.spec.g4", text);
+        const position = positionOf(text, "term (PLUS");
+        const actions = await service.getCodeActions(uri, { start: position, end: position }, {
+            only: ["refactor.rewrite"],
+        });
+        const conversion = actions.find((action) => {
+            return action.title === "Convert to left recursion";
+        });
+        expect(conversion?.edit).toBeDefined();
+        expect(applyWorkspaceEdit(text, uri, conversion?.edit)).toBe(
+            "grammar Test;\nexpr\n    : expr (STAR | SLASH) expr\n    | expr (PLUS | MINUS) expr\n    | factor\n    ;\n"
+            + "factor: INT | OPEN expr CLOSE;\nINT: [0-9]+;\nPLUS: '+';\nMINUS: '-';\nSTAR: '*';\nSLASH: '/';\n"
+            + "OPEN: '(';\nCLOSE: ')';\nWS: [ \\t\\r\\n]+ -> skip;\n",
+        );
+    });
+
+    it("Converts a loop rule to left recursion and refuses unsafe merges", async () => {
+        const text = "grammar Test;\nlist: ID (COMMA ID)*;\nID: [a-z]+;\nCOMMA: ',';\nWS: [ \\t\\r\\n]+ -> skip;\n";
+        const uri = openGrammar("refactoring-loop-lr.spec.g4", text);
+        const position = positionOf(text, "ID (COMMA");
+        const actions = await service.getCodeActions(uri, { start: position, end: position }, {
+            only: ["refactor.rewrite"],
+        });
+        const conversion = actions.find((action) => {
+            return action.title === "Convert to left recursion";
+        });
+        expect(applyWorkspaceEdit(text, uri, conversion?.edit)).toBe(
+            "grammar Test;\nlist\n    : list COMMA list\n    | ID\n    ;\nID: [a-z]+;\nCOMMA: ',';\n"
+            + "WS: [ \\t\\r\\n]+ -> skip;\n",
+        );
+
+        const externalText = "grammar Test;\nexpr: term (PLUS term)*;\nother: term;\nterm: ID (STAR ID)*;\n"
+            + "ID: [a-z]+;\nPLUS: '+';\nSTAR: '*';\nWS: [ \\t\\r\\n]+ -> skip;\n";
+        const externalUri = openGrammar("refactoring-loop-lr-external.spec.g4", externalText);
+        const externalPosition = positionOf(externalText, "term (PLUS");
+        const externalActions = await service.getCodeActions(externalUri, {
+            start: externalPosition,
+            end: externalPosition,
+        }, { only: ["refactor.rewrite"] });
+        const refused = externalActions.find((action) => {
+            return action.title === "Convert to left recursion";
+        });
+        expect(refused?.disabled?.reason).toContain("referenced outside the cascade");
+    });
+
+    it("Converts direct left recursion to a precedence cascade and to EBNF loops", async () => {
+        const text = "grammar Test;\nexpr: expr STAR expr\n    | expr PLUS expr\n    | INT\n    ;\n"
+            + "INT: [0-9]+;\nSTAR: '*';\nPLUS: '+';\nWS: [ \\t\\r\\n]+ -> skip;\n";
+        const uri = openGrammar("refactoring-from-lr.spec.g4", text);
+        const position = positionOf(text, "expr STAR");
+        const actions = await service.getCodeActions(uri, { start: position, end: position }, {
+            only: ["refactor.rewrite"],
+        });
+        const cascade = actions.find((action) => {
+            return action.title === "Convert to precedence cascade";
+        });
+        expect(applyWorkspaceEdit(text, uri, cascade?.edit)).toBe(
+            "grammar Test;\nexpr\n    : expr_level1 (PLUS expr_level1)*\n    ;\n\n"
+            + "expr_level1\n    : INT (STAR INT)*\n    ;\n"
+            + "INT: [0-9]+;\nSTAR: '*';\nPLUS: '+';\nWS: [ \\t\\r\\n]+ -> skip;\n",
+        );
+
+        const singleText = "grammar Test;\nexpr: expr PLUS expr\n    | INT\n    ;\nINT: [0-9]+;\nPLUS: '+';\n"
+            + "WS: [ \\t\\r\\n]+ -> skip;\n";
+        const singleUri = openGrammar("refactoring-loops-lr.spec.g4", singleText);
+        const singlePosition = positionOf(singleText, "expr PLUS");
+        expect(applyWorkspaceEdit(singleText, singleUri, (await service.getRefactoringEdits(singleUri, {
+            kind: "toEbnfLoops",
+            position: singlePosition,
+        })).edit)).toBe(
+            "grammar Test;\nexpr\n    : INT (PLUS INT)*\n    ;\nINT: [0-9]+;\nPLUS: '+';\n"
+            + "WS: [ \\t\\r\\n]+ -> skip;\n",
+        );
+        expect((await service.getCodeActions(uri, { start: position, end: position })).find((action) => {
+            return action.title === "Convert to EBNF loops";
+        })?.disabled?.reason).toContain("multiple precedence levels");
+        expect((await service.getRefactoringEdits(uri, {
+            kind: "toEbnfLoops",
+            position,
+        })).reason).toContain("multiple precedence levels");
+    });
+
+    it("Reports indirect left recursion in conversions and the precedence table", async () => {
+        const text = "grammar Test;\na: b X;\nb: a Y;\nX: 'x';\nY: 'y';\nWS: [ \\t\\r\\n]+ -> skip;\n";
+        const uri = openGrammar("refactoring-indirect-lr.spec.g4", text);
+        const position = positionOf(text, "b X");
+        const actions = (await service.getCodeActions(uri, { start: position, end: position })).filter((action) => {
+            return action.title.startsWith("Convert") || action.title === "Edit precedence table";
+        });
+        expect(actions).toHaveLength(3);
+        expect(actions.every((action) => {
+            return action.disabled?.reason.includes("Indirect left recursion") ?? false;
+        })).toBe(true);
+        expect((await service.getRefactoringEdits(uri, {
+            kind: "toPrecedenceCascade",
+            position,
+        })).reason).toContain("Indirect left recursion");
+        expect((await service.getPrecedenceTable(uri, position))?.reason).toContain("Indirect left recursion");
+    });
+
+    it("Converts direct right recursion to EBNF loops", async () => {
+        const text = "grammar Test;\nlist: item COMMA list\n    | item\n    ;\nitem: ID;\n"
+            + "ID: [a-z]+;\nCOMMA: ',';\nWS: [ \\t\\r\\n]+ -> skip;\n";
+        const uri = openGrammar("refactoring-right-recursion.spec.g4", text);
+        const position = positionOf(text, "item COMMA list");
+        const actions = await service.getCodeActions(uri, { start: position, end: position }, {
+            only: ["refactor.rewrite"],
+        });
+        const conversion = actions.find((action) => {
+            return action.title === "Convert right recursion to EBNF loops";
+        });
+        expect(applyWorkspaceEdit(text, uri, conversion?.edit)).toBe(
+            "grammar Test;\nlist\n    : (item COMMA)* item\n    ;\nitem: ID;\n"
+            + "ID: [a-z]+;\nCOMMA: ',';\nWS: [ \\t\\r\\n]+ -> skip;\n",
+        );
+
+        const parseText = "grammar RefactoringRightRecursion;\nlist: item COMMA list | VALUE;\nitem: ID;\n"
+            + "ID: [a-z]+;\nVALUE: [0-9]+;\nCOMMA: ',';\nWS: [ \\t\\r\\n]+ -> skip;\n";
+        const parseUri = openGrammar("RefactoringRightRecursion.g4", parseText);
+        const parsePosition = positionOf(parseText, "item COMMA list");
+        const converted = applyWorkspaceEdit(parseText, parseUri, (await service.getRefactoringEdits(parseUri, {
+            kind: "rightRecursionToLoops",
+            position: parsePosition,
+        })).edit);
+        expect(converted).toBe(
+            "grammar RefactoringRightRecursion;\nlist\n    : (item COMMA)* VALUE\n    ;\nitem: ID;\n"
+            + "ID: [a-z]+;\nVALUE: [0-9]+;\nCOMMA: ',';\nWS: [ \\t\\r\\n]+ -> skip;\n",
+        );
+
+        let version = 2;
+        const parseList = async (source: string, input: string) => {
+            service.didClose({ uri: parseUri });
+            service.didOpen({ uri: parseUri, languageId: "antlr", version: version++, text: source });
+
+            return parseGrammarInput(service, parseUri, input, "list");
+        };
+        const originalParse = await parseList(parseText, "a,b,1");
+        const convertedParse = await parseList(converted, "a,b,1");
+        expect(originalParse.errors).toEqual([]);
+        expect(convertedParse.errors).toEqual([]);
+        expect(convertedParse.tokens).toEqual(originalParse.tokens);
+        expect(convertedParse.tokens).toEqual(["a", ",", "b", ",", "1"]);
+
+        const originalInvalid = await parseList(parseText, "a,b,");
+        const convertedInvalid = await parseList(converted, "a,b,");
+        expect(originalInvalid.errors.length).toBeGreaterThan(0);
+        expect(convertedInvalid.errors.length).toBeGreaterThan(0);
+
+        const multipleText = "grammar Test;\nvalue: ID value | INT | STRING;\n"
+            + "ID: [a-z]+;\nINT: [0-9]+;\nSTRING: '\"' [a-z]* '\"';\nWS: [ \\t\\r\\n]+ -> skip;\n";
+        const multipleUri = openGrammar("refactoring-right-recursion-multiple.spec.g4", multipleText);
+        expect(applyWorkspaceEdit(multipleText, multipleUri, (await service.getRefactoringEdits(multipleUri, {
+            kind: "rightRecursionToLoops",
+            position: positionOf(multipleText, "ID value"),
+        })).edit)).toBe(
+            "grammar Test;\nvalue\n    : (ID)* (INT | STRING)\n    ;\n"
+            + "ID: [a-z]+;\nINT: [0-9]+;\nSTRING: '\"' [a-z]* '\"';\nWS: [ \\t\\r\\n]+ -> skip;\n",
+        );
+
+        const labeledText = "grammar Test;\nlist: item COMMA list # Pair\n    | item # Single\n    ;\n"
+            + "item: ID;\nID: [a-z]+;\nCOMMA: ',';\nWS: [ \\t\\r\\n]+ -> skip;\n";
+        const labeledUri = openGrammar("refactoring-right-recursion-labeled.spec.g4", labeledText);
+        const labeledPosition = positionOf(labeledText, "item COMMA list");
+        expect((await service.getCodeActions(labeledUri, {
+            start: labeledPosition,
+            end: labeledPosition,
+        })).find((action) => {
+            return action.title === "Convert right recursion to EBNF loops";
+        })?.disabled?.reason).toContain("Alternative labels");
+        expect((await service.getRefactoringEdits(labeledUri, {
+            kind: "rightRecursionToLoops",
+            position: labeledPosition,
+        })).reason).toContain("Alternative labels");
+
+        const notRecursiveUri = openGrammar("refactoring-right-recursion-none.spec.g4",
+            "grammar Test;\nstart: item item;\nitem: ID;\nID: [a-z]+;\nWS: [ \\t\\r\\n]+ -> skip;\n");
+        expect((await service.getRefactoringEdits(notRecursiveUri, {
+            kind: "rightRecursionToLoops",
+            position: { line: 1, character: 8 },
+        })).reason).toContain("not applicable");
+    });
+
+    it("Reports remove left recursion as an improvement", async () => {
+        const text = "grammar Test;\nexpr: expr PLUS expr\n    | INT\n    ;\n"
+            + "INT: [0-9]+;\nPLUS: '+';\nWS: [ \\t\\r\\n]+ -> skip;\n";
+        const uri = openGrammar("refactoring-remove-left-recursion.spec.g4", text);
+        const improvements = await service.getImprovements(uri);
+        expect(improvements).toHaveLength(1);
+        expect(improvements[0].title).toBe("Remove left recursion");
+        expect(improvements[0].description).toContain("parse tree shape");
+        expect(improvements[0].range.start.line).toBe(1);
+        expect(applyWorkspaceEdit(text, uri, improvements[0].edit)).toBe(
+            "grammar Test;\nexpr\n    : INT (PLUS INT)*\n    ;\n"
+            + "INT: [0-9]+;\nPLUS: '+';\nWS: [ \\t\\r\\n]+ -> skip;\n",
+        );
+
+        const multipleText = "grammar Test;\nexpr: expr STAR expr\n    | expr PLUS expr\n    | INT\n    ;\n"
+            + "INT: [0-9]+;\nSTAR: '*';\nPLUS: '+';\nWS: [ \\t\\r\\n]+ -> skip;\n";
+        const multipleUri = openGrammar("refactoring-remove-left-recursion-multiple.spec.g4", multipleText);
+        expect((await service.getImprovements(multipleUri)).filter((improvement) => {
+            return improvement.title === "Remove left recursion";
+        })).toEqual([]);
+
+        const indirectText = "grammar Test;\na: b X;\nb: a Y;\nX: 'x';\nY: 'y';\nWS: [ \\t\\r\\n]+ -> skip;\n";
+        const indirectUri = openGrammar("refactoring-remove-left-recursion-indirect.spec.g4", indirectText);
+        expect(await service.getImprovements(indirectUri)).toEqual([]);
+    });
+
+    it("Round trips precedence cascades through direct left recursion", async () => {
+        const text = "grammar RefactoringRoundTrip;\nexpr: term (PLUS term | MINUS term)*;\n"
+            + "term: factor (STAR factor | SLASH factor)*;\nfactor: INT | OPEN expr CLOSE;\n"
+            + "INT: [0-9]+;\nPLUS: '+';\nMINUS: '-';\nSTAR: '*';\nSLASH: '/';\nOPEN: '(';\nCLOSE: ')';\n"
+            + "WS: [ \\t\\r\\n]+ -> skip;\n";
+        const uri = openGrammar("RefactoringRoundTrip.g4", text);
+        let version = 2;
+        const convert = async (source: string, request: { kind: "toLeftRecursion" | "toPrecedenceCascade";
+            position: IPosition; }): Promise<string> => {
+            service.didChange({ uri, version: version++ }, [{ text: source }]);
+
+            return applyWorkspaceEdit(source, uri, (await service.getRefactoringEdits(uri, request)).edit);
+        };
+
+        const converted = await convert(text, {
+            kind: "toLeftRecursion",
+            position: positionOf(text, "term (PLUS"),
+        });
+        const cascade = await convert(converted, {
+            kind: "toPrecedenceCascade",
+            position: positionOf(converted, "expr (STAR"),
+        });
+        const again = await convert(cascade, {
+            kind: "toLeftRecursion",
+            position: positionOf(cascade, "expr_level1 ((PLUS"),
+        });
+        expect(again.replaceAll(/\n+/g, "\n")).toBe(converted.replaceAll(/\n+/g, "\n"));
+        expect(cascade).toContain("factor ((STAR | SLASH) factor)*");
+
+        const parseExpression = async (source: string, input: string): Promise<string> => {
+            service.didClose({ uri });
+            service.didOpen({ uri, languageId: "antlr", version: version++, text: source });
+            const parsed = await parseGrammarInput(service, uri, input, "expr");
+            expect(parsed.errors).toEqual([]);
+
+            return canonicalExpression(parsed.tree);
+        };
+        for (const input of ["1", "1+2*3", "1-2-3", "2*3+4", "(1+2)*3"]) {
+            const original = await parseExpression(text, input);
+            expect(await parseExpression(converted, input)).toBe(original);
+            expect(await parseExpression(cascade, input)).toBe(original);
+            expect(await parseExpression(again, input)).toBe(original);
+        }
+        expect(await parseExpression(text, "1-2-3")).toBe("((1 - 2) - 3)");
+        expect(await parseExpression(text, "2+3*4")).toBe("(2 + (3 * 4))");
+    });
+
+    it("Reads and updates precedence tables", async () => {
+        const text = "grammar Test;\nexpr: expr STAR expr | expr PLUS expr | INT;\nINT: [0-9]+;\n"
+            + "STAR: '*';\nPLUS: '+';\nWS: [ \\t\\r\\n]+ -> skip;\n";
+        const uri = openGrammar("refactoring-precedence-table.spec.g4", text);
+        const position = positionOf(text, "expr STAR");
+        const table = await service.getPrecedenceTable(uri, position);
+        expect(table).toMatchObject({
+            ruleName: "expr",
+            primary: "INT",
+            directlyLeftRecursive: true,
+            operators: [
+                { operator: "STAR", arity: "infix", associativity: "left", level: 1 },
+                { operator: "PLUS", arity: "infix", associativity: "left", level: 2 },
+            ],
+        });
+
+        const updated = await service.getRefactoringEdits(uri, {
+            kind: "precedenceTable",
+            ruleName: "expr",
+            primary: "INT",
+            operators: [
+                { operator: "CARET", arity: "infix", associativity: "right", level: 1, label: "Power" },
+                { operator: "PLUS", arity: "infix", associativity: "left", level: 2 },
+            ],
+        });
+        expect(applyWorkspaceEdit(text, uri, updated.edit)).toBe(
+            "grammar Test;\nexpr\n    : <assoc=right> expr CARET expr # Power\n    | expr PLUS expr\n"
+            + "    | INT\n    ;\nINT: [0-9]+;\nSTAR: '*';\nPLUS: '+';\nWS: [ \\t\\r\\n]+ -> skip;\n",
+        );
+
+        const created = await service.getRefactoringEdits(uri, {
+            kind: "precedenceTable",
+            ruleName: "value",
+            primary: "INT",
+            position,
+            operators: [{ operator: "STAR", arity: "infix", associativity: "left", level: 1 }],
+        });
+        expect(applyWorkspaceEdit(text, uri, created.edit)).toBe(
+            "grammar Test;\nexpr: expr STAR expr | expr PLUS expr | INT;\n\n"
+            + "value\n    : value STAR value\n    | INT\n    ;\nINT: [0-9]+;\nSTAR: '*';\nPLUS: '+';\n"
+            + "WS: [ \\t\\r\\n]+ -> skip;\n",
+        );
+
+        expect((await service.getRefactoringEdits(uri, {
+            kind: "precedenceTable",
+            ruleName: "Expr",
+            primary: "INT",
+            operators: [{ operator: "STAR", arity: "infix", associativity: "left", level: 1 }],
+        })).reason).toContain("lowercase");
+        expect((await service.getRefactoringEdits(uri, {
+            kind: "precedenceTable",
+            ruleName: "expr",
+            primary: "",
+            operators: [{ operator: "STAR", arity: "infix", associativity: "left", level: 1 }],
+        })).reason).toContain("primary alternative");
+        expect((await service.getRefactoringEdits(uri, {
+            kind: "precedenceTable",
+            ruleName: "expr",
+            primary: "INT",
+            operators: [{ operator: "STAR", arity: "infix", associativity: "left", level: 0 }],
+        })).reason).toContain("positive integers");
+    });
+
+    it("Reads and generates prefix, postfix and right-associative operators", async () => {
+        const text = "grammar Test;\nexpr: MINUS expr | expr PLUS expr | INT;\n"
+            + "MINUS: '-';\nPLUS: '+';\nINC: '++';\nCARET: '^';\nINT: [0-9]+;\nWS: [ \\t\\r\\n]+ -> skip;\n";
+        const uri = openGrammar("refactoring-precedence-operators.spec.g4", text);
+        const position = positionOf(text, "MINUS expr");
+        const table = await service.getPrecedenceTable(uri, position);
+        expect(table).toMatchObject({
+            ruleName: "expr",
+            primary: "INT",
+            directlyLeftRecursive: true,
+            operators: [
+                { operator: "MINUS", arity: "prefix", associativity: "left", level: 1 },
+                { operator: "PLUS", arity: "infix", associativity: "left", level: 2 },
+            ],
+        });
+
+        const updated = await service.getRefactoringEdits(uri, {
+            kind: "precedenceTable",
+            ruleName: "expr",
+            primary: "INT",
+            operators: [
+                { operator: "MINUS", arity: "prefix", associativity: "left", level: 2 },
+                { operator: "INC", arity: "postfix", associativity: "left", level: 3 },
+                { operator: "CARET", arity: "infix", associativity: "right", level: 1, label: "Power" },
+            ],
+        });
+        expect(applyWorkspaceEdit(text, uri, updated.edit)).toBe(
+            "grammar Test;\nexpr\n    : <assoc=right> expr CARET expr # Power\n    | MINUS expr\n"
+            + "    | expr INC\n    | INT\n    ;\n"
+            + "MINUS: '-';\nPLUS: '+';\nINC: '++';\nCARET: '^';\nINT: [0-9]+;\nWS: [ \\t\\r\\n]+ -> skip;\n",
+        );
     });
 
     it("Reports code action shapes, filter hierarchy and missing documents", async () => {

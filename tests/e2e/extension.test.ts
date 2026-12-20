@@ -16,6 +16,13 @@ const sampleGrammar = "Sample.g4";
 
 interface IExtensionTestApi {
     getTreeViewItems(viewId: string, parentLabel?: string): Promise<vscode.TreeItem[]>;
+    getPrecedenceAssistantState(): {
+        ruleName: string;
+        primary: string;
+        operators: Array<{ operator: string; arity: string; associativity: string; level: number }>;
+        directlyLeftRecursive: boolean;
+        reason?: string;
+    };
 }
 
 describe("antlr-ng extension integration", () => {
@@ -70,6 +77,7 @@ describe("antlr-ng extension integration", () => {
             "antlr.rrd.singleRule",
             "antlr.atn.singleRule",
             "antlr.tools.generateSentences",
+            "antlr.refactor.showPrecedenceAssistant",
         ]) {
             assert.ok(commands.includes(command), `Expected command ${command} to be registered`);
         }
@@ -269,24 +277,33 @@ describe("antlr-ng extension integration", () => {
         }).sort((lhs, rhs) => {
             return lhs - rhs;
         });
-        assert.deepStrictEqual(lensLines, [2, 4, 5, 10, 11, 12, 13]);
+        assert.deepStrictEqual(lensLines, [2, 4, 4, 5, 10, 11, 12, 13]);
 
         const recursionLens = lenses.find((lens) => {
             return lens.range.start.line === 5;
         });
         assert.strictEqual(recursionLens?.command?.title, "precpred(_ctx, 3)");
+        const improvementLens = lenses.find((lens) => {
+            return lens.command?.command === "antlr.refactor.showImprovements"
+                && lens.range.start.line === 4;
+        });
+        assert.ok(improvementLens);
     });
 
     it("Shows a placeholder in the improvements view for grammars without improvements", async () => {
-        await E2eUtils.openGrammar(sampleGrammar);
+        const grammarPath = E2eUtils.createTempGrammar("NoImprovements");
+        const document = await E2eUtils.openResource(vscode.Uri.file(grammarPath));
+        try {
+            const items = await E2eUtils.waitFor("improvements view placeholder", () => {
+                return viewItems("antlr4.improvements");
+            }, (items) => {
+                return items.length === 1 && labelOf(items[0]) === "No improvements found";
+            });
 
-        const items = await E2eUtils.waitFor("improvements view placeholder", () => {
-            return viewItems("antlr4.improvements");
-        }, (items) => {
-            return items.length === 1 && labelOf(items[0]) === "No improvements found";
-        });
-
-        assert.strictEqual(items[0].collapsibleState, vscode.TreeItemCollapsibleState.None);
+            assert.strictEqual(items[0].collapsibleState, vscode.TreeItemCollapsibleState.None);
+        } finally {
+            await E2eUtils.closeDocument(document);
+        }
     });
 
     it("Lists improvements in the sidebar and navigates when clicking an entry", async () => {
@@ -542,5 +559,46 @@ describe("antlr-ng extension integration", () => {
         await vscode.commands.executeCommand("antlr.tools.generateSentences");
         const tab = await E2eUtils.waitForWebviewTab("Sentences: Sample.g4");
         assert.ok(tab.input instanceof vscode.TabInputWebview);
+    });
+
+    it("Opens the precedence assistant for the rule at the cursor", async () => {
+        const grammarPath = E2eUtils.createGrammarFile("PrecedenceAssistant", [
+            "grammar PrecedenceAssistant;",
+            "",
+            "expr: expr STAR expr | expr PLUS expr | INT;",
+            "INT: [0-9]+;",
+            "STAR: '*';",
+            "PLUS: '+';",
+            "WS: [ \\t\\r\\n]+ -> skip;",
+            "",
+        ]);
+        const document = await E2eUtils.openResource(vscode.Uri.file(grammarPath));
+        try {
+            const editor = await vscode.window.showTextDocument(document);
+            editor.selection = new vscode.Selection(2, 3, 2, 3);
+
+            await vscode.commands.executeCommand("antlr.refactor.showPrecedenceAssistant");
+            const api = testApi;
+            assert.ok(api, "Expected the extension test API");
+            const state = await E2eUtils.waitFor("precedence assistant state", () => {
+                return api.getPrecedenceAssistantState();
+            }, (value) => {
+                return value.ruleName === "expr" && value.operators.length === 2;
+            });
+
+            assert.strictEqual(state.primary, "INT");
+            assert.strictEqual(state.directlyLeftRecursive, true);
+            assert.deepStrictEqual(state.operators.map((operator) => {
+                return operator.operator;
+            }), ["STAR", "PLUS"]);
+            assert.deepStrictEqual(state.operators.map((operator) => {
+                return operator.level;
+            }), [1, 2]);
+
+            const commands = await vscode.commands.getCommands(true);
+            assert.ok(commands.includes("antlr4.precedenceAssistant.focus"));
+        } finally {
+            await E2eUtils.closeDocument(document);
+        }
     });
 });

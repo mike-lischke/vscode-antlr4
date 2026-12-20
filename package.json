@@ -370,6 +370,12 @@
                 "title": "Reset Dismissed Improvements",
                 "category": "antlr-ng",
                 "icon": "$(discard)"
+            },
+            {
+                "command": "antlr.refactor.showPrecedenceAssistant",
+                "title": "Show Precedence Assistant",
+                "category": "antlr-ng",
+                "icon": "$(list-tree)"
             }
         ],
         "submenus": [
@@ -443,6 +449,11 @@
                     "command": "antlr.generate",
                     "when": "resourceLangId == antlr",
                     "group": "3_generate@1"
+                },
+                {
+                    "command": "antlr.refactor.showPrecedenceAssistant",
+                    "when": "resourceLangId == antlr",
+                    "group": "4_refactor@1"
                 }
             ],
             "antlr-explorer": [
@@ -465,6 +476,11 @@
                 {
                     "id": "antlr4-generation",
                     "title": "Parser Generation",
+                    "icon": "misc/antlr-logo.svg"
+                },
+                {
+                    "id": "antlr4-assistant",
+                    "title": "antlr-ng Assistant",
                     "icon": "misc/antlr-logo.svg"
                 }
             ]
@@ -515,6 +531,14 @@
                 {
                     "id": "antlr4.parserGeneration",
                     "name": "Parser Generation",
+                    "type": "webview",
+                    "icon": "misc/rule-light.svg"
+                }
+            ],
+            "antlr4-assistant": [
+                {
+                    "id": "antlr4.precedenceAssistant",
+                    "name": "Precedence Assistant",
                     "type": "webview",
                     "icon": "misc/rule-light.svg"
                 }

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<!--
+ * Copyright (c) Mike Lischke. All rights reserved.
+ * Licensed under the MIT License. See License.txt in the project root for license information.
+ -->
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    __contentSecurityPolicy__
+    __styles__
+</head>
+
+<body class="precedenceAssistantBody">
+    <section class="precedenceAssistant" aria-labelledby="grammarName">
+        <header class="precedenceHeader">
+            <div class="precedenceHeaderText">
+                <span class="precedenceGrammarLabel">Grammar</span>
+                <span id="grammarName" class="precedenceGrammarName">No grammar selected</span>
+            </div>
+            <button id="reloadButton" class="precedenceSecondaryButton" type="button"
+                title="Reload the table from the grammar">
+                Reload
+            </button>
+        </header>
+
+        <div id="emptyState" class="precedenceEmptyState">
+            Open a grammar file and place the cursor in a parser rule.
+        </div>
+
+        <div id="assistantForm" class="precedenceForm" hidden>
+            <div id="reasonMessage" class="precedenceReason" hidden></div>
+
+            <div id="formContent">
+                <div class="precedenceFields">
+                    <label class="precedenceField">
+                        <span>Rule name</span>
+                        <input id="ruleNameInput" type="text" spellcheck="false" autocomplete="off">
+                    </label>
+                    <label class="precedenceField precedencePrimaryField">
+                        <span>Primary alternatives</span>
+                        <input id="primaryInput" type="text" spellcheck="false" autocomplete="off"
+                            placeholder="INT | OPEN_PAR expr CLOSE_PAR">
+                    </label>
+                </div>
+
+                <div class="precedenceTableHeader">
+                    <span>Level</span>
+                    <span>Operator</span>
+                    <span>Arity</span>
+                    <span>Associativity</span>
+                    <span>Label</span>
+                    <span></span>
+                </div>
+                <div id="operatorRows" class="precedenceRows"></div>
+
+                <div class="precedenceTableActions">
+                    <button id="addOperatorButton" class="precedenceSecondaryButton" type="button">
+                        + Add operator
+                    </button>
+                </div>
+
+                <div class="precedencePreviewBlock">
+                    <div class="precedencePreviewHeader">Preview</div>
+                    <pre id="preview" class="precedencePreview"></pre>
+                </div>
+
+                <footer class="precedenceFooter">
+                    <div id="statusMessage" class="precedenceStatus" role="status" aria-live="polite"></div>
+                    <button id="applyButton" class="precedencePrimaryButton" type="button" disabled>
+                        Apply
+                    </button>
+                </footer>
+            </div>
+        </div>
+    </section>
+
+    <script nonce="__nonce__" type="module">
+        import { PrecedenceAssistantRenderer } from "__rendererScriptPath__";
+
+        const vscode = acquireVsCodeApi();
+        new PrecedenceAssistantRenderer(vscode, __initialData__);
+    </script>
+</body>
+
+</html>

@@ -17,6 +17,7 @@ import { toVSCodeRange } from "./frontend-utilities.js";
 
 export class CodeLensProvider implements ICodeLensProvider {
     private changeEvent = new EventEmitter<void>();
+    private readonly cachedLenses = new Map<string, { version: number; lenses: CodeLens[]; }>();
 
     public constructor(private service: IAntlrLanguageService, private dismissed: DismissedImprovements) { }
 
@@ -66,11 +67,24 @@ export class CodeLensProvider implements ICodeLensProvider {
     }
 
     public refresh(): void {
+        this.cachedLenses.clear();
         this.changeEvent.fire();
     }
 
     public async provideCodeLenses(document: TextDocument,
         _token: CancellationToken): Promise<CodeLens[] | null> {
+        const uri = document.uri.toString();
+        const cached = this.cachedLenses.get(uri);
+        if (cached) {
+            if (cached.version === document.version) {
+                return cached.lenses;
+            }
+
+            return cached.lenses.filter((lens) => {
+                return lens.range.start.line < document.lineCount;
+            });
+        }
+
         const referencesEnabled = workspace.getConfiguration("antlr4.referencesCodeLens").enabled === true;
         const improvementsEnabled = workspace.getConfiguration("antlr4.improvementsCodeLens")
             .get<boolean>("enabled", true);
@@ -80,7 +94,6 @@ export class CodeLensProvider implements ICodeLensProvider {
             return null;
         }
 
-        const uri = document.uri.toString();
         const lenses: CodeLens[] = [];
         if (referencesEnabled) {
             const symbols = await this.service.getDocumentSymbols(uri);
@@ -122,6 +135,8 @@ export class CodeLensProvider implements ICodeLensProvider {
                 }
             }
         }
+
+        this.cachedLenses.set(uri, { version: document.version, lenses });
 
         return lenses;
     }

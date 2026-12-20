@@ -7,6 +7,10 @@
 
 import type { SimulationNodeDatum } from "d3";
 
+import type { IPrecedenceOperator, PrecedenceOperatorArity } from "../language-service/api/types.js";
+
+export type { IPrecedenceOperator, PrecedenceOperatorArity };
+
 export type IWebviewMessage = Record<string, unknown>;
 
 /** Describes the structure of the object returned by `acquireVsCodeApi()`. */
@@ -152,6 +156,26 @@ export interface IParserGenerationState {
     settings: IParserGenerationSettings;
     languages: string[];
     generating: boolean;
+}
+
+/** The state the precedence assistant view renders. */
+export interface IPrecedenceAssistantState {
+    filePath: string;
+    grammarName: string;
+    ruleName: string;
+    primary: string;
+    operators: IPrecedenceOperator[];
+    directlyLeftRecursive: boolean;
+    reason?: string;
+    preview?: string;
+    previewReason?: string;
+}
+
+/** The rule data edited in the precedence assistant. */
+export interface IPrecedenceAssistantEditorState {
+    ruleName: string;
+    primary: string;
+    operators: IPrecedenceOperator[];
 }
 
 export type RRDDiagramAlignment = "left" | "center";

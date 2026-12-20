@@ -4,12 +4,15 @@
  */
 
 import type {
-    ICodeAction, ICodeActionContext, IImprovement, IRange, IRefactoringRequest, IRefactoringResult,
+    ICodeAction, ICodeActionContext, IImprovement, IPosition, IPrecedenceTable, IRange, IRefactoringRequest,
+    IRefactoringResult,
 } from "../api/types.js";
 import { GrammarSyntaxParser } from "../syntax/GrammarSyntaxParser.js";
 import { ExtractRuleRefactoring } from "./ExtractRuleRefactoring.js";
 import { InlineRuleRefactoring } from "./InlineRuleRefactoring.js";
 import { LeftFactorRefactoring } from "./LeftFactorRefactoring.js";
+import { LeftRecursionRefactoring } from "./LeftRecursionRefactoring.js";
+import { PrecedenceTableRefactoring } from "./PrecedenceTableRefactoring.js";
 import type { IRefactoringContext } from "./RefactoringTypes.js";
 
 /** Options that influence how refactorings treat rule definitions. */
@@ -20,6 +23,11 @@ export interface IRefactoringOptions {
 
 /** Entry point for grammar refactorings: computes code actions and applies refactoring requests. */
 export class GrammarRefactorer {
+    private static readonly contextCache = new Map<string, {
+        text: string;
+        context: IRefactoringContext;
+    }>();
+    private static readonly contextCacheLimit = 8;
     /**
      * Computes all code actions that are applicable at the given range.
      *
@@ -45,6 +53,7 @@ export class GrammarRefactorer {
             ? [
                 ...InlineRuleRefactoring.analyze(refactoringContext, range.start, options),
                 ...LeftFactorRefactoring.analyze(refactoringContext, range.start),
+                ...LeftRecursionRefactoring.analyze(refactoringContext, range.start),
             ]
             : ExtractRuleRefactoring.analyze(refactoringContext, range);
 
@@ -86,7 +95,37 @@ export class GrammarRefactorer {
             case "leftFactor": {
                 return LeftFactorRefactoring.apply(refactoringContext, request);
             }
+
+            case "toLeftRecursion":
+            case "toPrecedenceCascade":
+            case "toEbnfLoops":
+            case "rightRecursionToLoops": {
+                return LeftRecursionRefactoring.apply(refactoringContext, request);
+            }
+
+            case "precedenceTable": {
+                return PrecedenceTableRefactoring.apply(refactoringContext, request);
+            }
         }
+    }
+
+    /**
+     * Returns the precedence table of the parser rule at the given position.
+     *
+     * @param uri The document URI.
+     * @param text The document text.
+     * @param position The cursor position.
+     *
+     * @returns The precedence table, if a parser rule is at the position.
+     */
+    public static getPrecedenceTable(uri: string, text: string, position: IPosition):
+        IPrecedenceTable | undefined {
+        const refactoringContext = GrammarRefactorer.createContext(uri, text);
+        if (!refactoringContext) {
+            return undefined;
+        }
+
+        return PrecedenceTableRefactoring.getTable(refactoringContext, position);
     }
 
     /**
@@ -104,16 +143,38 @@ export class GrammarRefactorer {
             return [];
         }
 
-        return LeftFactorRefactoring.improvements(refactoringContext);
+        return [
+            ...LeftFactorRefactoring.improvements(refactoringContext),
+            ...LeftRecursionRefactoring.improvements(refactoringContext),
+        ];
     }
 
     private static createContext(uri: string, text: string): IRefactoringContext | undefined {
+        const cached = GrammarRefactorer.contextCache.get(uri);
+        if (cached?.text === text) {
+            GrammarRefactorer.contextCache.delete(uri);
+            GrammarRefactorer.contextCache.set(uri, cached);
+
+            return cached.context;
+        }
+
         try {
             const syntax = new GrammarSyntaxParser();
             syntax.setText(text);
+            const context: IRefactoringContext = { uri, text, syntax, tree: syntax.parse() };
+            GrammarRefactorer.contextCache.delete(uri);
+            GrammarRefactorer.contextCache.set(uri, { text, context });
+            if (GrammarRefactorer.contextCache.size > GrammarRefactorer.contextCacheLimit) {
+                const oldest = GrammarRefactorer.contextCache.keys().next().value;
+                if (oldest !== undefined) {
+                    GrammarRefactorer.contextCache.delete(oldest);
+                }
+            }
 
-            return { uri, text, syntax, tree: syntax.parse() };
+            return context;
         } catch {
+            GrammarRefactorer.contextCache.delete(uri);
+
             return undefined;
         }
     }

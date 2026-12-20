@@ -272,6 +272,72 @@ export class GrammarSyntaxHelpers {
     }
 
     /**
+     * Returns the source alternatives of a parser rule definition.
+     *
+     * @param definition The rule definition.
+     *
+     * @returns The `labeledAlt` contexts in source order.
+     */
+    public static ruleAlternatives(definition: IRuleDefinition): ParserRuleContext[] {
+        const altList = GrammarSyntaxHelpers.childContext(definition.block, grammarRules.RULE_ruleAltList);
+
+        return altList ? GrammarSyntaxHelpers.childContexts(altList, grammarRules.RULE_labeledAlt) : [];
+    }
+
+    /**
+     * Returns the alternatives of a `block` context.
+     *
+     * @param block The block context.
+     *
+     * @returns The `alternative` contexts in source order.
+     */
+    public static blockAlternatives(block: ParserRuleContext): ParserRuleContext[] {
+        const altList = GrammarSyntaxHelpers.childContext(block, grammarRules.RULE_altList);
+
+        return altList ? GrammarSyntaxHelpers.childContexts(altList, grammarRules.RULE_alternative) : [];
+    }
+
+    /**
+     * Returns the inclusive end offset of a rule definition, including its terminating semicolon.
+     *
+     * @param definition The rule definition.
+     *
+     * @returns The exclusive end offset after the semicolon.
+     */
+    public static ruleEndOffset(definition: IRuleDefinition): number {
+        const semicolon = GrammarSyntaxHelpers.terminalNode(definition.spec, grammarTokens.SEMI);
+
+        return semicolon ? semicolon.symbol.stop + 1 : GrammarSyntaxHelpers.endOffset(definition.spec);
+    }
+
+    /**
+     * Checks if a rule has arguments, return values, locals, options, named actions or exception handlers, which are
+     * not preserved by rule form conversions.
+     *
+     * @param definition The rule definition.
+     *
+     * @returns True when the rule carries such a header.
+     */
+    public static ruleHasComplexHeader(definition: IRuleDefinition): boolean {
+        const complexRules = new Set([
+            grammarRules.RULE_argActionBlock,
+            grammarRules.RULE_ruleReturns,
+            grammarRules.RULE_throwsSpec,
+            grammarRules.RULE_localsSpec,
+            grammarRules.RULE_optionsSpec,
+            grammarRules.RULE_rulePrequel,
+            grammarRules.RULE_ruleAction,
+            grammarRules.RULE_exceptionGroup,
+            grammarRules.RULE_exceptionHandler,
+            grammarRules.RULE_finallyClause,
+        ]);
+
+        return definition.spec.children.some((child) => {
+            return child instanceof ParserRuleContext && complexRules.has(child.ruleIndex) && child.children.length > 0;
+        });
+    }
+
+    /**
      * Returns all rule names declared in the grammar, including token declarations.
      *
      * @param tree The grammar syntax tree.

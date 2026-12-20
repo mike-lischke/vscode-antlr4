@@ -12,8 +12,9 @@ import { DiagnosticSeverity } from "../api/types.js";
 import type {
     ICodeAction, ICodeActionContext, ICompletionItem, ICancellationToken, IDiagnostic, IDiagnosticsChangedEvent,
     IExtractRuleRequest, IFormattingOptions, IGenerationOptions, IGenerationResult, IImprovement,
-    IInitializationOptions, IInitializeParams, IInlineRuleRequest, ILeftRecursionPredicate, ILexTestResult,
-    IParseTestResult, IPosition,
+    IInitializationOptions, IInitializeParams, IInlineRuleRequest, ILeftRecursionConversionRequest,
+    ILeftRecursionPredicate, ILexTestResult, IParseTestResult, IPosition, IPrecedenceOperator, IPrecedenceTable,
+    IPrecedenceTableRequest,
     IProgressReporter, IRefactoringRequest, IRefactoringResult, IRailroadDiagramOptions, IRailroadDiagramResult,
     IRange, IRuleAtPosition, IRuleMappings, ISentenceGenerationOptions, ISymbolInfo, ITextDocumentContentChange,
     IWorkspaceEdit,
@@ -645,6 +646,44 @@ export class AntlrLanguageServer {
         return result;
     }
 
+    private static precedenceOperator(value: unknown, context: string): IPrecedenceOperator {
+        const record = AntlrLanguageServer.record(value, context);
+        const arity = AntlrLanguageServer.requiredString(
+            AntlrLanguageServer.requiredField(record, "arity", context),
+            context,
+        );
+        if (arity !== "prefix" && arity !== "infix" && arity !== "postfix") {
+            throw new LspError(-32602, `Unknown operator arity for ${context}.`);
+        }
+
+        const associativity = AntlrLanguageServer.requiredString(
+            AntlrLanguageServer.requiredField(record, "associativity", context),
+            context,
+        );
+        if (associativity !== "left" && associativity !== "right") {
+            throw new LspError(-32602, `Unknown associativity for ${context}.`);
+        }
+
+        const operator: IPrecedenceOperator = {
+            operator: AntlrLanguageServer.requiredString(
+                AntlrLanguageServer.requiredField(record, "operator", context),
+                context,
+            ),
+            arity,
+            associativity,
+            level: AntlrLanguageServer.requiredNumber(
+                AntlrLanguageServer.requiredField(record, "level", context),
+                context,
+            ),
+        };
+        const label = AntlrLanguageServer.optionalString(record.label, context);
+        if (label !== undefined) {
+            operator.label = label;
+        }
+
+        return operator;
+    }
+
     private static refactoringRequest(value: unknown, context: string): IRefactoringRequest {
         const record = AntlrLanguageServer.record(value, context);
         const kind = AntlrLanguageServer.requiredString(
@@ -700,6 +739,47 @@ export class AntlrLanguageServer {
                         context,
                     ),
                 };
+            }
+
+            case "toLeftRecursion":
+            case "toPrecedenceCascade":
+            case "toEbnfLoops":
+            case "rightRecursionToLoops": {
+                const conversion: ILeftRecursionConversionRequest = {
+                    kind,
+                    position: AntlrLanguageServer.position(
+                        AntlrLanguageServer.requiredField(record, "position", context),
+                        context,
+                    ),
+                };
+
+                return conversion;
+            }
+
+            case "precedenceTable": {
+                const operators = AntlrLanguageServer.array(
+                    AntlrLanguageServer.requiredField(record, "operators", context),
+                    context,
+                ).map((entry) => {
+                    return AntlrLanguageServer.precedenceOperator(entry, context);
+                });
+                const tableRequest: IPrecedenceTableRequest = {
+                    kind,
+                    ruleName: AntlrLanguageServer.requiredString(
+                        AntlrLanguageServer.requiredField(record, "ruleName", context),
+                        context,
+                    ),
+                    primary: AntlrLanguageServer.requiredString(
+                        AntlrLanguageServer.requiredField(record, "primary", context),
+                        context,
+                    ),
+                    operators,
+                };
+                if (record.position !== undefined && record.position !== null) {
+                    tableRequest.position = AntlrLanguageServer.position(record.position, context);
+                }
+
+                return tableRequest;
             }
 
             default: {
@@ -840,6 +920,9 @@ export class AntlrLanguageServer {
         });
         this.connection.onRequest("antlr/getLeftRecursionPredicates", (params) => {
             return this.leftRecursionPredicates(params);
+        });
+        this.connection.onRequest("antlr/getPrecedenceTable", (params) => {
+            return this.precedenceTable(params);
         });
     }
 
@@ -1135,6 +1218,18 @@ export class AntlrLanguageServer {
         const uri = AntlrLanguageServer.uriField(record, context);
 
         return this.service.getLeftRecursionPredicates(uri);
+    }
+
+    private async precedenceTable(params: unknown): Promise<IPrecedenceTable | undefined> {
+        const context = "antlr/getPrecedenceTable";
+        const record = AntlrLanguageServer.record(params, context);
+        const uri = AntlrLanguageServer.uriField(record, context);
+        const position = AntlrLanguageServer.position(
+            AntlrLanguageServer.requiredField(record, "position", context),
+            context,
+        );
+
+        return this.service.getPrecedenceTable(uri, position);
     }
 
     private async improvements(params: unknown): Promise<IImprovement[]> {

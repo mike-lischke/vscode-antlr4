@@ -251,6 +251,15 @@ const createService = (includeGenerate = true) => {
         getLeftRecursionPredicates: vi.fn<IAntlrLanguageService["getLeftRecursionPredicates"]>(() => {
             return resolved([{ range, predicate: "precpred(_ctx, 3)" }]);
         }),
+        getPrecedenceTable: vi.fn<IAntlrLanguageService["getPrecedenceTable"]>(() => {
+            return resolved({
+                ruleName: "expr",
+                range,
+                operators: [{ operator: "PLUS", arity: "infix", associativity: "left", level: 1 }],
+                primary: "INT",
+                directlyLeftRecursive: true,
+            });
+        }),
         formatDocument: vi.fn(() => {
             return resolved([{ range, newText: "formatted" }]);
         }),
@@ -1236,6 +1245,62 @@ describe("AntlrLanguageServer", () => {
             position: range.end,
         });
 
+        await connection.request("antlr/getRefactoringEdits", {
+            uri,
+            request: { kind: "toLeftRecursion", position: range.start },
+        });
+        expect(service.getRefactoringEdits).toHaveBeenLastCalledWith(uri, {
+            kind: "toLeftRecursion",
+            position: range.start,
+        });
+
+        await connection.request("antlr/getRefactoringEdits", {
+            uri,
+            request: { kind: "toPrecedenceCascade", position: range.end },
+        });
+        expect(service.getRefactoringEdits).toHaveBeenLastCalledWith(uri, {
+            kind: "toPrecedenceCascade",
+            position: range.end,
+        });
+
+        await connection.request("antlr/getRefactoringEdits", {
+            uri,
+            request: { kind: "rightRecursionToLoops", position: range.start },
+        });
+        expect(service.getRefactoringEdits).toHaveBeenLastCalledWith(uri, {
+            kind: "rightRecursionToLoops",
+            position: range.start,
+        });
+
+        const operators = [{ operator: "PLUS", arity: "infix", associativity: "left", level: 1 }];
+        await connection.request("antlr/getRefactoringEdits", {
+            uri,
+            request: {
+                kind: "precedenceTable",
+                ruleName: "expr",
+                primary: "INT",
+                operators,
+                position: range.start,
+            },
+        });
+        expect(service.getRefactoringEdits).toHaveBeenLastCalledWith(uri, {
+            kind: "precedenceTable",
+            ruleName: "expr",
+            primary: "INT",
+            operators,
+            position: range.start,
+        });
+
+        await expect(connection.request("antlr/getRefactoringEdits", {
+            uri,
+            request: {
+                kind: "precedenceTable",
+                ruleName: "expr",
+                primary: "INT",
+                operators: [{ operator: "PLUS", arity: "binary", associativity: "left", level: 1 }],
+            },
+        })).rejects.toThrow(LspError);
+
         await expect(connection.request("antlr/getRefactoringEdits", {
             uri,
             request: { kind: "unknown" },
@@ -1254,5 +1319,13 @@ describe("AntlrLanguageServer", () => {
         const leftRecursionPredicates = await connection.request("antlr/getLeftRecursionPredicates", { uri });
         expect(service.getLeftRecursionPredicates).toHaveBeenCalledWith(uri);
         expect(leftRecursionPredicates).toEqual([{ range, predicate: "precpred(_ctx, 3)" }]);
+
+        const table = await connection.request("antlr/getPrecedenceTable", { uri, position: range.start });
+        expect(service.getPrecedenceTable).toHaveBeenCalledWith(uri, range.start);
+        expect(table).toMatchObject({
+            ruleName: "expr",
+            primary: "INT",
+            directlyLeftRecursive: true,
+        });
     });
 });

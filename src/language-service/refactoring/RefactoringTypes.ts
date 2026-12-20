@@ -55,3 +55,46 @@ export interface IRuleDefinition {
     spec: ParserRuleContext;
     block: ParserRuleContext;
 }
+
+/** Classification of an alternative in a left-recursion analysis. */
+export type LeftRecursionAltKind = "primary" | "prefix" | "infix" | "postfix" | "unsupported";
+
+/** An element of a rule alternative with left-recursion details. */
+export interface ILeftRecursionElement {
+    info: IElementInfo;
+    isSelfReference: boolean;
+    referencesSelf: boolean;
+    hasSuffix: boolean;
+}
+
+/** Analyzed alternative of a parser rule. */
+export interface ILeftRecursionAlternative {
+    context: ParserRuleContext;
+    alternative: ParserRuleContext;
+    elements: ILeftRecursionElement[];
+    kind: LeftRecursionAltKind;
+    altNum: number;
+    precedence: number;
+    label?: string;
+    associativity: "left" | "right";
+    operatorText?: string;
+    text: string;
+}
+
+/** Analysis result for a parser rule with respect to left recursion. */
+export interface ILeftRecursionRuleInfo {
+    definition: IRuleDefinition;
+    alternatives: ILeftRecursionAlternative[];
+    directlyLeftRecursive: boolean;
+    indirectlyLeftRecursive: boolean;
+}
+
+/** A non-left-recursive loop rule (`operand (op operand)*`) that can be converted to left recursion. */
+export interface ILoopLevel {
+    definition: IRuleDefinition;
+    prefixText: string;
+    prefixRule?: string;
+    operatorTexts: string[];
+    associativity: "left" | "right";
+    label?: string;
+}

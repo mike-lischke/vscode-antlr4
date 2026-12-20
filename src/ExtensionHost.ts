@@ -14,9 +14,9 @@ import {
 
 import {
     DiagnosticSeverity as ServiceDiagnosticSeverity, IDiagnostic, IExtractRuleCommandArguments, IGenerationOptions,
-    IImprovementCommandArguments, IRange, IRuleAtPosition, RefactoringCommand,
+    IImprovementCommandArguments, IPosition, IRange, IRuleAtPosition, RefactoringCommand,
 } from "./language-service/api/index.js";
-import type { IParserGenerationSettings } from "./webview-scripts/types.js";
+import type { IParserGenerationSettings, IPrecedenceAssistantState } from "./webview-scripts/types.js";
 import { LocalAntlrLanguageService } from "./language-service/LocalAntlrLanguageService.js";
 import { DebugService } from "./backend/DebugService.js";
 import { GrammarBackend } from "./backend/GrammarBackend.js";
@@ -46,6 +46,7 @@ import { ImportsProvider } from "./frontend/ImportsProvider.js";
 import { ImprovementsProvider } from "./frontend/ImprovementsProvider.js";
 import { ModesProvider } from "./frontend/ModesProvider.js";
 import { NavigationHighlighter } from "./frontend/NavigationHighlighter.js";
+import { PrecedenceAssistantProvider } from "./frontend/webviews/PrecedenceAssistantProvider.js";
 import { ReferenceProvider } from "./frontend/ReferenceProvider.js";
 import { RefactoringActions } from "./frontend/RefactoringActions.js";
 import { RenameProvider } from "./frontend/RenameProvider.js";
@@ -87,6 +88,7 @@ export class ExtensionHost {
     private atnGraphProvider: ATNGraphProvider;
     private sentenceGenerationProvider: SentenceGenerationProvider;
     private parserGenerationProvider: ParserGenerationProvider;
+    private precedenceAssistantProvider: PrecedenceAssistantProvider;
 
     public constructor(context: ExtensionContext) {
         Log.setChannel(outputChannel);
@@ -134,6 +136,10 @@ export class ExtensionHost {
         context.subscriptions.push(window.registerWebviewViewProvider("antlr4.parserGeneration",
             this.parserGenerationProvider, { webviewOptions: { retainContextWhenHidden: true } }));
 
+        this.precedenceAssistantProvider = new PrecedenceAssistantProvider(this.service, context);
+        context.subscriptions.push(window.registerWebviewViewProvider("antlr4.precedenceAssistant",
+            this.precedenceAssistantProvider, { webviewOptions: { retainContextWhenHidden: true } }));
+
         this.registerEventHandlers(context);
         this.addProvidersAndCommands(context);
 
@@ -145,6 +151,7 @@ export class ExtensionHost {
         }
 
         this.parserGenerationProvider.updateForEditor(editor);
+        this.precedenceAssistantProvider.updateForEditor(editor);
 
         // Load cached ATN layouts for each open document.
         for (const document of workspace.textDocuments) {
@@ -203,6 +210,15 @@ export class ExtensionHost {
         }
     }
 
+    /**
+     * Returns the current state of the precedence assistant for integration tests.
+     *
+     * @returns The assistant state.
+     */
+    public getPrecedenceAssistantState(): IPrecedenceAssistantState {
+        return this.precedenceAssistantProvider.currentState;
+    }
+
     private addProvidersAndCommands(context: ExtensionContext): void {
         context.subscriptions.push(languages.registerHoverProvider(ExtensionHost.antlrSelector,
             new HoverProvider(this.service)));
@@ -238,6 +254,10 @@ export class ExtensionHost {
         context.subscriptions.push(commands.registerCommand(RefactoringCommand.ResetImprovements, () => {
             refactoringActions.resetImprovements();
         }));
+        context.subscriptions.push(commands.registerCommand(RefactoringCommand.ShowPrecedenceAssistant,
+            (args?: { uri?: string; position?: IPosition; }): Promise<void> => {
+                return this.showPrecedenceAssistant(args);
+            }));
 
         // The single RRD diagram command.
         context.subscriptions.push(commands.registerTextEditorCommand("antlr.rrd.singleRule",
@@ -321,6 +341,12 @@ export class ExtensionHost {
         }));
 
         context.subscriptions.push(this.service.onDidChangeAnalysis((event) => {
+            // Diagnostics are already published via onDidChangeDiagnostics. Model-dependent UI is refreshed
+            // only when the deferred model phase finished.
+            if (event.phase === "diagnostics") {
+                return;
+            }
+
             const document = workspace.textDocuments.find((candidate) => {
                 return candidate.uri.toString() === event.uri;
             });
@@ -355,6 +381,7 @@ export class ExtensionHost {
             if (FrontendUtils.isGrammarFile(document)) {
                 this.closeWebviews(document.uri);
                 this.parserGenerationProvider.documentClosed(document.uri);
+                this.precedenceAssistantProvider.documentClosed(document.uri);
                 this.service.didClose({ uri: document.uri.toString() });
                 this.diagnosticCollection.set(document.uri, []);
             }
@@ -373,6 +400,7 @@ export class ExtensionHost {
                 this.diagramProvider.update(event.textEditor);
                 this.atnGraphProvider.update(event.textEditor, false);
                 this.actionsProvider.update(event.textEditor);
+                this.precedenceAssistantProvider.updateForEditor(event.textEditor);
                 if (event.kind === TextEditorSelectionChangeKind.Command) {
                     void this.highlightOutlineSelection(event);
                 }
@@ -384,6 +412,7 @@ export class ExtensionHost {
                 void FrontendUtils.updateVsCodeContext(this.service, textEditor.document);
                 this.updateTreeProviders(textEditor.document);
                 this.parserGenerationProvider.updateForEditor(textEditor);
+                this.precedenceAssistantProvider.updateForEditor(textEditor);
                 if (FrontendUtils.isGrammarFile(textEditor.document)) {
                     this.restoreWebviews(textEditor.document.uri);
                 }
@@ -438,6 +467,32 @@ export class ExtensionHost {
         this.sentenceGenerationProvider.showWebview(textEditor.document.uri, {
             title: "Sentences: " + path.basename(textEditor.document.uri.fsPath),
         });
+    }
+
+    private async showPrecedenceAssistant(args?: { uri?: string; position?: IPosition; }): Promise<void> {
+        let document: TextDocument | undefined;
+        const requestedUri = args?.uri;
+        if (requestedUri) {
+            const uri = Uri.parse(requestedUri);
+            document = workspace.textDocuments.find((candidate) => {
+                return candidate.uri.toString() === uri.toString();
+            });
+            document ??= await workspace.openTextDocument(uri);
+            if (window.activeTextEditor?.document !== document) {
+                await window.showTextDocument(document, ViewColumn.Active, false);
+            }
+        } else {
+            document = window.activeTextEditor?.document;
+        }
+
+        if (!document || !FrontendUtils.isGrammarFile(document)) {
+            void window.showInformationMessage("Open a grammar file to edit its precedence table.");
+
+            return;
+        }
+
+        const position = args?.position ?? window.activeTextEditor?.selection.active ?? { line: 0, character: 0 };
+        await this.precedenceAssistantProvider.showForDocument(document, position);
     }
 
     /**

@@ -66,4 +66,5 @@ export enum RefactoringCommand {
     ExtractRule = "antlr.refactor.extractRule",
     ShowImprovements = "antlr.refactor.showImprovements",
     ResetImprovements = "antlr.refactor.resetImprovements",
+    ShowPrecedenceAssistant = "antlr.refactor.showPrecedenceAssistant",
 }

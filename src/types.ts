@@ -5,6 +5,7 @@
 
 import type { TreeItem } from "vscode";
 
+import type { IPrecedenceAssistantState } from "./webview-scripts/types.js";
 import { GrammarType, SymbolKind } from "./language-service/api/enums.js";
 
 export { CodeActionType, GrammarType, SymbolKind } from "./language-service/api/enums.js";
@@ -23,6 +24,13 @@ export interface IExtensionTestApi {
      * @returns The tree items provided for the view.
      */
     getTreeViewItems(viewId: string, parentLabel?: string): Promise<TreeItem[]>;
+
+    /**
+     * Returns the state currently displayed by the precedence assistant.
+     *
+     * @returns The assistant state.
+     */
+    getPrecedenceAssistantState(): IPrecedenceAssistantState;
 }
 
 /** Multiple symbol kinds can be involved in a symbol lookup. */
