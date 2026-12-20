@@ -168,6 +168,12 @@ export interface IInitializeResult {
 export interface IAntlrSettings {
     /** Location to import grammars from (relative to a grammar or absolute path). */
     importDir?: string;
+
+    /** Delay in milliseconds before the fast diagnostics analysis starts after an edit. */
+    diagnosticsDebounce?: number;
+
+    /** Delay in milliseconds before the deferred grammar model analysis starts after an edit. */
+    modelDebounce?: number;
 }
 
 /** State of an analysis run for a document. */

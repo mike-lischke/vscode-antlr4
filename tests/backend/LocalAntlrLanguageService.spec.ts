@@ -193,6 +193,43 @@ describe("LocalAntlrLanguageService", () => {
         }
     });
 
+    it("Applies configured analysis debounce delays", () => {
+        vi.useFakeTimers();
+        try {
+            service.configure({ diagnosticsDebounce: 40, modelDebounce: 120 });
+            const uri = openGrammar("tests/backend/test-data/configuredDebounce.g4",
+                "grammar configuredDebounce;\nstart: ID;\nID: [a-z]+;\nWS: [ \\t\\r\\n]+ -> skip;\n");
+            const events: IAnalysisChangedEvent[] = [];
+            const disposable = service.onDidChangeAnalysis((event) => {
+                events.push(event);
+            });
+
+            service.didChange({ uri, version: 2 }, [{
+                text: "grammar configuredDebounce;\nchanged: ID;\n"
+                    + "ID: [a-z]+;\nWS: [ \\t\\r\\n]+ -> skip;\n",
+            }]);
+
+            vi.advanceTimersByTime(39);
+            expect(events).toEqual([]);
+            vi.advanceTimersByTime(1);
+            expect(events.map((event) => {
+                return event.phase;
+            })).toEqual(["diagnostics"]);
+            vi.advanceTimersByTime(79);
+            expect(events.map((event) => {
+                return event.phase;
+            })).toEqual(["diagnostics"]);
+            vi.advanceTimersByTime(1);
+            expect(events.map((event) => {
+                return event.phase;
+            })).toEqual(["diagnostics", "model"]);
+
+            disposable.dispose();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it("Invalidates and reanalyzes dependent grammars when a dependency changes", async () => {
         vi.useFakeTimers();
         try {

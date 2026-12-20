@@ -83,6 +83,8 @@ export class LocalAntlrLanguageService implements IAntlrLanguageService {
     private readonly grammarBackend: IGrammarBackend | undefined;
     private baseDir: string;
     private importDir = "";
+    private diagnosticsDebounce = AnalysisScheduler.diagnosticsDebounce;
+    private modelDebounce = AnalysisScheduler.defaultDebounce;
     private disposed = false;
 
     public constructor(grammarBackend?: IGrammarBackend) {
@@ -167,17 +169,43 @@ export class LocalAntlrLanguageService implements IAntlrLanguageService {
     }
 
     public configure(settings: IAntlrSettings): void {
+        let reschedule = false;
+        let clearCaches = false;
         if (settings.importDir !== undefined) {
             const changed = settings.importDir !== this.importDir;
             this.importDir = settings.importDir;
             this.grammarBackend?.setImportDir(this.importDir);
 
             if (changed) {
-                this.diagnosticsScheduler.clear();
-                this.modelScheduler.clear();
-                for (const document of this.documentStore.all()) {
-                    this.scheduleAnalysis(document.uri, document.version);
-                }
+                clearCaches = true;
+                reschedule = true;
+            }
+        }
+
+        if (settings.diagnosticsDebounce !== undefined) {
+            const value = Math.max(0, settings.diagnosticsDebounce);
+            if (value !== this.diagnosticsDebounce) {
+                this.diagnosticsDebounce = value;
+                reschedule = true;
+            }
+        }
+
+        if (settings.modelDebounce !== undefined) {
+            const value = Math.max(0, settings.modelDebounce);
+            if (value !== this.modelDebounce) {
+                this.modelDebounce = value;
+                reschedule = true;
+            }
+        }
+
+        if (clearCaches) {
+            this.diagnosticsScheduler.clear();
+            this.modelScheduler.clear();
+        }
+
+        if (reschedule) {
+            for (const document of this.documentStore.all()) {
+                this.scheduleAnalysis(document.uri, document.version);
             }
         }
     }
@@ -711,8 +739,8 @@ export class LocalAntlrLanguageService implements IAntlrLanguageService {
 
     private scheduleAnalysis(uri: string, version?: number, fileName?: string): void {
         const job = this.createAnalysisJob(uri, version, fileName);
-        this.diagnosticsScheduler.schedule(job, AnalysisScheduler.diagnosticsDebounce);
-        this.modelScheduler.schedule(job, AnalysisScheduler.defaultDebounce);
+        this.diagnosticsScheduler.schedule(job, this.diagnosticsDebounce);
+        this.modelScheduler.schedule(job, this.modelDebounce);
     }
 
     private diagnosticsEntryFor(uri: string): IAnalysisEntry<IGrammarDiagnosticsAnalysis> | undefined {

@@ -17,6 +17,7 @@ import {
     IImprovementCommandArguments, IPosition, IRange, IRuleAtPosition, RefactoringCommand,
 } from "./language-service/api/index.js";
 import type { IParserGenerationSettings, IPrecedenceAssistantState } from "./webview-scripts/types.js";
+import { AnalysisScheduler } from "./language-service/analysis/AnalysisScheduler.js";
 import { LocalAntlrLanguageService } from "./language-service/LocalAntlrLanguageService.js";
 import { DebugService } from "./backend/DebugService.js";
 import { GrammarBackend } from "./backend/GrammarBackend.js";
@@ -100,6 +101,7 @@ export class ExtensionHost {
                 baseDir: context.extensionPath,
             },
         });
+        this.applyAnalysisSettings();
         this.debugService = new DebugService(context.extensionPath);
         this.dismissedImprovements = new DismissedImprovements(context);
         context.subscriptions.push(this.navigationHighlighter);
@@ -425,12 +427,25 @@ export class ExtensionHost {
                 Log.updateLogLevel(level);
             }
 
+            if (event.affectsConfiguration("antlr4.analysis")) {
+                this.applyAnalysisSettings();
+            }
+
             if (event.affectsConfiguration("antlr4.referencesCodeLens")
                 || event.affectsConfiguration("antlr4.improvementsCodeLens")
                 || event.affectsConfiguration("antlr4.leftRecursionPredicatesCodeLens")) {
                 this.codeLensProvider.refresh();
             }
         }));
+    }
+
+    private applyAnalysisSettings(): void {
+        const configuration = workspace.getConfiguration("antlr4.analysis");
+        this.service.configure({
+            diagnosticsDebounce: configuration.get<number>("diagnosticsDebounce",
+                AnalysisScheduler.diagnosticsDebounce),
+            modelDebounce: configuration.get<number>("modelDebounce", AnalysisScheduler.defaultDebounce),
+        });
     }
 
     private async ruleAtCursor(textEditor: TextEditor): Promise<IRuleAtPosition | undefined> {

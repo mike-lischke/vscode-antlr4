@@ -1090,9 +1090,23 @@ export class AntlrLanguageServer {
             ?? AntlrLanguageServer.optionalRecord(settings.antlr4, context);
         const antlrSettings = nested ?? settings;
         const importDir = AntlrLanguageServer.optionalString(antlrSettings.importDir, context);
-        if (importDir !== undefined) {
-            this.service.configure({ importDir });
+        const diagnosticsDebounce = AntlrLanguageServer.optionalNumber(antlrSettings.diagnosticsDebounce, context);
+        const modelDebounce = AntlrLanguageServer.optionalNumber(antlrSettings.modelDebounce, context);
+        if (importDir === undefined && diagnosticsDebounce === undefined && modelDebounce === undefined) {
+            return;
         }
+
+        const serviceSettings: { importDir?: string; diagnosticsDebounce?: number; modelDebounce?: number; } = {};
+        if (importDir !== undefined) {
+            serviceSettings.importDir = importDir;
+        }
+        if (diagnosticsDebounce !== undefined) {
+            serviceSettings.diagnosticsDebounce = diagnosticsDebounce;
+        }
+        if (modelDebounce !== undefined) {
+            serviceSettings.modelDebounce = modelDebounce;
+        }
+        this.service.configure(serviceSettings);
     }
 
     private async documentSymbols(params: unknown): Promise<LspDocumentSymbol[]> {

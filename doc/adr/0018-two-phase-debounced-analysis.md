@@ -16,7 +16,8 @@ actions) are only needed by model-dependent features and can lag slightly behind
 - The deferred model stage runs after the normal debounce, builds the grammar model from the grammar objects already
   produced by the diagnostics stage (`AntlrNgAnalyzer.buildModels`) and emits `phase: "model"`.
 
-The service keeps the last complete model available while an open document is being edited. Getters such as
+The delays are exposed as `antlr4.analysis.diagnosticsDebounce` and `antlr4.analysis.modelDebounce`. The service
+keeps the last complete model available while an open document is being edited. Getters such as
 `getRuleAtPosition`, `getGrammarInfo`, `getActions`, `getDiagnostics` and `getAnalysisSnapshot` return the cached result
 immediately instead of forcing a synchronous analysis. Only a document without any cached result is analyzed on
 demand. Editing resets both pending timers, so keystrokes within the debounce windows never run the model stage. The

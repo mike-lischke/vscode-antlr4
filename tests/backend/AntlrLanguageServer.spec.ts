@@ -458,10 +458,17 @@ describe("AntlrLanguageServer", () => {
             settings: { antlr4: { importDir: "from-antlr4" } },
         });
         await connection.notify("workspace/didChangeConfiguration", {});
-        expect(service.configure).toHaveBeenCalledTimes(3);
+        await connection.notify("workspace/didChangeConfiguration", {
+            settings: { antlr4: { diagnosticsDebounce: 50, modelDebounce: 200 } },
+        });
+        expect(service.configure).toHaveBeenCalledTimes(4);
         expect(service.configure).toHaveBeenNthCalledWith(1, { importDir: "from-antlr" });
         expect(service.configure).toHaveBeenNthCalledWith(2, { importDir: "direct" });
         expect(service.configure).toHaveBeenNthCalledWith(3, { importDir: "from-antlr4" });
+        expect(service.configure).toHaveBeenNthCalledWith(4, {
+            diagnosticsDebounce: 50,
+            modelDebounce: 200,
+        });
 
         expect(await connection.request("shutdown")).toBeNull();
         await connection.notify("exit");

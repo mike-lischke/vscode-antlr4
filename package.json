@@ -86,17 +86,31 @@
                 "antlr4.referencesCodeLens.enabled": {
                     "type": "boolean",
                     "default": false,
-                    "description": "Enable/disable the references code lens"
+                    "description": "Enable/disable code lenses that show reference counts for grammar rules and tokens"
                 },
                 "antlr4.improvementsCodeLens.enabled": {
                     "type": "boolean",
                     "default": true,
-                    "description": "Enable/disable code lenses that point out improvements for grammar blocks"
+                    "description": "Enable/disable code lenses that point out improvements for grammar blocks and rules"
                 },
                 "antlr4.leftRecursionPredicatesCodeLens.enabled": {
                     "type": "boolean",
                     "default": true,
-                    "description": "Enable/disable code lenses that show the precedence predicates generated for alternatives of left-recursive rules"
+                    "description": "Enable/disable code lenses that show the precpred precedence predicates generated for alternatives of left-recursive rules"
+                },
+                "antlr4.analysis.diagnosticsDebounce": {
+                    "type": "number",
+                    "default": 100,
+                    "minimum": 0,
+                    "maximum": 5000,
+                    "description": "Delay in milliseconds before grammar diagnostics are refreshed after an edit. Shorter values show errors sooner; longer values reduce work while typing."
+                },
+                "antlr4.analysis.modelDebounce": {
+                    "type": "number",
+                    "default": 300,
+                    "minimum": 0,
+                    "maximum": 10000,
+                    "description": "Delay in milliseconds before the full grammar model (symbols, actions and interpreter data) is refreshed after an edit."
                 },
                 "antlr4.customCSS": {
                     "type": "array",
@@ -114,7 +128,7 @@
                 "antlr4.rrd.stripNamePart": {
                     "type": "string",
                     "default": "",
-                    "description": "Regular expression that is matched against rules names, to filter out parts of the name that should not be shown in the diagram"
+                    "description": "Regular expression that is matched against rule names, to filter out parts of the name that should not be shown in the diagram"
                 },
                 "antlr4.rrd.wrapAfter": {
                     "type": "number",
@@ -130,6 +144,11 @@
                     "type": "number",
                     "default": 3,
                     "description": "Highest number of labels displayed on a transition in an ATN graph"
+                },
+                "antlr4.parse-tree.saveDir": {
+                    "type": "string",
+                    "default": "",
+                    "description": "Default export target folder for parse tree SVG files"
                 },
                 "antlr4.format": {
                     "type": "object",
@@ -330,11 +349,17 @@
                     "default": "none",
                     "enum": [
                         "none",
+                        "error",
+                        "warn",
+                        "info",
                         "debug"
                     ],
                     "enumDescriptions": [
                         "No logging",
-                        "Log debug messages"
+                        "Log errors only",
+                        "Log warnings and errors",
+                        "Log informational messages, warnings and errors",
+                        "Log debug messages and everything above"
                     ]
                 }
             }
