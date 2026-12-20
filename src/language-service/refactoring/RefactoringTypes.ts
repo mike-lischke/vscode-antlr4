@@ -15,6 +15,38 @@ export interface IRefactoringContext {
     tree: ParserRuleContext;
 }
 
+/** Access to grammar files needed by refactorings that read imports or create additional files. */
+export interface IRefactoringFileLoader {
+    /**
+     * Reads the text of a grammar document.
+     *
+     * @param uri The document URI.
+     *
+     * @returns The document text, or undefined if the document is not available.
+     */
+    read(uri: string): string | undefined;
+
+    /**
+     * Checks if a grammar document or file exists.
+     *
+     * @param uri The document URI.
+     *
+     * @returns True if the document or file exists.
+     */
+    exists(uri: string): boolean;
+
+    /**
+     * Resolves a grammar document referenced by another grammar.
+     *
+     * @param importerUri The URI of the grammar containing the reference.
+     * @param reference The referenced grammar name or file path.
+     * @param isPath True when the reference is a quoted file path instead of a grammar name.
+     *
+     * @returns The URI of the resolved grammar, or undefined if it cannot be found.
+     */
+    resolveGrammar(importerUri: string, reference: string, isPath: boolean): string | undefined;
+}
+
 /** A text change expressed in character offsets. */
 export interface IOffsetEdit {
     start: number;

@@ -64,7 +64,11 @@ export enum CodeActionKind {
 /** Command identifiers used by code actions that need client-side interaction. */
 export enum RefactoringCommand {
     ExtractRule = "antlr.refactor.extractRule",
+    ExtractRulesToGrammar = "antlr.refactor.extractRulesToGrammar",
     ShowImprovements = "antlr.refactor.showImprovements",
     ResetImprovements = "antlr.refactor.resetImprovements",
     ShowPrecedenceAssistant = "antlr.refactor.showPrecedenceAssistant",
+    SplitGrammar = "antlr.refactor.splitGrammar",
+    CombineGrammar = "antlr.refactor.combineGrammar",
+    InlineImports = "antlr.refactor.inlineImports",
 }

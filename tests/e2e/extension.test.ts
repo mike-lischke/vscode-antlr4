@@ -78,9 +78,53 @@ describe("antlr-ng extension integration", () => {
             "antlr.atn.singleRule",
             "antlr.tools.generateSentences",
             "antlr.refactor.showPrecedenceAssistant",
+            "antlr.refactor.splitGrammar",
+            "antlr.refactor.combineGrammar",
+            "antlr.refactor.inlineImports",
+            "antlr.refactor.extractRulesToGrammar",
         ]) {
             assert.ok(commands.includes(command), `Expected command ${command} to be registered`);
         }
+    });
+
+    it("Splits and recombines a grammar through the refactoring commands", async () => {
+        const grammarPath = E2eUtils.createGrammarFile("SplitE2e", [
+            "grammar SplitE2e;",
+            "start: 'a' ID;",
+            "ID: [a-z]+;",
+            "WS: [ \\t\\r\\n]+ -> skip;",
+            "",
+        ]);
+        const lexerPath = E2eUtils.fixturePath(".e2e-tmp", "SplitE2eLexer.g4");
+        const parserPath = E2eUtils.fixturePath(".e2e-tmp", "SplitE2eParser.g4");
+        await E2eUtils.openResource(vscode.Uri.file(grammarPath));
+
+        await vscode.commands.executeCommand("antlr.refactor.splitGrammar");
+        await E2eUtils.waitFor("split grammar files", () => {
+            return fs.existsSync(lexerPath) && fs.existsSync(parserPath);
+        }, (exists) => {
+            return exists;
+        });
+        assert.strictEqual(fs.existsSync(grammarPath), true);
+        assert.ok(fs.readFileSync(lexerPath, "utf8").includes("lexer grammar SplitE2eLexer;"));
+        assert.ok(fs.readFileSync(parserPath, "utf8").includes("parser grammar SplitE2eParser;"));
+        const splitActiveDocument = vscode.window.activeTextEditor?.document.uri.fsPath;
+        assert.strictEqual(splitActiveDocument, parserPath);
+
+        await E2eUtils.openResource(vscode.Uri.file(parserPath));
+        await vscode.commands.executeCommand("antlr.refactor.combineGrammar");
+        const combinedPath = E2eUtils.fixturePath(".e2e-tmp", "SplitE2e_2.g4");
+        await E2eUtils.waitFor("combined grammar file", () => {
+            return fs.existsSync(combinedPath);
+        }, (exists) => {
+            return exists;
+        });
+        assert.strictEqual(fs.existsSync(grammarPath), true);
+        assert.strictEqual(fs.existsSync(lexerPath), true);
+        assert.strictEqual(fs.existsSync(parserPath), true);
+        assert.ok(fs.readFileSync(combinedPath, "utf8").includes("grammar SplitE2e_2;"));
+        const combinedActiveDocument = vscode.window.activeTextEditor?.document.uri.fsPath;
+        assert.strictEqual(combinedActiveDocument, combinedPath);
     });
 
     it("Reports antlr-ng diagnostics for a broken grammar", async () => {

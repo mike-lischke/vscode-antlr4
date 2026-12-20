@@ -10,14 +10,14 @@ import type { IAntlrLanguageService } from "../api/IAntlrLanguageService.js";
 import { CodeActionType, SymbolKind } from "../api/enums.js";
 import { DiagnosticSeverity } from "../api/types.js";
 import type {
-    ICodeAction, ICodeActionContext, ICompletionItem, ICancellationToken, IDiagnostic, IDiagnosticsChangedEvent,
-    IExtractRuleRequest, IFormattingOptions, IGenerationOptions, IGenerationResult, IImprovement,
-    IInitializationOptions, IInitializeParams, IInlineRuleRequest, ILeftRecursionConversionRequest,
-    ILeftRecursionPredicate, ILexTestResult, IParseTestResult, IPosition, IPrecedenceOperator, IPrecedenceTable,
-    IPrecedenceTableRequest,
+    ICodeAction, ICodeActionContext, ICombineGrammarRequest, ICompletionItem, ICancellationToken, IDiagnostic,
+    IDiagnosticsChangedEvent, IExtractRuleRequest, IExtractRulesToGrammarRequest, IFormattingOptions,
+    IGenerationOptions, IGenerationResult, IImprovement, IInitializationOptions, IInitializeParams,
+    IInlineRuleRequest, ILeftRecursionConversionRequest, ILeftRecursionPredicate, ILexTestResult, IParseTestResult,
+    IPosition, IPrecedenceOperator, IPrecedenceTable, IPrecedenceTableRequest,
     IProgressReporter, IRefactoringRequest, IRefactoringResult, IRailroadDiagramOptions, IRailroadDiagramResult,
-    IRange, IRuleAtPosition, IRuleMappings, ISentenceGenerationOptions, ISymbolInfo, ITextDocumentContentChange,
-    IWorkspaceEdit,
+    IRange, IRuleAtPosition, IRuleMappings, ISentenceGenerationOptions, ISplitGrammarRequest, ISymbolInfo,
+    ITextDocumentContentChange, IWorkspaceEdit,
 } from "../api/types.js";
 import { LspConnection } from "./LspConnection.js";
 import { LspError } from "./LspError.js";
@@ -612,7 +612,16 @@ export class AntlrLanguageServer {
             changes[uri] = AntlrLanguageServer.mapTextEdits(edits);
         }
 
-        return { changes };
+        const result: LspWorkspaceEdit = { changes };
+        if (edit.creates !== undefined) {
+            result.creates = { ...edit.creates };
+        }
+
+        if (edit.deletes !== undefined) {
+            result.deletes = [...edit.deletes];
+        }
+
+        return result;
     }
 
     private static mapCodeAction(action: ICodeAction): LspCodeAction {
@@ -780,6 +789,82 @@ export class AntlrLanguageServer {
                 }
 
                 return tableRequest;
+            }
+
+            case "splitGrammar": {
+                const splitRequest: ISplitGrammarRequest = { kind };
+                const lexerName = AntlrLanguageServer.optionalString(record.lexerName, context);
+                if (lexerName !== undefined) {
+                    splitRequest.lexerName = lexerName;
+                }
+
+                const parserName = AntlrLanguageServer.optionalString(record.parserName, context);
+                if (parserName !== undefined) {
+                    splitRequest.parserName = parserName;
+                }
+
+                const literals = AntlrLanguageServer.optionalRecord(record.literalTokenNames, context);
+                if (literals !== undefined) {
+                    const literalTokenNames: Record<string, string> = {};
+                    for (const [literal, name] of Object.entries(literals)) {
+                        literalTokenNames[literal] = AntlrLanguageServer.requiredString(name, context);
+                    }
+
+                    splitRequest.literalTokenNames = literalTokenNames;
+                }
+
+                return splitRequest;
+            }
+
+            case "combineGrammar": {
+                const combineRequest: ICombineGrammarRequest = { kind };
+                const lexerUri = AntlrLanguageServer.optionalString(record.lexerUri, context);
+                if (lexerUri !== undefined) {
+                    combineRequest.lexerUri = lexerUri;
+                }
+
+                const parserUri = AntlrLanguageServer.optionalString(record.parserUri, context);
+                if (parserUri !== undefined) {
+                    combineRequest.parserUri = parserUri;
+                }
+
+                const name = AntlrLanguageServer.optionalString(record.name, context);
+                if (name !== undefined) {
+                    combineRequest.name = name;
+                }
+
+                return combineRequest;
+            }
+
+            case "inlineImports": {
+                return { kind };
+            }
+
+            case "extractRulesToGrammar": {
+                const rules = AntlrLanguageServer.array(
+                    AntlrLanguageServer.requiredField(record, "rules", context),
+                    context,
+                ).map((entry) => {
+                    return AntlrLanguageServer.requiredString(entry, context);
+                });
+                const extractRequest: IExtractRulesToGrammarRequest = {
+                    kind,
+                    rules,
+                    grammarName: AntlrLanguageServer.requiredString(
+                        AntlrLanguageServer.requiredField(record, "grammarName", context),
+                        context,
+                    ),
+                };
+                const grammarType = AntlrLanguageServer.optionalString(record.grammarType, context);
+                if (grammarType !== undefined) {
+                    if (grammarType !== "parser" && grammarType !== "lexer" && grammarType !== "combined") {
+                        throw new LspError(-32602, `Unknown grammar type for ${context}.`);
+                    }
+
+                    extractRequest.grammarType = grammarType;
+                }
+
+                return extractRequest;
             }
 
             default: {
@@ -1219,11 +1304,20 @@ export class AntlrLanguageServer {
             context,
         );
         const result = await this.service.getRefactoringEdits(uri, request);
+        const mapped: IRefactoringResult = {};
         if (result.edit) {
-            return { edit: AntlrLanguageServer.mapWorkspaceEdit(result.edit) };
+            mapped.edit = AntlrLanguageServer.mapWorkspaceEdit(result.edit);
         }
 
-        return result.reason !== undefined ? { reason: result.reason } : {};
+        if (result.reason !== undefined) {
+            mapped.reason = result.reason;
+        }
+
+        if (result.warnings !== undefined) {
+            mapped.warnings = [...result.warnings];
+        }
+
+        return mapped;
     }
 
     private async leftRecursionPredicates(params: unknown): Promise<ILeftRecursionPredicate[]> {

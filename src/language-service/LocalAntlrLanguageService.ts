@@ -33,6 +33,7 @@ import type {
 } from "./local/GrammarBackend.js";
 import { GrammarRefactorer } from "./refactoring/GrammarRefactorer.js";
 import type { IRefactoringOptions } from "./refactoring/GrammarRefactorer.js";
+import type { IRefactoringFileLoader } from "./refactoring/RefactoringTypes.js";
 import { EventEmitter } from "./workspace/EventEmitter.js";
 import { DocumentStore } from "./workspace/DocumentStore.js";
 import { positionAt, rangeOffset } from "./workspace/ls-utilities.js";
@@ -532,7 +533,9 @@ export class LocalAntlrLanguageService implements IAntlrLanguageService {
             return Promise.resolve({ reason: "The grammar document is not available." });
         }
 
-        const options: IRefactoringOptions = {};
+        const options: IRefactoringOptions = {
+            fileLoader: this.createRefactoringFileLoader(),
+        };
         if (this.hasExternalDependents(uri)) {
             options.keepRule = true;
         }
@@ -1211,6 +1214,46 @@ export class LocalAntlrLanguageService implements IAntlrLanguageService {
 
     private documentText(uri: string): string | undefined {
         return this.documentStore.get(uri)?.text ?? this.readFile(this.pathFor(uri));
+    }
+
+    private createRefactoringFileLoader(): IRefactoringFileLoader {
+        return {
+            read: (uri) => {
+                return this.documentText(uri);
+            },
+            exists: (uri) => {
+                return this.documentStore.has(uri) || fs.existsSync(this.pathFor(uri));
+            },
+            resolveGrammar: (importerUri, reference, isPath) => {
+                return this.resolveGrammarFile(importerUri, reference, isPath);
+            },
+        };
+    }
+
+    private resolveGrammarFile(importerUri: string, reference: string, isPath: boolean): string | undefined {
+        const importerPath = this.pathFor(importerUri);
+        const importerDirectory = path.dirname(importerPath);
+        const libDirectory = this.importDir.length > 0 ? path.resolve(this.baseDir, this.importDir) : this.baseDir;
+        const candidates: string[] = [];
+        if (isPath) {
+            candidates.push(path.isAbsolute(reference) ? reference : path.resolve(importerDirectory, reference));
+        } else {
+            candidates.push(
+                path.resolve(importerDirectory, `${reference}.g4`),
+                path.resolve(importerDirectory, `${reference}.g`),
+                path.resolve(libDirectory, `${reference}.g4`),
+                path.resolve(libDirectory, `${reference}.g`),
+            );
+        }
+
+        for (const candidate of candidates) {
+            const uri = pathToFileURL(candidate).toString();
+            if (this.documentStore.has(uri) || fs.existsSync(candidate)) {
+                return uri;
+            }
+        }
+
+        return undefined;
     }
 
     private hasExternalDependents(uri: string): boolean {

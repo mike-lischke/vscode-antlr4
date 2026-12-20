@@ -97,6 +97,8 @@ export interface LspTextEdit {
 
 export interface LspWorkspaceEdit {
     changes: Record<string, LspTextEdit[]>;
+    creates?: Record<string, string>;
+    deletes?: string[];
 }
 
 export interface LspDocumentSymbol {

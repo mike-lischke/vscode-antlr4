@@ -4,16 +4,17 @@
  */
 
 import {
-    commands, QuickPickItem, ThemeIcon, Uri, window, workspace,
+    commands, QuickPickItem, TextDocument, ThemeIcon, Uri, window, workspace,
 } from "vscode";
 
+import { GrammarType } from "../language-service/api/index.js";
 import type {
-    IAntlrLanguageService, IExtractRuleCommandArguments, IImprovement, IImprovementCommandArguments, IRange,
-    IRefactoringResult,
+    IAntlrLanguageService, IExtractRuleCommandArguments, IImprovement, IImprovementCommandArguments, IPosition,
+    IRange, IRefactoringResult, IWorkspaceEdit,
 } from "../language-service/api/index.js";
 import { DismissedImprovements } from "./DismissedImprovements.js";
 import { FrontendUtils } from "./FrontendUtils.js";
-import { toVSCodeWorkspaceEdit } from "./frontend-utilities.js";
+import { toServiceRange, toVSCodeWorkspaceEdit } from "./frontend-utilities.js";
 
 interface IImprovementQuickPickItem extends QuickPickItem {
     improvement: IImprovement;
@@ -53,6 +54,20 @@ export class RefactoringActions {
             && left.start.character === right.start.character
             && left.end.line === right.end.line
             && left.end.character === right.end.character;
+    }
+
+    private static comparePositions(left: IPosition, right: IPosition): number {
+        return left.line - right.line || left.character - right.character;
+    }
+
+    private static rangeContains(range: IRange, position: IPosition): boolean {
+        return RefactoringActions.comparePositions(position, range.start) >= 0
+            && RefactoringActions.comparePositions(position, range.end) <= 0;
+    }
+
+    private static rangesOverlap(left: IRange, right: IRange): boolean {
+        return RefactoringActions.comparePositions(left.start, right.end) < 0
+            && RefactoringActions.comparePositions(right.start, left.end) < 0;
     }
 
     /**
@@ -108,6 +123,161 @@ export class RefactoringActions {
             replaceIdentical,
         });
 
+        await this.applyResult(result);
+    }
+
+    /**
+     * Splits the active combined grammar into a lexer and a parser grammar.
+     */
+    public async splitGrammar(): Promise<void> {
+        const document = this.activeGrammarDocument();
+        if (!document) {
+            return;
+        }
+
+        const result = await this.service.getRefactoringEdits(document.uri.toString(), {
+            kind: "splitGrammar",
+        });
+        await this.applyResult(result);
+    }
+
+    /**
+     * Combines the active parser grammar with its lexer grammar, or the active lexer grammar with a selected parser
+     * grammar.
+     */
+    public async combineGrammar(): Promise<void> {
+        const document = this.activeGrammarDocument();
+        if (!document) {
+            return;
+        }
+
+        const uri = document.uri.toString();
+        const info = await this.service.getGrammarInfo(uri);
+        if (info.type === GrammarType.Lexer) {
+            const selection = await window.showOpenDialog({
+                canSelectMany: false,
+                filters: { "ANTLR Grammar": ["g4", "g"] },
+                openLabel: "Select Parser Grammar",
+            });
+            if (!selection || selection.length === 0) {
+                return;
+            }
+
+            const result = await this.service.getRefactoringEdits(uri, {
+                kind: "combineGrammar",
+                parserUri: selection[0].toString(),
+            });
+            await this.applyResult(result);
+
+            return;
+        }
+
+        const result = await this.service.getRefactoringEdits(uri, {
+            kind: "combineGrammar",
+        });
+        if (result.reason?.includes("tokenVocab") || result.reason?.includes("Cannot find the lexer grammar")) {
+            const selection = await window.showOpenDialog({
+                canSelectMany: false,
+                filters: { "ANTLR Grammar": ["g4", "g"] },
+                openLabel: "Select Lexer Grammar",
+            });
+            if (selection && selection.length > 0) {
+                const combined = await this.service.getRefactoringEdits(uri, {
+                    kind: "combineGrammar",
+                    lexerUri: selection[0].toString(),
+                });
+                await this.applyResult(combined);
+
+                return;
+            }
+        }
+
+        await this.applyResult(result);
+    }
+
+    /**
+     * Inlines all imports of the active grammar recursively.
+     */
+    public async inlineImports(): Promise<void> {
+        const document = this.activeGrammarDocument();
+        if (!document) {
+            return;
+        }
+
+        const result = await this.service.getRefactoringEdits(document.uri.toString(), {
+            kind: "inlineImports",
+        });
+        await this.applyResult(result);
+    }
+
+    /**
+     * Moves the rules at the active selection (or cursor) into a new imported grammar.
+     */
+    public async extractRulesToGrammar(): Promise<void> {
+        const editor = window.activeTextEditor;
+        if (!editor || !FrontendUtils.isGrammarFile(editor.document)) {
+            void window.showInformationMessage("Open a grammar file to extract rules.");
+
+            return;
+        }
+
+        const uri = editor.document.uri.toString();
+        const info = await this.service.getGrammarInfo(uri);
+        const selectedRanges = editor.selections.map((selection) => {
+            return toServiceRange(selection);
+        });
+        const selectedNames = new Set<string>();
+        for (const rule of info.rules) {
+            const definition = rule.definition;
+            if (!definition) {
+                continue;
+            }
+
+            const intersects = selectedRanges.some((range) => {
+                const isEmpty = range.start.line === range.end.line
+                    && range.start.character === range.end.character;
+                if (isEmpty) {
+                    return RefactoringActions.rangeContains(definition.range, range.start);
+                }
+
+                return RefactoringActions.rangesOverlap(definition.range, range);
+            });
+            if (intersects) {
+                selectedNames.add(rule.name);
+            }
+        }
+
+        if (selectedNames.size === 0) {
+            void window.showInformationMessage("Place the cursor in a rule or select rules to move.");
+
+            return;
+        }
+
+        const rules = info.rules.filter((rule) => {
+            return selectedNames.has(rule.name);
+        }).map((rule) => {
+            return rule.name;
+        });
+        const grammarName = await window.showInputBox({
+            prompt: "Name of the new grammar",
+            value: `${info.name}Common`,
+            validateInput: (value) => {
+                if (!RefactoringActions.identifierPattern.test(value)) {
+                    return "The grammar name must start with a letter and may contain letters, digits and underscores.";
+                }
+
+                return undefined;
+            },
+        });
+        if (grammarName === undefined) {
+            return;
+        }
+
+        const result = await this.service.getRefactoringEdits(uri, {
+            kind: "extractRulesToGrammar",
+            rules,
+            grammarName,
+        });
         await this.applyResult(result);
     }
 
@@ -190,23 +360,49 @@ export class RefactoringActions {
         void window.showInformationMessage("Dismissed improvements have been reset.");
     }
 
+    private activeGrammarDocument(): TextDocument | undefined {
+        const document = window.activeTextEditor?.document;
+        if (!document || !FrontendUtils.isGrammarFile(document)) {
+            void window.showInformationMessage("Open a grammar file to run this refactoring.");
+
+            return undefined;
+        }
+
+        return document;
+    }
+
     private async applyImprovement(improvement: IImprovement): Promise<void> {
         if (improvement.command) {
             await commands.executeCommand(improvement.command.command, ...(improvement.command.arguments ?? []));
         } else if (improvement.edit) {
-            await workspace.applyEdit(toVSCodeWorkspaceEdit(improvement.edit), { isRefactoring: true });
+            await this.applyWorkspaceEdit(improvement.edit);
         }
     }
 
     private async applyResult(result: IRefactoringResult): Promise<void> {
         if (result.reason) {
-            void window.showWarningMessage(result.reason);
+            void window.showErrorMessage(result.reason);
 
             return;
         }
 
+        if (result.warnings && result.warnings.length > 0) {
+            void window.showWarningMessage(result.warnings.join(" "));
+        }
+
         if (result.edit) {
-            await workspace.applyEdit(toVSCodeWorkspaceEdit(result.edit), { isRefactoring: true });
+            await this.applyWorkspaceEdit(result.edit);
+        }
+    }
+
+    private async applyWorkspaceEdit(edit: IWorkspaceEdit): Promise<void> {
+        const applied = await workspace.applyEdit(toVSCodeWorkspaceEdit(edit), { isRefactoring: true });
+        if (!applied) {
+            return;
+        }
+
+        for (const uri of Object.keys(edit.creates ?? {})) {
+            await window.showTextDocument(Uri.parse(uri), { preview: false });
         }
     }
 }

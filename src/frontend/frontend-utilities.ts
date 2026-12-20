@@ -47,5 +47,17 @@ export const toVSCodeWorkspaceEdit = (edit: IWorkspaceEdit): WorkspaceEdit => {
         }
     }
 
+    for (const [uri, text] of Object.entries(edit.creates ?? {})) {
+        const target = Uri.parse(uri);
+        result.createFile(target);
+        if (text.length > 0) {
+            result.replace(target, new Range(0, 0, 0, 0), text);
+        }
+    }
+
+    for (const uri of edit.deletes ?? []) {
+        result.deleteFile(Uri.parse(uri), { ignoreIfNotExists: true });
+    }
+
     return result;
 };

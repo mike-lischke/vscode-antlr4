@@ -219,9 +219,15 @@ export interface ITextEdit {
     newText: string;
 }
 
-/** A set of edits grouped by document URI. */
+/** A set of edits grouped by document URI, optionally creating and deleting whole files. */
 export interface IWorkspaceEdit {
     changes: Record<string, ITextEdit[]>;
+
+    /** New files to create, mapped from document URI to the initial file content. */
+    creates?: Record<string, string>;
+
+    /** URIs of files to delete after applying the edits. */
+    deletes?: string[];
 }
 
 /** A command invocation attached to a code action. */
@@ -326,13 +332,68 @@ export interface IPrecedenceTableRequest {
     position?: IPosition;
 }
 
-export type IRefactoringRequest = IExtractRuleRequest | IInlineRuleRequest | ILeftFactorRequest
-    | ILeftRecursionConversionRequest | IPrecedenceTableRequest;
+/** Request to split a combined grammar into separate lexer and parser grammars. */
+export interface ISplitGrammarRequest {
+    kind: "splitGrammar";
 
-/** Result of a refactoring request: either the edits to apply or the reason for a refusal. */
+    /** Name of the generated lexer grammar. Defaults to `<grammar name>Lexer`. */
+    lexerName?: string;
+
+    /** Name of the generated parser grammar. Defaults to `<grammar name>Parser`. */
+    parserName?: string;
+
+    /**
+     * Token names for implicit string literal tokens, keyed by the literal as written in the grammar (for example
+     * `'+'` or `+`). Unspecified or invalid names are derived from the literal.
+     */
+    literalTokenNames?: Record<string, string>;
+}
+
+/** Request to combine a lexer and a parser grammar into a single combined grammar. */
+export interface ICombineGrammarRequest {
+    kind: "combineGrammar";
+
+    /** URI of the lexer grammar. Defaults to the grammar referenced by the parser's `tokenVocab` option. */
+    lexerUri?: string;
+
+    /** URI of the parser grammar. Required when the source document is a lexer grammar. */
+    parserUri?: string;
+
+    /** Name of the combined grammar. Derived from the parser and lexer grammar names by default. */
+    name?: string;
+}
+
+/** Request to inline all grammar imports recursively. */
+export interface IInlineImportsRequest {
+    kind: "inlineImports";
+}
+
+/** Request to move rules from the current grammar into a new imported grammar. */
+export interface IExtractRulesToGrammarRequest {
+    kind: "extractRulesToGrammar";
+
+    /** Names of the rules to move. */
+    rules: string[];
+
+    /** Name of the new grammar and its file (without extension). */
+    grammarName: string;
+
+    /** Grammar type of the new grammar. Derived from the moved rules by default. */
+    grammarType?: "parser" | "lexer" | "combined";
+}
+
+export type IRefactoringRequest = IExtractRuleRequest | IInlineRuleRequest | ILeftFactorRequest
+    | ILeftRecursionConversionRequest | IPrecedenceTableRequest | ISplitGrammarRequest | ICombineGrammarRequest
+    | IInlineImportsRequest | IExtractRulesToGrammarRequest;
+
+/**
+ * Result of a refactoring request: either the edits to apply or the reason for a refusal. A successful result can
+ * carry warnings about semantics that could not be preserved.
+ */
 export interface IRefactoringResult {
     edit?: IWorkspaceEdit;
     reason?: string;
+    warnings?: string[];
 }
 
 /** Arguments for the interactive extract-rule command. */

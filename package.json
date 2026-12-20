@@ -401,6 +401,26 @@
                 "title": "Show Precedence Assistant",
                 "category": "antlr-ng",
                 "icon": "$(list-tree)"
+            },
+            {
+                "command": "antlr.refactor.splitGrammar",
+                "title": "Split Grammar into Lexer and Parser",
+                "category": "antlr-ng"
+            },
+            {
+                "command": "antlr.refactor.combineGrammar",
+                "title": "Combine Lexer and Parser Grammars",
+                "category": "antlr-ng"
+            },
+            {
+                "command": "antlr.refactor.inlineImports",
+                "title": "Inline Grammar Imports",
+                "category": "antlr-ng"
+            },
+            {
+                "command": "antlr.refactor.extractRulesToGrammar",
+                "title": "Extract Rules to Imported Grammar",
+                "category": "antlr-ng"
             }
         ],
         "submenus": [
@@ -479,6 +499,26 @@
                     "command": "antlr.refactor.showPrecedenceAssistant",
                     "when": "resourceLangId == antlr",
                     "group": "4_refactor@1"
+                },
+                {
+                    "command": "antlr.refactor.extractRulesToGrammar",
+                    "when": "resourceLangId == antlr",
+                    "group": "4_refactor@2"
+                },
+                {
+                    "command": "antlr.refactor.splitGrammar",
+                    "when": "resourceLangId == antlr",
+                    "group": "4_refactor@3"
+                },
+                {
+                    "command": "antlr.refactor.combineGrammar",
+                    "when": "resourceLangId == antlr",
+                    "group": "4_refactor@4"
+                },
+                {
+                    "command": "antlr.refactor.inlineImports",
+                    "when": "resourceLangId == antlr",
+                    "group": "4_refactor@5"
                 }
             ],
             "antlr-explorer": [

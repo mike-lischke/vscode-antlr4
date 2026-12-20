@@ -249,6 +249,18 @@ export class ExtensionHost {
             (args: IExtractRuleCommandArguments) => {
                 return refactoringActions.extractRule(args);
             }));
+        context.subscriptions.push(commands.registerCommand(RefactoringCommand.ExtractRulesToGrammar, () => {
+            return refactoringActions.extractRulesToGrammar();
+        }));
+        context.subscriptions.push(commands.registerCommand(RefactoringCommand.SplitGrammar, () => {
+            return refactoringActions.splitGrammar();
+        }));
+        context.subscriptions.push(commands.registerCommand(RefactoringCommand.CombineGrammar, () => {
+            return refactoringActions.combineGrammar();
+        }));
+        context.subscriptions.push(commands.registerCommand(RefactoringCommand.InlineImports, () => {
+            return refactoringActions.inlineImports();
+        }));
         context.subscriptions.push(commands.registerCommand(RefactoringCommand.ShowImprovements,
             (args: IImprovementCommandArguments) => {
                 return refactoringActions.showImprovements(args);

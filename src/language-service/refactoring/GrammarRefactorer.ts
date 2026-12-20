@@ -9,16 +9,20 @@ import type {
 } from "../api/types.js";
 import { GrammarSyntaxParser } from "../syntax/GrammarSyntaxParser.js";
 import { ExtractRuleRefactoring } from "./ExtractRuleRefactoring.js";
+import { GrammarCompositionRefactoring } from "./GrammarCompositionRefactoring.js";
 import { InlineRuleRefactoring } from "./InlineRuleRefactoring.js";
 import { LeftFactorRefactoring } from "./LeftFactorRefactoring.js";
 import { LeftRecursionRefactoring } from "./LeftRecursionRefactoring.js";
 import { PrecedenceTableRefactoring } from "./PrecedenceTableRefactoring.js";
-import type { IRefactoringContext } from "./RefactoringTypes.js";
+import type { IRefactoringContext, IRefactoringFileLoader } from "./RefactoringTypes.js";
 
 /** Options that influence how refactorings treat rule definitions. */
 export interface IRefactoringOptions {
     /** Keep the rule definition when inlining all references (for example when other grammars depend on it). */
     keepRule?: boolean;
+
+    /** Loader for grammar files accessed by operations that span multiple grammars. */
+    fileLoader?: IRefactoringFileLoader;
 }
 
 /** Entry point for grammar refactorings: computes code actions and applies refactoring requests. */
@@ -105,6 +109,23 @@ export class GrammarRefactorer {
 
             case "precedenceTable": {
                 return PrecedenceTableRefactoring.apply(refactoringContext, request);
+            }
+
+            case "splitGrammar": {
+                return GrammarCompositionRefactoring.applySplit(refactoringContext, request, options?.fileLoader);
+            }
+
+            case "combineGrammar": {
+                return GrammarCompositionRefactoring.applyCombine(refactoringContext, request, options?.fileLoader);
+            }
+
+            case "inlineImports": {
+                return GrammarCompositionRefactoring.applyInlineImports(refactoringContext, options?.fileLoader);
+            }
+
+            case "extractRulesToGrammar": {
+                return GrammarCompositionRefactoring.applyExtractRules(refactoringContext, request,
+                    options?.fileLoader);
             }
         }
     }

@@ -1298,6 +1298,98 @@ describe("AntlrLanguageServer", () => {
             position: range.start,
         });
 
+        await connection.request("antlr/getRefactoringEdits", {
+            uri,
+            request: {
+                kind: "splitGrammar",
+                lexerName: "ExprLexer",
+                parserName: "ExprParser",
+                literalTokenNames: { "+": "PLUS" },
+            },
+        });
+        expect(service.getRefactoringEdits).toHaveBeenLastCalledWith(uri, {
+            kind: "splitGrammar",
+            lexerName: "ExprLexer",
+            parserName: "ExprParser",
+            literalTokenNames: { "+": "PLUS" },
+        });
+
+        await connection.request("antlr/getRefactoringEdits", {
+            uri,
+            request: { kind: "splitGrammar" },
+        });
+        expect(service.getRefactoringEdits).toHaveBeenLastCalledWith(uri, { kind: "splitGrammar" });
+
+        await connection.request("antlr/getRefactoringEdits", {
+            uri,
+            request: {
+                kind: "combineGrammar",
+                parserUri: "file:///parser.g4",
+                lexerUri: "file:///lexer.g4",
+                name: "Expr",
+            },
+        });
+        expect(service.getRefactoringEdits).toHaveBeenLastCalledWith(uri, {
+            kind: "combineGrammar",
+            parserUri: "file:///parser.g4",
+            lexerUri: "file:///lexer.g4",
+            name: "Expr",
+        });
+
+        await connection.request("antlr/getRefactoringEdits", {
+            uri,
+            request: { kind: "inlineImports" },
+        });
+        expect(service.getRefactoringEdits).toHaveBeenLastCalledWith(uri, { kind: "inlineImports" });
+
+        await connection.request("antlr/getRefactoringEdits", {
+            uri,
+            request: {
+                kind: "extractRulesToGrammar",
+                rules: ["a", "b"],
+                grammarName: "Common",
+                grammarType: "parser",
+            },
+        });
+        expect(service.getRefactoringEdits).toHaveBeenLastCalledWith(uri, {
+            kind: "extractRulesToGrammar",
+            rules: ["a", "b"],
+            grammarName: "Common",
+            grammarType: "parser",
+        });
+
+        await expect(connection.request("antlr/getRefactoringEdits", {
+            uri,
+            request: {
+                kind: "extractRulesToGrammar",
+                rules: ["a"],
+                grammarName: "Common",
+                grammarType: "unknown",
+            },
+        })).rejects.toThrow(LspError);
+
+        const createdUri = "file:///combined.g4";
+        service.getRefactoringEdits.mockResolvedValueOnce({
+            edit: {
+                changes: {},
+                creates: { [createdUri]: "grammar Combined;\n" },
+                deletes: [uri],
+            },
+            warnings: ["The lexer option 'superClass' cannot be preserved in a combined grammar and was omitted."],
+        });
+        const multiFileResult = await connection.request("antlr/getRefactoringEdits", {
+            uri,
+            request: { kind: "combineGrammar" },
+        });
+        expect(multiFileResult).toEqual({
+            edit: {
+                changes: {},
+                creates: { [createdUri]: "grammar Combined;\n" },
+                deletes: [uri],
+            },
+            warnings: ["The lexer option 'superClass' cannot be preserved in a combined grammar and was omitted."],
+        });
+
         await expect(connection.request("antlr/getRefactoringEdits", {
             uri,
             request: {
