@@ -239,6 +239,13 @@ const createService = (includeGenerate = true) => {
         getRefactoringEdits: vi.fn<IAntlrLanguageService["getRefactoringEdits"]>(() => {
             return resolved({ edit: { changes: { [uri]: [{ range, newText: "extracted" }] } } });
         }),
+        convertLegacyGrammar: vi.fn<IAntlrLanguageService["convertLegacyGrammar"]>(() => {
+            return resolved({
+                text: "grammar Test;\n",
+                grammarType: GrammarType.Combined,
+                report: [{ severity: "info", line: 1, title: "Converted", detail: "Converted grammar." }],
+            });
+        }),
         getImprovements: vi.fn<IAntlrLanguageService["getImprovements"]>(() => {
             return resolved([{
                 id: "leftFactor:rule@1.0",
@@ -1404,6 +1411,20 @@ describe("AntlrLanguageServer", () => {
             uri,
             request: { kind: "unknown" },
         })).rejects.toThrow(LspError);
+
+        const conversion = await connection.request("antlr/convertLegacyGrammar", {
+            uri,
+            options: { grammarName: "Renamed" },
+        });
+        expect(service.convertLegacyGrammar).toHaveBeenCalledWith(uri, { grammarName: "Renamed" });
+        expect(conversion).toEqual({
+            text: "grammar Test;\n",
+            grammarType: GrammarType.Combined,
+            report: [{ severity: "info", line: 1, title: "Converted", detail: "Converted grammar." }],
+        });
+
+        await connection.request("antlr/convertLegacyGrammar", { uri });
+        expect(service.convertLegacyGrammar).toHaveBeenLastCalledWith(uri, {});
 
         const improvements = await connection.request("antlr/getImprovements", { uri });
         expect(service.getImprovements).toHaveBeenCalledWith(uri);

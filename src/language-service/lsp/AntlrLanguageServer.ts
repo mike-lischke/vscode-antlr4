@@ -12,7 +12,8 @@ import { DiagnosticSeverity } from "../api/types.js";
 import type {
     ICodeAction, ICodeActionContext, ICombineGrammarRequest, ICompletionItem, ICancellationToken, IDiagnostic,
     IDiagnosticsChangedEvent, IExtractRuleRequest, IExtractRulesToGrammarRequest, IFormattingOptions,
-    IGenerationOptions, IGenerationResult, IImprovement, IInitializationOptions, IInitializeParams,
+    IGenerationOptions, IGenerationResult, IGrammarConversionOptions, IGrammarConversionResult, IImprovement,
+    IInitializationOptions, IInitializeParams,
     IInlineRuleRequest, ILeftRecursionConversionRequest, ILeftRecursionPredicate, ILexTestResult, IParseTestResult,
     IPosition, IPrecedenceOperator, IPrecedenceTable, IPrecedenceTableRequest,
     IProgressReporter, IRefactoringRequest, IRefactoringResult, IRailroadDiagramOptions, IRailroadDiagramResult,
@@ -1000,6 +1001,9 @@ export class AntlrLanguageServer {
         this.connection.onRequest("antlr/getRefactoringEdits", (params) => {
             return this.refactoringEdits(params);
         });
+        this.connection.onRequest("antlr/convertLegacyGrammar", (params) => {
+            return this.convertLegacyGrammar(params);
+        });
         this.connection.onRequest("antlr/getImprovements", (params) => {
             return this.improvements(params);
         });
@@ -1318,6 +1322,25 @@ export class AntlrLanguageServer {
         }
 
         return mapped;
+    }
+
+    private async convertLegacyGrammar(params: unknown): Promise<IGrammarConversionResult> {
+        const context = "antlr/convertLegacyGrammar";
+        const record = AntlrLanguageServer.record(params, context);
+        const uri = AntlrLanguageServer.uriField(record, context);
+        const options: IGrammarConversionOptions = {};
+        if (record.options !== undefined) {
+            const optionRecord = AntlrLanguageServer.record(record.options, context);
+            if (optionRecord.grammarName !== undefined) {
+                options.grammarName = AntlrLanguageServer.requiredString(optionRecord.grammarName, context);
+            }
+
+            if (optionRecord.split !== undefined) {
+                options.split = AntlrLanguageServer.requiredBoolean(optionRecord.split, context);
+            }
+        }
+
+        return this.service.convertLegacyGrammar(uri, options);
     }
 
     private async leftRecursionPredicates(params: unknown): Promise<ILeftRecursionPredicate[]> {

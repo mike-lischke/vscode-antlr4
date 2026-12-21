@@ -396,6 +396,68 @@ export interface IRefactoringResult {
     warnings?: string[];
 }
 
+/** Severity of an entry in a grammar conversion report. */
+export type GrammarConversionSeverity = "info" | "warning";
+
+/** One entry in the report produced when converting a grammar from another notation. */
+export interface IGrammarConversionReportEntry {
+    severity: GrammarConversionSeverity;
+
+    /** The 1-based line in the source grammar the entry refers to. */
+    line: number;
+
+    /** Short summary of the conversion or the manual cleanup required. */
+    title: string;
+
+    /** Details about the conversion or the required manual work. */
+    detail: string;
+}
+
+/** Options for converting a grammar from a legacy syntax or another notation. */
+export interface IGrammarConversionOptions {
+    /** Name of the converted grammar. Defaults to the name declared in the source grammar. */
+    grammarName?: string;
+
+    /** Split a converted combined grammar into a lexer and a parser grammar. */
+    split?: boolean;
+}
+
+/** One file produced by a grammar conversion. */
+export interface IGrammarConversionFile {
+    /** Suggested file name without directory. */
+    fileName: string;
+
+    /** Content of the generated file. */
+    text: string;
+
+    /** The kind of grammar in this file. */
+    grammarType: GrammarType;
+}
+
+/** Result of converting a grammar into antlr-ng syntax. */
+export interface IGrammarConversionResult {
+    /** The converted grammar text, if the conversion succeeded. */
+    text?: string;
+
+    /** The type of the converted grammar. */
+    grammarType?: GrammarType;
+
+    /** Name of the converted grammar. */
+    grammarName?: string;
+
+    /** The converted files. When split was requested and succeeded, this contains the lexer and parser files. */
+    files?: IGrammarConversionFile[];
+
+    /** Explains why the grammar could not be split into lexer and parser grammars. */
+    splitReason?: string;
+
+    /** Constructs that were converted and constructs that still need manual cleanup. */
+    report: IGrammarConversionReportEntry[];
+
+    /** Explains why the grammar could not be converted. */
+    reason?: string;
+}
+
 /** Arguments for the interactive extract-rule command. */
 export interface IExtractRuleCommandArguments {
     uri: string;

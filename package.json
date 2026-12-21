@@ -401,6 +401,29 @@
                 "command": "antlr.refactor.extractRulesToGrammar",
                 "title": "Extract Rules to Imported Grammar",
                 "category": "antlr-ng"
+            },
+            {
+                "command": "antlr.convertToAntlrNg",
+                "title": "Convert To antlr-ng",
+                "category": "antlr-ng"
+            },
+            {
+                "command": "antlr.conversion.write",
+                "title": "Write Converted Grammar",
+                "category": "antlr-ng",
+                "icon": "$(save)"
+            },
+            {
+                "command": "antlr.conversion.showDiff",
+                "title": "Show Conversion Diff",
+                "category": "antlr-ng",
+                "icon": "$(diff)"
+            },
+            {
+                "command": "antlr.conversion.clear",
+                "title": "Clear Conversion Report",
+                "category": "antlr-ng",
+                "icon": "$(discard)"
             }
         ],
         "submenus": [
@@ -419,6 +442,21 @@
                     "command": "antlr.refactor.resetImprovements",
                     "when": "view == antlr4.improvements",
                     "group": "navigation@1"
+                },
+                {
+                    "command": "antlr.conversion.write",
+                    "when": "view == antlr4.conversionReport",
+                    "group": "navigation@1"
+                },
+                {
+                    "command": "antlr.conversion.showDiff",
+                    "when": "view == antlr4.conversionReport",
+                    "group": "navigation@2"
+                },
+                {
+                    "command": "antlr.conversion.clear",
+                    "when": "view == antlr4.conversionReport",
+                    "group": "navigation@3"
                 }
             ],
             "explorer/context": [
@@ -426,6 +464,11 @@
                     "submenu": "antlr-explorer",
                     "when": "resourceLangId == antlr",
                     "group": "antlr@1"
+                },
+                {
+                    "command": "antlr.convertToAntlrNg",
+                    "when": "resourceExtname == .g2 || resourceExtname == .g3",
+                    "group": "antlr@2"
                 }
             ],
             "editor/title/context": [
@@ -447,6 +490,11 @@
                     "submenu": "antlr",
                     "when": "resourceLangId == antlr",
                     "group": "antlr@1"
+                },
+                {
+                    "command": "antlr.convertToAntlrNg",
+                    "when": "resourceExtname == .g2 || resourceExtname == .g3",
+                    "group": "antlr@2"
                 }
             ],
             "antlr": [
@@ -499,6 +547,11 @@
                     "command": "antlr.refactor.inlineImports",
                     "when": "resourceLangId == antlr",
                     "group": "4_refactor@5"
+                },
+                {
+                    "command": "antlr.convertToAntlrNg",
+                    "when": "resourceExtname == .g",
+                    "group": "5_convert@1"
                 }
             ],
             "antlr-explorer": [
@@ -506,6 +559,11 @@
                     "command": "antlr.generate",
                     "when": "resourceLangId == antlr",
                     "group": "1_generate@1"
+                },
+                {
+                    "command": "antlr.convertToAntlrNg",
+                    "when": "resourceExtname == .g",
+                    "group": "2_convert@1"
                 }
             ]
         },
@@ -561,6 +619,12 @@
                     "name": "Actions & Predicates",
                     "icon": "misc/parser-action-light.svg",
                     "when": "antlr4.isLexer || antlr4.isParser || antlr4.isCombined"
+                },
+                {
+                    "id": "antlr4.conversionReport",
+                    "name": "Conversion Report",
+                    "icon": "misc/conversion-light.svg",
+                    "when": "antlr4.hasConversionReport"
                 }
             ],
             "debug": [

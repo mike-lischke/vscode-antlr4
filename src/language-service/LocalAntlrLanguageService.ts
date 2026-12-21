@@ -20,14 +20,16 @@ import type { IAntlrLanguageService } from "./api/IAntlrLanguageService.js";
 import {
     AnalysisState, CodeActionType, DiagnosticSeverity, GrammarType, IAnalysisChangedEvent, IAnalysisSnapshot,
     IAntlrSettings, ICancellationToken, ICodeAction, ICodeActionContext, ICompletionItem, IDefinition, IDiagnostic,
-    IDiagnosticsChangedEvent, IEvent, IFormattingOptions, IGenerationOptions, IGenerationResult, IGrammarInfo,
-    IImprovement, IInitializeParams, IInitializeResult, IInterpreterDataSnapshot, ILeftRecursionPredicate,
+    IDiagnosticsChangedEvent, IEvent, IFormattingOptions, IGenerationOptions, IGenerationResult,
+    IGrammarConversionOptions, IGrammarConversionResult, IGrammarInfo, IImprovement, IInitializeParams,
+    IInitializeResult, IInterpreterDataSnapshot, ILeftRecursionPredicate,
     ILexTestResult, ILocation, IParseTestResult, IPosition, IPrecedenceTable, IProgressReporter,
     IRefactoringRequest, IRefactoringResult, IRailroadDiagramOptions,
     IRailroadDiagramResult, IRange, IRuleAtPosition, IRRDDiagramNode, ISentenceGenerationOptions, ISymbolInfo,
     ITextDocumentContentChange, ITextDocumentIdentifier, ITextDocumentItem, ITextEdit,
     IVersionedTextDocumentIdentifier, IVocabularyInfo, IWorkspaceEdit, SymbolKind,
 } from "./api/types.js";
+import { LegacyAntlrConverter } from "./conversion/LegacyAntlrConverter.js";
 import type {
     IBackendDefinition, IBackendRange, IBackendSymbolInfo, IGrammarBackend,
 } from "./local/GrammarBackend.js";
@@ -541,6 +543,73 @@ export class LocalAntlrLanguageService implements IAntlrLanguageService {
         }
 
         return Promise.resolve(GrammarRefactorer.applyRequest(uri, text, request, options));
+    }
+
+    public convertLegacyGrammar(uri: string,
+        options?: IGrammarConversionOptions): Promise<IGrammarConversionResult> {
+        const text = this.documentText(uri);
+        if (text === undefined) {
+            return Promise.resolve({
+                report: [],
+                reason: "The grammar document is not available.",
+            });
+        }
+
+        const conversion = LegacyAntlrConverter.convert(text, options);
+        if (conversion.text === undefined || conversion.grammarType === undefined) {
+            return Promise.resolve(conversion);
+        }
+
+        const grammarName = conversion.grammarName ?? path.basename(this.pathFor(uri), path.extname(this.pathFor(uri)));
+        const combinedFile = {
+            fileName: `${grammarName}.g4`,
+            text: conversion.text,
+            grammarType: conversion.grammarType,
+        };
+        if (options?.split !== true) {
+            return Promise.resolve({ ...conversion, files: [combinedFile] });
+        }
+
+        if (conversion.grammarType !== GrammarType.Combined) {
+            return Promise.resolve({
+                ...conversion,
+                files: [combinedFile],
+                splitReason: "Only a combined grammar can be split into lexer and parser grammars.",
+            });
+        }
+
+        const splitResult = GrammarRefactorer.applyRequest(uri, conversion.text, { kind: "splitGrammar" }, {
+            fileLoader: this.createRefactoringFileLoader(),
+        });
+        if (splitResult.reason !== undefined || !splitResult.edit?.creates) {
+            return Promise.resolve({
+                ...conversion,
+                files: [combinedFile],
+                splitReason: splitResult.reason ?? "The grammar could not be split into lexer and parser grammars.",
+            });
+        }
+
+        const files = Object.entries(splitResult.edit.creates).map(([fileUri, fileText]) => {
+            const filePath = this.pathFor(fileUri);
+            const grammarType = /^\s*lexer\s+grammar\b/.test(fileText)
+                ? GrammarType.Lexer
+                : GrammarType.Parser;
+
+            return {
+                fileName: path.basename(filePath),
+                text: fileText,
+                grammarType,
+            };
+        });
+        if (files.length !== 2) {
+            return Promise.resolve({
+                ...conversion,
+                files: [combinedFile],
+                splitReason: "The grammar could not be split into lexer and parser grammars.",
+            });
+        }
+
+        return Promise.resolve({ ...conversion, files });
     }
 
     public getImprovements(uri: string): Promise<IImprovement[]> {

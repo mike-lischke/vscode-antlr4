@@ -16,8 +16,10 @@ import {
     DiagnosticSeverity as ServiceDiagnosticSeverity, IDiagnostic, IExtractRuleCommandArguments, IGenerationOptions,
     IImprovementCommandArguments, IPosition, IRange, IRuleAtPosition, RefactoringCommand,
 } from "./language-service/api/index.js";
-import type { IParserGenerationSettings, IPrecedenceAssistantState } from "./webview-scripts/types.js";
-import type { IParseTreeNode } from "./types.js";
+import type {
+    IParserGenerationSettings, IPrecedenceAssistantState,
+} from "./webview-scripts/types.js";
+import type { IGrammarConversionSnapshot, IParseTreeNode } from "./types.js";
 import { AnalysisScheduler } from "./language-service/analysis/AnalysisScheduler.js";
 import { LocalAntlrLanguageService } from "./language-service/LocalAntlrLanguageService.js";
 import { DebugService } from "./backend/DebugService.js";
@@ -35,6 +37,8 @@ import { SentenceGenerationProvider } from "./frontend/webviews/SentenceGenerati
 import { ParseTreeProvider } from "./frontend/webviews/ParseTreeProvider.js";
 import { DebugInputProvider } from "./frontend/webviews/DebugInputProvider.js";
 import { ParserGenerationProvider } from "./frontend/webviews/ParserGenerationProvider.js";
+import { GrammarConversionActions } from "./frontend/GrammarConversionActions.js";
+import { GrammarConversionReportProvider } from "./frontend/GrammarConversionReportProvider.js";
 
 import { ChannelsProvider } from "./frontend/ChannelsProvider.js";
 import { CodeActionProvider } from "./frontend/CodeActionProvider.js";
@@ -91,6 +95,8 @@ export class ExtensionHost {
     private sentenceGenerationProvider: SentenceGenerationProvider;
     private parserGenerationProvider: ParserGenerationProvider;
     private precedenceAssistantProvider: PrecedenceAssistantProvider;
+    private grammarConversionProvider: GrammarConversionReportProvider;
+    private grammarConversionActions: GrammarConversionActions;
 
     public constructor(context: ExtensionContext) {
         Log.setChannel(outputChannel);
@@ -143,6 +149,14 @@ export class ExtensionHost {
         context.subscriptions.push(window.registerWebviewViewProvider("antlr4.precedenceAssistant",
             this.precedenceAssistantProvider, { webviewOptions: { retainContextWhenHidden: true } }));
 
+        this.grammarConversionProvider = new GrammarConversionReportProvider();
+        this.grammarConversionActions = new GrammarConversionActions(this.service, this.grammarConversionProvider);
+        const conversionTree = window.createTreeView("antlr4.conversionReport", {
+            treeDataProvider: this.grammarConversionProvider,
+        });
+        this.grammarConversionProvider.attachTreeView(conversionTree);
+        context.subscriptions.push(conversionTree, this.grammarConversionProvider);
+
         this.registerEventHandlers(context);
         this.addProvidersAndCommands(context);
 
@@ -178,6 +192,12 @@ export class ExtensionHost {
         }
 
         return item.label?.label;
+    }
+
+    private static isLegacyGrammarUri(uri: Uri): boolean {
+        const extension = path.extname(uri.fsPath).toLowerCase();
+
+        return extension === ".g" || extension === ".g2" || extension === ".g3";
     }
 
     /**
@@ -220,6 +240,15 @@ export class ExtensionHost {
      */
     public getPrecedenceAssistantState(): IPrecedenceAssistantState {
         return this.precedenceAssistantProvider.currentState;
+    }
+
+    /**
+     * Returns the current state of the conversion report view for integration tests.
+     *
+     * @returns The conversion state, if a conversion was performed.
+     */
+    public getGrammarConversionState(): IGrammarConversionSnapshot | undefined {
+        return this.grammarConversionProvider.current;
     }
 
     /**
@@ -348,6 +377,66 @@ export class ExtensionHost {
                 if (document && FrontendUtils.isGrammarFile(document)) {
                     await this.parserGenerationProvider.generateForDocument(document);
                 }
+            }));
+
+        // Opens the conversion panel for a legacy ANTLR v2/v3 grammar (.g, .g2 or .g3).
+        context.subscriptions.push(commands.registerCommand("antlr.convertToAntlrNg", async (uri?: unknown) => {
+            let sourceUri: Uri | undefined;
+            if (uri instanceof Uri) {
+                sourceUri = uri;
+            } else {
+                const activeUri = window.activeTextEditor?.document.uri;
+                if (activeUri && ExtensionHost.isLegacyGrammarUri(activeUri)) {
+                    sourceUri = activeUri;
+                } else if (activeUri && path.extname(activeUri.fsPath).toLowerCase() === ".g4") {
+                    void window.showInformationMessage(
+                        "antlr-ng (.g4) grammars already use the target syntax. Export to other notations will be "
+                        + "available separately.",
+                    );
+
+                    return;
+                } else {
+                    const selection = await window.showOpenDialog({
+                        canSelectMany: false,
+                        filters: { "ANTLR Grammar": ["g", "g2", "g3"] },
+                        openLabel: "Convert To antlr-ng",
+                    });
+                    sourceUri = selection?.[0];
+                }
+            }
+
+            if (!sourceUri) {
+                return;
+            }
+
+            if (!ExtensionHost.isLegacyGrammarUri(sourceUri)) {
+                void window.showInformationMessage("Convert To antlr-ng supports .g, .g2 and .g3 grammar files.");
+
+                return;
+            }
+
+            await this.grammarConversionActions.convert(sourceUri);
+        }));
+
+        context.subscriptions.push(commands.registerCommand("antlr.conversion.write", () => {
+            return this.grammarConversionActions.write();
+        }));
+
+        context.subscriptions.push(commands.registerCommand("antlr.conversion.showDiff", () => {
+            return this.grammarConversionActions.showDiff();
+        }));
+
+        context.subscriptions.push(commands.registerCommand("antlr.conversion.clear", () => {
+            this.grammarConversionActions.clear();
+        }));
+
+        context.subscriptions.push(commands.registerCommand("antlr.conversion.revealReportEntry",
+            (sourceUri?: unknown, line?: unknown): Promise<void> | undefined => {
+                if (typeof sourceUri === "string" && typeof line === "number") {
+                    return this.grammarConversionActions.revealReportEntry(sourceUri, line);
+                }
+
+                return undefined;
             }));
 
         // Debugging support.

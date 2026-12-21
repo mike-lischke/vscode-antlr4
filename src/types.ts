@@ -6,12 +6,25 @@
 import type { TreeItem } from "vscode";
 
 import type { IPrecedenceAssistantState } from "./webview-scripts/types.js";
+import type { IGrammarConversionReportEntry } from "./language-service/api/types.js";
 import { GrammarType, SymbolKind } from "./language-service/api/enums.js";
 
 export { CodeActionType, GrammarType, SymbolKind } from "./language-service/api/enums.js";
 export type {
     IFormattingOptions, IGenerationOptions, IRuleMappings, ISentenceGenerationOptions, PredicateFunction,
 } from "./language-service/api/types.js";
+
+/** The result of the last legacy grammar conversion shown in the conversion report view. */
+export interface IGrammarConversionSnapshot {
+    sourceUri: string;
+    sourceLabel: string;
+    grammarName: string;
+    fileName: string;
+    outputDirectoryPath: string;
+    outputPath: string;
+    text: string;
+    report: IGrammarConversionReportEntry[];
+}
 
 /** Extension API exposed only while running integration tests. */
 export interface IExtensionTestApi {
@@ -31,6 +44,13 @@ export interface IExtensionTestApi {
      * @returns The assistant state.
      */
     getPrecedenceAssistantState(): IPrecedenceAssistantState;
+
+    /**
+     * Returns the conversion result currently displayed in the conversion report view.
+     *
+     * @returns The conversion state, if a conversion was performed.
+     */
+    getGrammarConversionState(): IGrammarConversionSnapshot | undefined;
 
     /**
      * Sets the persisted debug input without interacting with the debug input view.

@@ -31,6 +31,9 @@ export const activate = (context: ExtensionContext): IExtensionTestApi | undefin
             getPrecedenceAssistantState: () => {
                 return extensionHost.getPrecedenceAssistantState();
             },
+            getGrammarConversionState: () => {
+                return extensionHost.getGrammarConversionState();
+            },
             setDebugInput: (value) => {
                 extensionHost.setDebugInput(value);
             },
