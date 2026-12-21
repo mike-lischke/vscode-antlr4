@@ -278,6 +278,89 @@ describe("ParseTreeLayout", () => {
         expect(result.height).toBe(28 + ParseTreeLayout.verticalGap + 28 + ParseTreeLayout.verticalGap + 28 + 22);
     });
 
+    it("routes clustered leaves through connectors on their natural depth", () => {
+        const buildTree = (): IParseTreeNode => {
+            return makeRule(1, "root", [
+                makeRule(2, "querySpecification", [
+                    makeTerminal(3, "SELECT_SYMBOL", "select", 0),
+                    makeRule(4, "selectItemList", [
+                        makeTerminal(5, "MULT_OPERATOR", "*", 1),
+                    ], 1, 1),
+                    makeRule(6, "fromClause", [
+                        makeTerminal(7, "FROM_SYMBOL", "from", 2),
+                    ], 2, 2),
+                ], 0, 2),
+            ], 0, 2);
+        };
+
+        const clusteredVisible = ParseTreeLayout.buildVisibleTree(buildTree(), new Set(), false)!;
+        const sizes = new Map<string, IParseTreeNodeSize>();
+        for (const node of ParseTreeLayout.collectNodes(clusteredVisible)) {
+            sizes.set(node.key, defaultSize(60));
+        }
+
+        const clustered = ParseTreeLayout.layout(clusteredVisible, sizes, true);
+        const clusteredNodes = new Map(clustered.nodes.map((node) => {
+            return [node.key, node];
+        }));
+        const querySpecification = clusteredNodes.get("2")!;
+        const selectSymbol = clusteredNodes.get("3")!;
+        const selectItemList = clusteredNodes.get("4")!;
+        const multOperator = clusteredNodes.get("5")!;
+
+        expect(querySpecification.kind).toBe("rule");
+        expect(selectSymbol.kind).toBe("terminal");
+        expect(selectSymbol.row).toBe(3);
+        expect(selectSymbol.depth).toBe(2);
+        expect(selectSymbol.connectorY).toBe(selectItemList.top);
+        expect(multOperator.connectorY).toBeUndefined();
+
+        const edge = ParseTreeRenderer.computeEdgePath(querySpecification, selectSymbol);
+        expect(edge.endsWith(` ${selectSymbol.centerX} ${selectSymbol.connectorY} L ${
+            selectSymbol.centerX} ${selectSymbol.top}`)).toBe(true);
+
+        const directEdge = ParseTreeRenderer.computeEdgePath(selectItemList, multOperator);
+        expect(directEdge).not.toContain(" L ");
+
+        const unclusteredVisible = ParseTreeLayout.buildVisibleTree(buildTree(), new Set(), false)!;
+        const unclustered = ParseTreeLayout.layout(unclusteredVisible, sizes, false);
+        const unclusteredNodes = new Map(unclustered.nodes.map((node) => {
+            return [node.key, node];
+        }));
+        expect(unclusteredNodes.get("3")!.top).toBe(unclusteredNodes.get("4")!.top);
+        expect(unclusteredNodes.get("3")!.connectorY).toBeUndefined();
+    });
+
+    it("omits connectors when the parent is directly above the clustered leaf", () => {
+        const tree = makeRule(1, "root", [
+            makeRule(2, "unaryParent", [
+                makeTerminal(3, "ONLY", "only", 0),
+            ], 0, 0),
+            makeRule(4, "deepBranch", [
+                makeRule(5, "deeper", [
+                    makeTerminal(6, "DEEP", "deep", 1),
+                ], 1, 1),
+            ], 1, 1),
+        ], 0, 1);
+        const visible = ParseTreeLayout.buildVisibleTree(tree, new Set(), false)!;
+        const sizes = new Map<string, IParseTreeNodeSize>();
+        for (const node of ParseTreeLayout.collectNodes(visible)) {
+            sizes.set(node.key, defaultSize(60));
+        }
+
+        const clustered = ParseTreeLayout.layout(visible, sizes, true);
+        const nodes = new Map(clustered.nodes.map((node) => {
+            return [node.key, node];
+        }));
+        const unaryParent = nodes.get("2")!;
+        const only = nodes.get("3")!;
+
+        expect(only.row).toBe(3);
+        expect(only.centerX).toBe(unaryParent.centerX);
+        expect(only.connectorY).toBeUndefined();
+        expect(ParseTreeRenderer.computeEdgePath(unaryParent, only)).not.toContain(" L ");
+    });
+
     it("collects error nodes with their enclosing rule and interpreter message", () => {
         const errors = ParseTreeLayout.findErrorNodes(buildSampleTree());
         expect(errors).toHaveLength(1);

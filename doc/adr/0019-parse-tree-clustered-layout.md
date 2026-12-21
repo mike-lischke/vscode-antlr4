@@ -26,6 +26,8 @@ chrome follows the ATN graph view.
 - `ParseTreeRenderer.ts` measures node widths from their rendered text and renders the tree and edges as SVG with the
   existing Zoom/Pan behavior. Unary chains of two or more single-child rules collapse into one pill node; rule nodes
   with children expose a collapse toggle and support double click and Left/Right keys.
+- Leaves shifted to the deepest row in clustered mode keep a connector on their natural depth. The parent edge ends
+  at the connector and a vertical stem continues to the leaf, keeping long edges out of sibling subtrees.
 - The header uses the shared `graphHeader` structure. The sidebar holds error recovery cards, the selected node
   inspector and the Rule/Terminal/Error legend at its bottom. The term "Missing" is replaced by "Error" in the UI.
 - Parser syntax error messages are captured by `GrammarDebugger` and attached to the corresponding error node as

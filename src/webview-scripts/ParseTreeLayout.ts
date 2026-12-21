@@ -28,6 +28,9 @@ export interface IVisibleParseTreeNode {
     /** Token text (or error text) shown below terminal nodes. */
     value: string;
 
+    /** Y coordinate of the connector on the node's natural depth in clustered layouts. */
+    connectorY?: number;
+
     /** The message reported by the interpreter (only valid for error nodes). */
     errorMessage?: string;
 
@@ -184,6 +187,11 @@ export class ParseTreeLayout {
         for (const node of nodes) {
             node.top = rowTops[node.row] + (rowHeights[node.row] - node.height) / 2;
             maxBottomOverflow = Math.max(maxBottomOverflow, node.bottomOverflow);
+            if (clustered && node.children.length === 0 && node.row > node.depth) {
+                node.connectorY = rowTops[node.depth];
+            } else {
+                node.connectorY = undefined;
+            }
         }
 
         const subtreeWidths = new Map<string, number>();
@@ -226,6 +234,13 @@ export class ParseTreeLayout {
             node.left = node.centerX - node.width / 2;
         };
         position(root, 0);
+
+        for (const node of nodes) {
+            if (node.connectorY !== undefined && node.parent
+                && Math.abs(node.parent.centerX - node.centerX) < 0.5) {
+                node.connectorY = undefined;
+            }
+        }
 
         const height = rowTops[maxDepth] + rowHeights[maxDepth] + maxBottomOverflow;
 
@@ -273,6 +288,7 @@ export class ParseTreeLayout {
                     label: `${chain.length} unary rules`,
                     range: ParseTreeLayout.formatRange(first),
                     value: "",
+                    connectorY: undefined,
                     collapsed: false,
                     hasChildren: true,
                     collapsible: false,
@@ -308,6 +324,7 @@ export class ParseTreeLayout {
             label: node.name,
             range: ParseTreeLayout.formatRange(node),
             value: isRule ? "" : node.symbol?.text ?? "",
+            connectorY: undefined,
             errorMessage: node.type === "error" ? node.error ?? node.symbol?.text ?? "" : undefined,
             collapsed,
             hasChildren,

@@ -53,6 +53,7 @@ export class ParseTreeRenderer {
 
     private readonly nodeElements = new Map<string, SVGGElement>();
     private readonly edgeElements = new Map<string, SVGPathElement>();
+    private readonly connectorElements = new Map<string, SVGCircleElement>();
     private readonly nodeMap = new Map<string, IVisibleParseTreeNode>();
     private readonly nodeSizes = new Map<string, IParseTreeNodeSize>();
 
@@ -105,6 +106,30 @@ export class ParseTreeRenderer {
             y: (viewHeight - height * scale) / 2 - bounds.minY * scale,
             k: scale,
         };
+    }
+
+    /**
+     * Computes the SVG path connecting a parent node to a child node.
+     *
+     * Children shifted down by the clustered layout are connected through a connector on their natural depth,
+     * followed by a vertical stem to the child.
+     *
+     * @param parent The parent node.
+     * @param child The child node.
+     *
+     * @returns The SVG path data.
+     */
+    public static computeEdgePath(parent: IVisibleParseTreeNode, child: IVisibleParseTreeNode): string {
+        const x1 = parent.centerX;
+        const y1 = parent.top + parent.height;
+        const x2 = child.centerX;
+        const y2 = child.top;
+        const connectorY = child.connectorY;
+        const targetY = connectorY ?? y2;
+        const midY = y1 + (targetY - y1) * 0.52;
+        const curve = `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${targetY}`;
+
+        return connectorY !== undefined ? `${curve} L ${x2} ${y2}` : curve;
     }
 
     /**
@@ -239,6 +264,7 @@ export class ParseTreeRenderer {
         this.edgesGroup.selectAll("*").remove();
         this.nodeElements.clear();
         this.edgeElements.clear();
+        this.connectorElements.clear();
         this.nodeMap.clear();
         this.nodeSizes.clear();
 
@@ -287,10 +313,22 @@ export class ParseTreeRenderer {
 
             const path = this.createSvgElement("path");
             path.setAttribute("class", node.kind === "error" ? "parse-tree-edge is-error" : "parse-tree-edge");
-            path.setAttribute("d", this.edgePath(node.parent, node));
+            path.setAttribute("d", ParseTreeRenderer.computeEdgePath(node.parent, node));
             path.setAttribute("data-child-key", node.key);
             this.edgesGroup.node()?.appendChild(path);
             this.edgeElements.set(node.key, path);
+
+            if (node.connectorY !== undefined) {
+                const connector = this.createSvgElement("circle");
+                connector.setAttribute("class",
+                    node.kind === "error" ? "parse-tree-connector is-error" : "parse-tree-connector");
+                connector.setAttribute("cx", String(node.centerX));
+                connector.setAttribute("cy", String(node.connectorY));
+                connector.setAttribute("r", "4");
+                connector.setAttribute("data-child-key", node.key);
+                this.edgesGroup.node()?.appendChild(connector);
+                this.connectorElements.set(node.key, connector);
+            }
         }
 
         if (this.selectedKey && !this.nodeMap.has(this.selectedKey)) {
@@ -555,16 +593,6 @@ export class ParseTreeRenderer {
         return document.createElementNS(ParseTreeRenderer.svgNamespace, tagName);
     }
 
-    private edgePath(parent: IVisibleParseTreeNode, child: IVisibleParseTreeNode): string {
-        const x1 = parent.centerX;
-        const y1 = parent.top + parent.height;
-        const x2 = child.centerX;
-        const y2 = child.top;
-        const midY = y1 + (y2 - y1) * 0.52;
-
-        return `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`;
-    }
-
     private bindNodeEvents(element: SVGGElement, node: IVisibleParseTreeNode): void {
         element.addEventListener("click", (event) => {
             const target = event.target;
@@ -637,6 +665,10 @@ export class ParseTreeRenderer {
 
         for (const [childKey, edge] of this.edgeElements) {
             edge.classList.toggle("is-highlighted", highlighted.has(childKey));
+        }
+
+        for (const [childKey, connector] of this.connectorElements) {
+            connector.classList.toggle("is-highlighted", highlighted.has(childKey));
         }
     }
 

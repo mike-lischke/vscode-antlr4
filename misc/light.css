@@ -278,6 +278,23 @@ svg.railroad-diagram g.diagram-text:hover path.diagram-text {
     stroke-width: 2;
 }
 
+.parse-tree-connector {
+    fill: var(--parse-tree-terminal-bg);
+    stroke: var(--parse-tree-terminal-border);
+    stroke-width: 1.5;
+    pointer-events: none;
+}
+
+.parse-tree-connector.is-error {
+    fill: var(--parse-tree-error-bg);
+    stroke: var(--parse-tree-error-border);
+}
+
+.parse-tree-connector.is-highlighted {
+    stroke: var(--vscode-focusBorder, #FFE59D);
+    stroke-width: 2;
+}
+
 .parse-tree-node {
     cursor: pointer;
 }
