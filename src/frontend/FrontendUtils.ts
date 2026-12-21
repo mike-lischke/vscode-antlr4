@@ -157,25 +157,32 @@ export class FrontendUtils {
      * @param filters The file type filter as used in showSaveDialog.
      * @param data The data to write.
      * @param extraFiles Files to copy to the target folder (e.g. css).
+     *
+     * @returns The URI of the written file, or undefined when the dialog was cancelled or writing failed.
      */
-    public static exportDataWithConfirmation(fileName: string, filters: Record<string, string[]>, data: string,
-        extraFiles: string[]): void {
-        void window.showSaveDialog({
+    public static async exportDataWithConfirmation(fileName: string, filters: Record<string, string[]>,
+        data: string, extraFiles: string[]): Promise<Uri | undefined> {
+        const uri = await window.showSaveDialog({
             defaultUri: Uri.file(fileName),
             filters,
-        }).then((uri: Uri | undefined) => {
-            if (uri) {
-                const value = uri.fsPath;
-                fs.writeFile(value, data, (error) => {
-                    if (error) {
-                        void window.showErrorMessage("Could not write to file: " + value + ": " + error.message);
-                    } else {
-                        this.copyFilesIfNewer(extraFiles, path.dirname(value));
-                        void window.showInformationMessage("Diagram successfully written to file '" + value + "'.");
-                    }
-                });
-            }
         });
+        if (!uri) {
+            return undefined;
+        }
+
+        const value = uri.fsPath;
+        try {
+            await fs.writeFile(value, data);
+        } catch (error) {
+            void window.showErrorMessage("Could not write to file: " + value + ": " + String(error));
+
+            return undefined;
+        }
+
+        this.copyFilesIfNewer(extraFiles, path.dirname(value));
+        void window.showInformationMessage("Diagram successfully written to file '" + value + "'.");
+
+        return uri;
     }
 
     /**

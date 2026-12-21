@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { AntlrFacade } from "../../src/backend/facade.js";
 import type { IRuleMappings } from "../../src/types.js";
+import { ParseTreeLayout } from "../../src/webview-scripts/ParseTreeLayout.js";
 
 describe("Runtime interpreters", () => {
     const backend = new AntlrFacade(".", process.cwd());
@@ -454,6 +455,24 @@ describe("Runtime interpreters", () => {
                 return token.text;
             })).toEqual(["(", "<EOF>"]);
         }
+    });
+
+    it("Attaches interpreter error messages to parse tree error nodes", async () => {
+        const debuggerInstance = backend.createDebugger(sentencesFile, "", outputDir);
+        expect(debuggerInstance).toBeDefined();
+        if (!debuggerInstance) {
+            return;
+        }
+
+        debuggerInstance.start(debuggerInstance.ruleIndexFromName("plusLoop"), "0,", true);
+        await settle();
+        expect(debuggerInstance.errorCount).toBe(1);
+
+        const errors = ParseTreeLayout.findErrorNodes(debuggerInstance.currentParseTree);
+        expect(errors).toHaveLength(1);
+        expect(errors[0].ruleName).toBe("plusLoop");
+        expect(errors[0].node.symbol?.text).toBe("<missing DIGITS>");
+        expect(errors[0].node.error).toBe("missing DIGITS at '<EOF>'");
     });
 
     it("Creates a debugger for a lexer grammar", async () => {

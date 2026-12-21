@@ -18,10 +18,17 @@ export class GraphExport {
      *
      * @param type The type of the graph.
      * @param name A name for that graph.
+     * @param svgElement An optional prepared SVG element to export instead of the first graph found.
      */
-    public exportToSVG(type: GraphType, name: string): void {
+    public exportToSVG(type: GraphType, name: string, svgElement?: SVGSVGElement): void {
         // Saving the SVG is delegated to the extension to allow asking the user for a target file.
-        const svg = document.querySelector("svg.graphSvg") ?? document.querySelectorAll("svg")[0];
+        const candidates = document.querySelectorAll<SVGSVGElement>("svg");
+        const svg = svgElement ?? document.querySelector<SVGSVGElement>("svg.graphSvg")
+            ?? (candidates.length > 0 ? candidates[0] : null);
+        if (!svg) {
+            return;
+        }
+
         const args = {
             command: "saveSVG",
             name,

@@ -78,6 +78,7 @@ export interface IParseTreeNode {
     range?: IIndexRange; // ditto
 
     symbol?: ILexerToken; // Only valid for non-rule nodes.
+    error?: string; // Only valid for error nodes: the message reported by the interpreter.
 
     children: IParseTreeNode[]; // Available for all node types, but empty for non-rule types.
 }

@@ -24,6 +24,7 @@ of the outcome.
 | [0016](0016-parser-generation-options-view.md) | Parser generation options live in a panel view |
 | [0017](0017-grammar-refactorings-as-code-actions.md) | Grammar refactorings are code actions, improvements are code lenses |
 | [0018](0018-two-phase-debounced-analysis.md) | Two-phase debounced grammar analysis |
+| [0019](0019-parse-tree-clustered-layout.md) | Parse trees use vertical clustered and unclustered layouts |
 
 The operational rules for agents and contributors are in [../../AGENTS.md](../../AGENTS.md) and
 [../../.github/copilot-instructions.md](../../.github/copilot-instructions.md); the ADRs explain *why* those rules

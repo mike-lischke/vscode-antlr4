@@ -3,12 +3,13 @@
  * Copyright (c) Mike Lischke. All rights reserved.
  * Licensed under the MIT License. See License.txt in the project root for license information.
  -->
-<html>
+<html style="width: 100%; height: 100%">
 
 <head>
     <meta http-equiv="Content-type" content="text/html;charset=UTF-8">
     __contentSecurityPolicy__
     __styles__
+    <base href="__basePath__" />
     <script nonce="__nonce__" src="__graphLibPath__"></script>
     <script nonce="__nonce__">
         let parseTreeRenderer;
@@ -17,80 +18,138 @@
 </head>
 
 <body>
-    <div class="header">
-        <span class="graphTitle parse-tree-color">Parse Tree</span>
-        <span class="action-box">
-            Tree
-            <span class="switch">
-                <span class="switch-border">
-                    <input id="switch1" type="checkbox" onClick="parseTreeRenderer.toggleTreeType(this)" />
-                    <label for="switch1"></label>
-                    <span class="switch-handle-top"></span>
-                </span>
+    <div class="header graphHeader">
+        <div class="graphHeaderGroup">
+            <span class="headerStatusBadge">
+                <span class="headerStatusDot" aria-hidden="true"></span>
+                <span>PARSE TREE</span>
             </span>
-            Cluster&nbsp;&nbsp;
-            Horizontal
-            <span class="switch">
-                <span class="switch-border">
-                    <input id="switch2" type="checkbox" onClick="parseTreeRenderer.toggleOrientation(this)" />
-                    <label for="switch2"></label>
-                    <span class="switch-handle-top"></span>
-                </span>
-            </span>
-            Vertical&nbsp;&nbsp;
-            <a onClick="parseTreeRenderer.changeNodeSize(0.9);">
-                <span class="parse-tree-color" style="font-size: 120%; font-weight: 800;
-                        cursor: pointer; vertical-align: middle;">-</span>
-            </a>
-            Node Size
-            <a onClick="parseTreeRenderer.changeNodeSize(1.1);">
-                <span class="parse-tree-color" style="font-size: 120%; font-weight: 800; cursor: pointer;
-                        vertical-align: middle;">+</span>
-            </a>&nbsp;&nbsp;
-            Save to SVG
-            <a data-name="__baseName__" onClick="graphExport.exportToSVG('parse-tree', this.dataset.name);">
-                <span class="parse-tree-save-image" />
-            </a>
-        </span>
+            <span class="headerGrammar">__grammarName__</span>
+            <span class="headerDivider" aria-hidden="true"></span>
+            <button class="headerButton" type="button" data-name="__baseName__"
+                onClick="graphExport.exportToSVG('parse-tree', this.dataset.name, parseTreeRenderer.createExportSVG());"
+                title="Save this diagram to an SVG file">
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M8 2v8m0 0 3-3m-3 3L5 7M3 12.5h10" />
+                </svg>
+                <span>Save SVG</span>
+            </button>
+            <button id="resetViewButton" class="headerButton" type="button"
+                title="Fit the parse tree into the view">
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M3 6a5.5 5.5 0 1 1 .8 5M3 3v3h3" />
+                </svg>
+                <span>Reset View</span>
+            </button>
+        </div>
+
+        <div class="graphHeaderGroup graphHeaderRight">
+            <div class="parseTreeLayoutSwitch" role="group" aria-label="Tree layout mode">
+                <button id="clusteredButton" type="button" aria-pressed="true"
+                    title="Align all terminals on the deepest row">Clustered</button>
+                <button id="unclusteredButton" type="button" aria-pressed="false"
+                    title="Keep every node at its natural depth">Unclustered</button>
+            </div>
+            <button id="toggleChainsButton" class="headerButton parseTreeChainsButton" type="button"
+                aria-pressed="false" title="Collapse unary rule chains into a single node">
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M4.5 5 8 1.5 11.5 5M4.5 11 8 14.5 11.5 11" />
+                </svg>
+                <span id="toggleChainsLabel">Collapse Chains</span>
+            </button>
+            <button id="jumpErrorButton" class="parseTreeErrorChip" type="button" hidden
+                title="Jump to the first error">
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <circle cx="8" cy="8" r="6" />
+                    <path d="M8 5v3.5M8 11h.01" />
+                </svg>
+                <span id="jumpErrorLabel">0 Errors</span>
+            </button>
+            <div class="headerRulePill">
+                <svg class="headerRuleIcon" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M2.5 3.5h4m3 0h4M4.5 3.5v4m0 0h-2m2 0h2m4-4v4m0 0h-2m2 0h2M4.5 11.5h7" />
+                </svg>
+                <label id="headerRuleLabel" class="ruleLabel">__ruleName__</label>
+            </div>
+            <button id="toggleInspectorButton" class="inspectorToggleButton" type="button"
+                aria-label="Toggle inspector panel" aria-expanded="true" title="Toggle inspector panel">
+                <span class="panelIcon" aria-hidden="true"></span>
+            </button>
+        </div>
     </div>
 
     <div class="workspace">
-        <main class="graphCanvas">
-            <svg></svg>
-            <script nonce="__nonce__" type="module">
-                import { ParseTreeRenderer } from "__rendererScriptPath__";
-                import { GraphExport } from "__exportScriptPath__";
-
-                // Register a listener for data changes.
-                window.addEventListener("message", (event) => {
-                    switch (event.data.command) {
-                        case "updateParseTreeData": {
-                            parseTreeRenderer.loadNewTree({ parseTreeData: event.data.treeData });
-
-                            break;
-                        }
-
-                        default:
-                    }
-                });
-
-                parseTreeRenderer = new ParseTreeRenderer();
-                graphExport = new GraphExport();
-
-                parseTreeRenderer.loadNewTree({
-                    parseTreeData: __parseTreeData__,
-                    useCluster: __useCluster__,
-                    horizontal: __horizontal__,
-                    width: 1000,
-                    height: 1000,
-                    initialScale: 0.75,
-                    initialTranslateX: __initialTranslateX__,
-                    initialTranslateY: __initialTranslateY__,
-                });
-                parseTreeRenderer.initSwitches();
-            </script>
+        <main class="graphCanvas parseTreeCanvas">
+            <svg class="graphSvg parseTreeSvg"></svg>
+            <div id="parseTreeEmptyState" class="parseTreeEmptyState" hidden>
+                No parse tree available. Run a debug session to generate one.
+            </div>
         </main>
+
+        <aside id="inspectorPanel" class="inspectorPanel parseTreeSidebar">
+            <section id="parseTreeErrorSection" class="sidebarSection" hidden>
+                <div class="sidebarSectionHeader">
+                    <h3 class="sidebarTitle">Errors</h3>
+                    <span id="parseTreeErrorCount" class="sidebarMeta">0</span>
+                </div>
+                <div id="parseTreeErrorCards" class="parseTreeErrorCards"></div>
+            </section>
+
+            <article id="nodeInspector" class="inspectorCard parseTreeInspector">
+                <header class="parseTreeInspectorHeader">
+                    <span class="sidebarTitle">Selected Node</span>
+                    <span id="inspectorKind" class="parseTreeKindBadge">—</span>
+                </header>
+                <h2 id="inspectorTitle" class="parseTreeInspectorTitle">No node selected</h2>
+                <p id="inspectorMeta" class="parseTreeInspectorMeta">—</p>
+                <p id="inspectorDescription" class="inspectorDescription">
+                    Select a node in the parse tree to inspect it.
+                </p>
+            </article>
+
+            <section class="sidebarSection parseTreeLegend" aria-label="Node legend">
+                <h3 class="sidebarTitle">Legend</h3>
+                <div class="parseTreeLegendItems">
+                    <div class="legendItem">
+                        <span class="parseTreeLegendSwatch parseTreeLegendRule"></span>
+                        <span>Rule</span>
+                    </div>
+                    <div class="legendItem">
+                        <span class="parseTreeLegendSwatch parseTreeLegendTerminal"></span>
+                        <span>Terminal</span>
+                    </div>
+                    <div class="legendItem">
+                        <span class="parseTreeLegendSwatch parseTreeLegendError"></span>
+                        <span>Error</span>
+                    </div>
+                </div>
+            </section>
+        </aside>
     </div>
+
+    <script nonce="__nonce__" type="module">
+        import { ParseTreeRenderer } from "__rendererScriptPath__";
+        import { GraphExport } from "__exportScriptPath__";
+
+        graphExport = new GraphExport();
+        parseTreeRenderer = new ParseTreeRenderer();
+
+        window.addEventListener("message", (event) => {
+            if (event.data?.command === "updateParseTreeData") {
+                parseTreeRenderer.loadNewTree({ parseTreeData: event.data.treeData });
+            }
+        });
+
+        const start = () => {
+            parseTreeRenderer.loadNewTree({ parseTreeData: __parseTreeData__ });
+        };
+
+        if (document.readyState === "complete") {
+            start();
+        } else {
+            window.addEventListener("load", start, { once: true });
+        }
+    </script>
 </body>
 
 </html>

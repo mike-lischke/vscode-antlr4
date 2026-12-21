@@ -230,62 +230,209 @@ svg.railroad-diagram g.diagram-text:hover path.diagram-text {
 }
 
 /* Parse trees */
-.tree-node {
-    stroke-width: 2;
-    stroke: #C0C0C0;
-    fill: rgba(255, 255, 255, 1);
+
+.parseTreeSvg {
+    --parse-tree-rule-border: #98907E;
+    --parse-tree-unary-border: #4C4637;
+    --parse-tree-root-border: #FFE59D;
+    --parse-tree-chain-border: #98907E;
+    --parse-tree-terminal-border: #5EC282;
+    --parse-tree-error-border: #FFB4AB;
+    --parse-tree-rule-bg: color-mix(in srgb, #98907E 14%, var(--vscode-editor-background, #FFFFFF));
+    --parse-tree-unary-bg: color-mix(in srgb, #4C4637 8%, var(--vscode-editor-background, #FFFFFF));
+    --parse-tree-root-bg: color-mix(in srgb, #FFE59D 28%, var(--vscode-editor-background, #FFFFFF));
+    --parse-tree-chain-bg: color-mix(in srgb, #98907E 22%, var(--vscode-editor-background, #FFFFFF));
+    --parse-tree-terminal-bg: color-mix(in srgb, #5EC282 16%, var(--vscode-editor-background, #FFFFFF));
+    --parse-tree-error-bg: color-mix(in srgb, #FFB4AB 18%, var(--vscode-editor-background, #FFFFFF));
+    --parse-tree-rule-text: #3A2F0F;
+    --parse-tree-root-text: #3C2F00;
+    --parse-tree-unary-range-text: #4C4637;
+    --parse-tree-range-text: #3C2F00;
+    --parse-tree-badge-bg: color-mix(in srgb, #98907E 10%, var(--vscode-editor-background, #FFFFFF));
+    --parse-tree-root-badge-bg: color-mix(in srgb, #FFE59D 20%, var(--vscode-editor-background, #FFFFFF));
+    --parse-tree-terminal-text: #14532D;
+    --parse-tree-token-text: var(--vscode-editor-foreground, #202020);
+    --parse-tree-error-text: #690005;
+    --parse-tree-error-value: #93000A;
+    --parse-tree-chain-text: #3A2F0F;
+    --parse-tree-icon: #3A2F0F;
+    --parse-tree-error-icon: #93000A;
+    --parse-tree-chevron: #4C4637;
 }
 
-.tree-root {
-    stroke-width: 2;
-    fill: #7db6dd;
-    stroke: #7db6dd;
-}
-
-.tree-leaf {
-    cursor: default;
-    stroke-width: 2;
-    fill: rgba(160, 171, 136, 1);
-    stroke: rgba(117, 119, 91, 1);
-}
-
-.tree-error {
-    stroke-width: 2;
-    fill: #dd8f7d;
-    stroke: rgba(188, 106, 122, 1);
-}
-
-.tree-node text {
-    cursor: default;
-    font: 16px "Helvetica Neue", sans-serif;
-    fill: rgba(41, 41, 41, 1);
-    stroke: none;
-}
-
-.tree-leaf text,
-.tree-root text,
-.tree-error text {
-    font: 16px "Helvetica Neue", sans-serif;
-    fill: #ffffff;
-    stroke: none;
-}
-
-.tree-link {
-    stroke-width: 2px;
+.parse-tree-edge {
     fill: none;
-    stroke: rgba(128, 128, 128, 1);
+    stroke: var(--vscode-editorLineNumber-foreground, #625E55);
+    stroke-width: 1.25;
+    transition: stroke 100ms ease-out, stroke-width 100ms ease-out;
 }
 
-g .token-value {
-    fill: #404040;
-    stroke: none;
-    font: 14pt "Source Code Pro", "Hack", "Consolas", "Andale Mono", monospace;
+.parse-tree-edge.is-error {
+    stroke: var(--vscode-errorForeground, #FFB4AB);
+    stroke-width: 1.75;
+    stroke-dasharray: 5 4;
 }
 
-g .token-range {
-    fill: rgba(0, 77, 98, 1);
+.parse-tree-edge.is-highlighted {
+    stroke: var(--vscode-focusBorder, #FFE59D);
+    stroke-width: 2;
+}
+
+.parse-tree-node {
+    cursor: pointer;
+}
+
+.parse-tree-node:focus {
+    outline: none;
+}
+
+.parse-tree-node .parse-tree-node-box {
+    stroke-width: 1.5;
+    transition: stroke 100ms ease-out, stroke-width 100ms ease-out;
+}
+
+.parse-tree-node--rule .parse-tree-node-box {
+    fill: var(--parse-tree-rule-bg);
+    stroke: var(--parse-tree-rule-border);
+}
+
+.parse-tree-node--rule.is-unary .parse-tree-node-box {
+    fill: var(--parse-tree-unary-bg);
+    stroke: var(--parse-tree-unary-border);
+}
+
+.parse-tree-node--rule.is-root .parse-tree-node-box {
+    fill: var(--parse-tree-root-bg);
+    stroke: var(--parse-tree-root-border);
+}
+
+.parse-tree-node--chain .parse-tree-node-box {
+    fill: var(--parse-tree-chain-bg);
+    stroke: var(--parse-tree-chain-border);
+}
+
+.parse-tree-node--terminal .parse-tree-node-box {
+    fill: var(--parse-tree-terminal-bg);
+    stroke: var(--parse-tree-terminal-border);
+}
+
+.parse-tree-node--error .parse-tree-node-box {
+    fill: var(--parse-tree-error-bg);
+    stroke: var(--parse-tree-error-border);
+    stroke-dasharray: 5 4;
+}
+
+.parse-tree-node.is-selected .parse-tree-node-box,
+.parse-tree-node:focus-visible .parse-tree-node-box {
+    stroke: var(--vscode-focusBorder, #FFE59D);
+    stroke-width: 2.25;
+}
+
+.parse-tree-node.is-path .parse-tree-node-box {
+    stroke: var(--vscode-focusBorder, #FFE59D);
+    stroke-width: 1.75;
+}
+
+.parse-tree-node-name {
+    fill: var(--parse-tree-rule-text);
+    font-family: var(--vscode-editor-font-family, monospace);
+    font-size: 13px;
+    font-weight: 600;
+    pointer-events: none;
+}
+
+.parse-tree-node--rule.is-root .parse-tree-node-name {
+    fill: var(--parse-tree-root-text);
+}
+
+.parse-tree-node--rule.is-unary .parse-tree-node-name {
+    font-weight: 500;
+}
+
+.parse-tree-node--terminal .parse-tree-node-name {
+    fill: var(--parse-tree-terminal-text);
+    font-size: 12px;
+}
+
+.parse-tree-node--error .parse-tree-node-name {
+    fill: var(--parse-tree-error-text);
+    font-size: 12px;
+}
+
+.parse-tree-node--chain .parse-tree-node-name {
+    fill: var(--parse-tree-chain-text);
+    font-size: 12px;
+}
+
+.parse-tree-range-badge {
+    fill: var(--parse-tree-badge-bg);
     stroke: none;
-    font: 8pt "Source Code Pro", "Hack", "Consolas", "Andale Mono", monospace;
+}
+
+.parse-tree-node--rule.is-root .parse-tree-range-badge {
+    fill: var(--parse-tree-root-badge-bg);
+}
+
+.parse-tree-node--rule.is-unary .parse-tree-range-badge,
+.parse-tree-node--chain .parse-tree-range-badge {
+    fill: transparent;
+}
+
+.parse-tree-range-text,
+.parse-tree-index {
+    fill: var(--parse-tree-range-text);
+    font-family: var(--vscode-editor-font-family, monospace);
+    font-size: 12px;
+    font-weight: 500;
+    pointer-events: none;
+}
+
+.parse-tree-node--rule.is-unary .parse-tree-range-text {
+    fill: var(--parse-tree-unary-range-text);
+}
+
+.parse-tree-token-value {
+    fill: var(--parse-tree-token-text);
+    font-family: var(--vscode-editor-font-family, monospace);
+    font-size: 13px;
+    font-weight: 500;
+    pointer-events: none;
+}
+
+.parse-tree-token-value.parse-tree-error-value {
+    fill: var(--parse-tree-error-value);
+    font-size: 12px;
+}
+
+.parse-tree-node-icon {
+    fill: none;
+    stroke: var(--parse-tree-icon);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+}
+
+.parse-tree-error-icon {
+    stroke: var(--parse-tree-error-icon);
+}
+
+.parse-tree-collapse-toggle {
+    cursor: pointer;
+}
+
+.parse-tree-collapse-hit {
+    fill: transparent;
+    stroke: none;
+}
+
+.parse-tree-chevron {
+    fill: none;
+    stroke: var(--parse-tree-chevron);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
 }
 
 .saveHTMLButton {
@@ -331,64 +478,3 @@ g .rrd-predicate {
     color: rgba(10, 188, 80, 1);
 }
 
-.parse-tree-color {
-    color: rgba(49, 112, 212, 1);
-}
-
-.parse-tree-save-image {
-    background: rgba(49, 112, 212, 1) url('../misc/save.png');
-    vertical-align: middle;
-    margin-left: 5px;
-    width: 24px;
-    height: 24px;
-    display: inline-block;
-    cursor: pointer;
-}
-
-.switch label {
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    padding: 0;
-    display: block;
-    position: absolute;
-    top: 0;
-    left: 0;
-    z-index: 10;
-}
-
-.switch input {
-    display: none;
-}
-
-.switch > span {
-    display: inline-block;
-    top: 3px;
-    transition: left 0.2s;
-}
-
-.switch-border {
-    height: 12px;
-    width: 24px;
-    position: relative;
-    border: 1px solid rgba(49, 112, 212, 0.75);
-    background-color: rgba(49, 112, 212, 0.75);
-    border-radius: 3.5em;
-}
-
-.switch-handle-top {
-    width: 12px;
-    height: 12px;
-    position: absolute;
-    left: 0;
-    top: 0;
-    z-index: 4;
-    background-color: white;
-    border-radius: 2.5em;
-    transition: left 0.2s;
-}
-
-.switch input:checked ~ .switch-handle-top {
-    top: 0;
-    left: 12px;
-}

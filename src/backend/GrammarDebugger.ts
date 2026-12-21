@@ -58,6 +58,8 @@ export class GrammarDebugger extends EventEmitter {
     private tokenStream!: CommonTokenStream;
     private parser: GrammarParserInterpreter | undefined;
     private parseTree: ParserRuleContext | undefined;
+    private syntaxErrors: Array<{ line: number; column: number; msg: string; }> = [];
+    private errorNodeIndex = 0;
 
     private breakPoints = new Map<number, IGrammarBreakPoint>();
     private nextBreakPointId = 0;
@@ -139,7 +141,9 @@ export class GrammarDebugger extends EventEmitter {
                     this.parserData, this.tokenStream, parserPredicates);
                 this.parser.buildParseTrees = true;
                 this.parser.removeErrorListeners();
-                this.parser.addErrorListener(new InterpreterParserErrorListener(eventSink));
+                this.parser.addErrorListener(new InterpreterParserErrorListener(eventSink, (line, column, msg) => {
+                    this.syntaxErrors.push({ line, column, msg });
+                }));
             }
         }
     }
@@ -175,6 +179,8 @@ export class GrammarDebugger extends EventEmitter {
         }
 
         this.parseTree = undefined;
+        this.syntaxErrors = [];
+        this.errorNodeIndex = 0;
         this.parser.breakPoints.clear();
 
         if (noDebug) {
@@ -321,6 +327,7 @@ export class GrammarDebugger extends EventEmitter {
             return undefined;
         }
 
+        this.errorNodeIndex = 0;
         const aa = this.parseContextToNode(this.parseTree);
 
         return aa;
@@ -424,12 +431,14 @@ export class GrammarDebugger extends EventEmitter {
             };
         } else if (tree instanceof ErrorNode) {
             const symbol = this.convertToken(tree.symbol);
+            const syntaxError = this.syntaxErrors.at(this.errorNodeIndex++);
 
             return {
                 type: "error",
                 symbol,
                 id: this.computeHash(tree.symbol),
                 name: symbol ? symbol.name : "<no name>",
+                error: syntaxError?.msg,
                 children: [],
             };
         } else if (tree instanceof TerminalNode) {

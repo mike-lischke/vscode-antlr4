@@ -725,6 +725,275 @@ body.graphExport .workspace {
     border-radius: 3px;
 }
 
+/* Parse tree view */
+
+.parseTreeCanvas {
+    background-color: var(--vscode-editor-background);
+    background-image:
+        radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--vscode-focusBorder, #FFE59D) 18%, transparent) 1px,
+            transparent 0),
+        linear-gradient(to right, color-mix(in srgb, var(--vscode-panel-border, #555) 35%, transparent) 1px,
+            transparent 1px),
+        linear-gradient(to bottom, color-mix(in srgb, var(--vscode-panel-border, #555) 35%, transparent) 1px,
+            transparent 1px);
+    background-size: 32px 32px, 32px 32px, 32px 32px;
+}
+
+.parseTreeEmptyState {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    color: var(--vscode-descriptionForeground, var(--vscode-foreground));
+    font-family: var(--vscode-font-family);
+    font-size: 13px;
+    text-align: center;
+}
+
+.parseTreeEmptyState[hidden],
+.parseTreeErrorChip[hidden],
+.parseTreeSidebar [hidden] {
+    display: none !important;
+}
+
+.parseTreeSidebar {
+    overflow-y: auto;
+}
+
+.parseTreeLegend {
+    margin-top: auto;
+}
+
+.parseTreeLegendItems {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+}
+
+.parseTreeLegendSwatch {
+    display: inline-block;
+    flex: 0 0 auto;
+    width: 10px;
+    height: 10px;
+    box-sizing: border-box;
+}
+
+.parseTreeLegendRule {
+    border: 1px solid #98907E;
+    border-radius: 2px;
+    background: #2D2A23;
+}
+
+.parseTreeLegendTerminal {
+    border: 1px solid #5EC282;
+    border-radius: 50%;
+    background: #1E3828;
+}
+
+.parseTreeLegendError {
+    border: 1px dashed #FFB4AB;
+    border-radius: 2px;
+    background: #93000A;
+}
+
+.parseTreeLayoutSwitch {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex: 0 0 auto;
+    height: 28px;
+    box-sizing: border-box;
+    padding: 2px;
+    border: 1px solid var(--vscode-panel-border, #555);
+    border-radius: 999px;
+    background: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
+}
+
+.parseTreeLayoutSwitch button {
+    height: 22px;
+    padding: 0 11px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--vscode-descriptionForeground, var(--vscode-foreground));
+    font: inherit;
+    font-size: 12px;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.parseTreeLayoutSwitch button:hover {
+    border-color: var(--vscode-panel-border, #555);
+    color: var(--vscode-foreground);
+}
+
+.parseTreeLayoutSwitch button[aria-pressed="true"] {
+    border-color: var(--vscode-button-background, #007ACC);
+    background: var(--vscode-button-background, #007ACC);
+    color: var(--vscode-button-foreground, #ffffff);
+}
+
+.parseTreeLayoutSwitch button:focus-visible {
+    outline: 1px solid var(--vscode-focusBorder, #007ACC);
+    outline-offset: 1px;
+}
+
+.parseTreeChainsButton[aria-pressed="true"] {
+    border-color: var(--vscode-focusBorder, #007ACC);
+    background: var(--vscode-toolbar-hoverBackground, #3f3f3f);
+}
+
+.parseTreeChainsButton[aria-pressed="true"] svg {
+    stroke: var(--vscode-focusBorder, #FFE59D);
+}
+
+.parseTreeErrorChip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex: 0 0 auto;
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--vscode-inputValidation-errorBorder, var(--vscode-errorForeground, #f48771));
+    border-radius: 999px;
+    background: var(--vscode-inputValidation-errorBackground, #5a1d1d);
+    color: var(--vscode-errorForeground, #f48771);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.parseTreeErrorChip:hover {
+    filter: brightness(1.15);
+}
+
+.parseTreeErrorChip:focus-visible {
+    outline: 1px solid var(--vscode-focusBorder, #007ACC);
+    outline-offset: 1px;
+}
+
+.parseTreeErrorChip svg {
+    flex: 0 0 auto;
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.parseTreeErrorCards {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.parseTreeErrorCard {
+    border-color: var(--vscode-inputValidation-errorBorder, var(--vscode-errorForeground, #be1100));
+}
+
+.parseTreeErrorDot {
+    --state-color: #FFB4AB;
+
+    border-radius: 2px;
+    background: #93000A;
+    border-color: #FFB4AB;
+}
+
+.parseTreeErrorBadge {
+    flex: 0 0 auto;
+    padding: 1px 6px;
+    border-radius: 3px;
+    background: var(--vscode-inputValidation-errorBackground, #5a1d1d);
+    color: var(--vscode-errorForeground, #f48771);
+    font-family: var(--vscode-editor-font-family, monospace);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+}
+
+.parseTreeErrorMeta {
+    margin: 0;
+    color: var(--vscode-descriptionForeground, var(--vscode-foreground));
+    font-size: 11px;
+    line-height: 1.4;
+}
+
+.parseTreeErrorMessage {
+    margin: 0;
+    color: var(--vscode-foreground);
+    font-family: var(--vscode-editor-font-family, monospace);
+    font-size: 12px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.parseTreeErrorActionRow {
+    display: flex;
+}
+
+.parseTreeErrorAction {
+    padding: 4px 8px;
+    border: 1px solid var(--vscode-panel-border, #555);
+    border-radius: 4px;
+    background: var(--vscode-button-secondaryBackground, transparent);
+    color: var(--vscode-foreground);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.parseTreeErrorAction:hover {
+    background: var(--vscode-toolbar-hoverBackground, #3f3f3f);
+}
+
+.parseTreeErrorAction:focus-visible {
+    outline: 1px solid var(--vscode-focusBorder, #007ACC);
+    outline-offset: 1px;
+}
+
+.parseTreeInspectorHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.parseTreeInspectorTitle {
+    margin: 0;
+    overflow-wrap: anywhere;
+    color: var(--vscode-foreground);
+    font-family: var(--vscode-editor-font-family, monospace);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.parseTreeInspectorMeta {
+    margin: 0;
+    color: var(--vscode-descriptionForeground, var(--vscode-foreground));
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.parseTreeKindBadge {
+    flex: 0 0 auto;
+    padding: 1px 6px;
+    border-radius: 3px;
+    background: var(--vscode-badge-background, #444);
+    color: var(--vscode-badge-foreground, #fff);
+    font-family: var(--vscode-editor-font-family, monospace);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+}
+
 .glass {
     background: color-mix(in srgb, var(--vscode-editor-background) 90%, white transparent);
     border-radius: 0;

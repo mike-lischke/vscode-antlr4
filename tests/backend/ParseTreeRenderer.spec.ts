@@ -5,7 +5,76 @@
 
 import { describe, expect, it } from "vitest";
 
+import type { IParseTreeNode } from "../../src/webview-scripts/types.js";
+import type { IParseTreeNodeSize } from "../../src/webview-scripts/ParseTreeLayout.js";
+import { ParseTreeLayout } from "../../src/webview-scripts/ParseTreeLayout.js";
 import { ParseTreeRenderer } from "../../src/webview-scripts/ParseTreeRenderer.js";
+
+const makeRule = (id: number, name: string, children: IParseTreeNode[], start = 0,
+    stop = 0): IParseTreeNode => {
+    return {
+        type: "rule",
+        id,
+        ruleIndex: 0,
+        name,
+        range: {
+            startIndex: start,
+            stopIndex: stop,
+            length: stop - start + 1,
+        },
+        children,
+    };
+};
+
+const makeTerminal = (id: number, name: string, text: string, tokenIndex: number): IParseTreeNode => {
+    return {
+        type: "terminal",
+        id,
+        name,
+        symbol: {
+            text,
+            type: 1,
+            name,
+            line: 1,
+            offset: 0,
+            channel: 0,
+            tokenIndex,
+            startIndex: tokenIndex,
+            stopIndex: tokenIndex,
+        },
+        children: [],
+    };
+};
+
+const makeError = (id: number, name: string, text: string, message: string): IParseTreeNode => {
+    return {
+        type: "error",
+        id,
+        name,
+        symbol: {
+            text,
+            type: 1,
+            name,
+            line: 1,
+            offset: 0,
+            channel: 0,
+            tokenIndex: -1,
+            startIndex: -1,
+            stopIndex: -1,
+        },
+        error: message,
+        children: [],
+    };
+};
+
+const defaultSize = (width = 60): IParseTreeNodeSize => {
+    return {
+        width,
+        height: 28,
+        footprintWidth: width,
+        bottomOverflow: 0,
+    };
+};
 
 describe("ParseTreeRenderer", () => {
     it("Fits the complete tree bounds into the viewport", () => {
@@ -34,5 +103,186 @@ describe("ParseTreeRenderer", () => {
         expect(transform.k).toBe(0.75);
         expect(transform.x).toBeCloseTo((800 - 75) / 2);
         expect(transform.y).toBeCloseTo((600 - 75) / 2);
+    });
+});
+
+describe("ParseTreeLayout", () => {
+    const buildSampleTree = (): IParseTreeNode => {
+        return makeRule(1, "queries", [
+            makeRule(2, "query", [
+                makeRule(3, "simpleStatement", [
+                    makeRule(4, "selectStatement", [
+                        makeRule(5, "querySpecification", [
+                            makeTerminal(6, "SELECT_SYMBOL", "select", 0),
+                            makeTerminal(7, "FROM_SYMBOL", "from", 4),
+                        ], 0, 6),
+                    ], 0, 6),
+                ], 0, 6),
+                makeError(8, "SEMICOLON_SYMBOL", "<missing SEMICOLON_SYMBOL>", "missing SEMICOLON_SYMBOL at '<EOF>'"),
+            ], 0, 6),
+        ], 0, 6);
+    };
+
+    it("collapses maximal unary rule chains when requested", () => {
+        const tree = buildSampleTree();
+        const expanded = ParseTreeLayout.buildVisibleTree(tree, new Set(), false);
+        expect(expanded).toBeDefined();
+        expect(ParseTreeLayout.collectNodes(expanded!).map((node) => {
+            return node.label;
+        })).toEqual([
+            "queries", "query", "simpleStatement", "selectStatement", "querySpecification", "SELECT_SYMBOL",
+            "FROM_SYMBOL", "SEMICOLON_SYMBOL",
+        ]);
+
+        const collapsed = ParseTreeLayout.buildVisibleTree(tree, new Set(), true);
+        expect(collapsed).toBeDefined();
+        const query = collapsed!.children[0];
+        const chain = query.children[0];
+        expect(chain.kind).toBe("chain");
+        expect(chain.chainLength).toBe(2);
+        expect(chain.chainNames).toEqual(["simpleStatement", "selectStatement"]);
+        expect(chain.label).toBe("2 unary rules");
+        expect(chain.children).toHaveLength(1);
+        expect(chain.children[0].label).toBe("querySpecification");
+    });
+
+    it("does not collapse single unary rule nodes", () => {
+        const tree = makeRule(1, "root", [
+            makeRule(2, "onlyUnary", [
+                makeTerminal(3, "A", "a", 0),
+                makeTerminal(4, "B", "b", 1),
+            ], 0, 1),
+        ], 0, 1);
+        const visible = ParseTreeLayout.buildVisibleTree(tree, new Set(), true);
+        expect(visible).toBeDefined();
+        expect(visible!.kind).toBe("rule");
+        expect(visible!.children[0].kind).toBe("rule");
+        expect(visible!.children[0].label).toBe("onlyUnary");
+    });
+
+    it("collapses individual subtrees and preserves their children metadata", () => {
+        const tree = buildSampleTree();
+        const visible = ParseTreeLayout.buildVisibleTree(tree, new Set([5]), false);
+        expect(visible).toBeDefined();
+        const query = visible!.children[0];
+        const simpleStatement = query.children[0];
+        const selectStatement = simpleStatement.children[0];
+        const querySpecification = selectStatement.children[0];
+        expect(querySpecification.collapsed).toBe(true);
+        expect(querySpecification.hasChildren).toBe(true);
+        expect(querySpecification.children).toEqual([]);
+    });
+
+    it("aligns all leaves on the deepest row and centers parents over their children", () => {
+        const tree = makeRule(1, "root", [
+            makeRule(2, "left", [makeTerminal(3, "T1", "a", 0)], 0, 0),
+            makeRule(4, "right", [
+                makeRule(5, "deeper", [makeTerminal(6, "T2", "b", 1)], 1, 1),
+            ], 1, 1),
+        ], 0, 1);
+        const visible = ParseTreeLayout.buildVisibleTree(tree, new Set(), false)!;
+        const sizes = new Map<string, IParseTreeNodeSize>();
+        for (const node of ParseTreeLayout.collectNodes(visible)) {
+            sizes.set(node.key, defaultSize(60));
+        }
+
+        const result = ParseTreeLayout.layout(visible, sizes);
+        const nodes = new Map(result.nodes.map((node) => {
+            return [node.key, node];
+        }));
+        const root = nodes.get("1")!;
+        const left = nodes.get("2")!;
+        const terminal1 = nodes.get("3")!;
+        const right = nodes.get("4")!;
+        const deeper = nodes.get("5")!;
+        const terminal2 = nodes.get("6")!;
+
+        expect(terminal1.top).toBe(terminal2.top);
+        expect(terminal1.top).toBeGreaterThan(left.top);
+        expect(deeper.top).toBeGreaterThan(right.top);
+        expect(left.top).toBe(right.top);
+        expect(terminal1.top).toBe(156);
+        expect(root.centerX).toBe(74);
+        expect(left.centerX).toBe(30);
+        expect(right.centerX).toBe(118);
+        expect(deeper.centerX).toBe(right.centerX);
+        expect(result.width).toBe(148);
+        expect(result.height).toBe(156 + 28);
+    });
+
+    it("keeps leaves at their natural depth in unclustered mode", () => {
+        const tree = makeRule(1, "root", [
+            makeRule(2, "left", [makeTerminal(3, "T1", "a", 0)], 0, 0),
+            makeRule(4, "right", [
+                makeRule(5, "deeper", [makeTerminal(6, "T2", "b", 1)], 1, 1),
+            ], 1, 1),
+        ], 0, 1);
+        const visible = ParseTreeLayout.buildVisibleTree(tree, new Set(), false)!;
+        const sizes = new Map<string, IParseTreeNodeSize>();
+        for (const node of ParseTreeLayout.collectNodes(visible)) {
+            sizes.set(node.key, defaultSize(60));
+        }
+
+        const clustered = ParseTreeLayout.layout(visible, sizes, true);
+        const unclusteredVisible = ParseTreeLayout.buildVisibleTree(tree, new Set(), false)!;
+        const unclustered = ParseTreeLayout.layout(unclusteredVisible, sizes, false);
+        const clusteredNodes = new Map(clustered.nodes.map((node) => {
+            return [node.key, node];
+        }));
+        const unclusteredNodes = new Map(unclustered.nodes.map((node) => {
+            return [node.key, node];
+        }));
+
+        expect(clusteredNodes.get("3")!.top).toBe(clusteredNodes.get("6")!.top);
+        expect(unclusteredNodes.get("3")!.top).toBe(104);
+        expect(unclusteredNodes.get("5")!.top).toBe(104);
+        expect(unclusteredNodes.get("6")!.top).toBe(156);
+        expect(unclusteredNodes.get("3")!.top).toBeLessThan(unclusteredNodes.get("6")!.top);
+        expect(unclusteredNodes.get("3")!.centerX).toBe(clusteredNodes.get("3")!.centerX);
+    });
+
+    it("adapts node positions to measured node widths and token label footprints", () => {
+        const tree = makeRule(1, "root", [
+            makeTerminal(2, "A", "a", 0),
+            makeRule(3, "branch", [makeTerminal(4, "B", "b", 1)], 1, 1),
+        ], 0, 1);
+        const visible = ParseTreeLayout.buildVisibleTree(tree, new Set(), false)!;
+        const sizes = new Map<string, IParseTreeNodeSize>();
+        for (const node of ParseTreeLayout.collectNodes(visible)) {
+            sizes.set(node.key, defaultSize(60));
+        }
+
+        sizes.set("2", {
+            width: 60,
+            height: 28,
+            footprintWidth: 140,
+            bottomOverflow: 22,
+        });
+        sizes.set("4", {
+            width: 100,
+            height: 28,
+            footprintWidth: 100,
+            bottomOverflow: 22,
+        });
+
+        const result = ParseTreeLayout.layout(visible, sizes);
+        const nodes = new Map(result.nodes.map((node) => {
+            return [node.key, node];
+        }));
+        expect(nodes.get("2")!.centerX).toBe(70);
+        expect(nodes.get("2")!.left).toBe(40);
+        expect(nodes.get("3")!.centerX).toBe(218);
+        expect(nodes.get("4")!.centerX).toBe(218);
+        expect(nodes.get("4")!.left).toBe(168);
+        expect(result.width).toBe(268);
+        expect(result.height).toBe(28 + ParseTreeLayout.verticalGap + 28 + ParseTreeLayout.verticalGap + 28 + 22);
+    });
+
+    it("collects error nodes with their enclosing rule and interpreter message", () => {
+        const errors = ParseTreeLayout.findErrorNodes(buildSampleTree());
+        expect(errors).toHaveLength(1);
+        expect(errors[0].ruleName).toBe("query");
+        expect(errors[0].node.name).toBe("SEMICOLON_SYMBOL");
+        expect(errors[0].node.error).toBe("missing SEMICOLON_SYMBOL at '<EOF>'");
     });
 });

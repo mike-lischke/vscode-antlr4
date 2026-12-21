@@ -31,6 +31,27 @@ export interface IExtensionTestApi {
      * @returns The assistant state.
      */
     getPrecedenceAssistantState(): IPrecedenceAssistantState;
+
+    /**
+     * Sets the persisted debug input without interacting with the debug input view.
+     *
+     * @param value The test input to remember.
+     */
+    setDebugInput(value: string): void;
+
+    /**
+     * Returns the last generated parse tree webview HTML.
+     *
+     * @returns The parse tree webview HTML.
+     */
+    getParseTreeWebviewHtml(): string;
+
+    /**
+     * Returns the parse tree data last sent to the parse tree webview.
+     *
+     * @returns The parse tree root node.
+     */
+    getParseTreeData(): IParseTreeNode | undefined;
 }
 
 /** Multiple symbol kinds can be involved in a symbol lookup. */
@@ -128,6 +149,9 @@ export interface IParseTreeNode {
 
     /** Only valid for non-rule nodes. */
     symbol?: ILexerToken;
+
+    /** Only valid for error nodes: the message reported by the interpreter. */
+    error?: string;
 
     /** Available for all node types, but empty for non-rule types. */
     children: IParseTreeNode[];

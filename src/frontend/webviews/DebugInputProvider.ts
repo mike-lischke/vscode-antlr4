@@ -89,6 +89,22 @@ export class DebugInputProvider implements WebviewViewProvider {
         resolve(undefined);
     }
 
+    /**
+     * Sets and persists the debug input immediately. Used by the integration tests to start a debug session
+     * without interacting with the input view.
+     *
+     * @param value The test input to remember.
+     */
+    public setInput(value: string): void {
+        this.input = value;
+        if (this.saveTimer) {
+            clearTimeout(this.saveTimer);
+            this.saveTimer = undefined;
+        }
+
+        void this.context.workspaceState.update(DebugInputProvider.storageKey, this.input);
+    }
+
     private handleMessage(message: unknown): void {
         if (!message || typeof message !== "object") {
             return;
@@ -107,7 +123,7 @@ export class DebugInputProvider implements WebviewViewProvider {
 
             case "inputChanged": {
                 if (typeof value === "string") {
-                    this.setInput(value);
+                    this.scheduleInputSave(value);
                 }
 
                 break;
@@ -135,7 +151,7 @@ export class DebugInputProvider implements WebviewViewProvider {
         }
     }
 
-    private setInput(value: string): void {
+    private scheduleInputSave(value: string): void {
         this.input = value;
         if (this.saveTimer) {
             clearTimeout(this.saveTimer);

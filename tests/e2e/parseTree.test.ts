@@ -1,0 +1,254 @@
+/*
+ * Copyright (c) Mike Lischke. All rights reserved.
+ * Licensed under the MIT License. See License.txt in the project root for license information.
+ */
+
+import * as assert from "node:assert/strict";
+
+import * as vscode from "vscode";
+
+import { E2eUtils } from "./E2eUtils.js";
+
+const extensionId = "mike-lischke.vscode-antlr4";
+const grammarName = "ParseTreeE2e";
+const sessionName = "Parse Tree E2E";
+
+interface IParseTreeTestToken {
+    text: string;
+    tokenIndex: number;
+    line: number;
+    offset: number;
+}
+
+interface IParseTreeTestNode {
+    type: string;
+    id: number;
+    name: string;
+    error?: string;
+    symbol?: IParseTreeTestToken;
+    children: IParseTreeTestNode[];
+}
+
+interface IExtensionTestApi {
+    setDebugInput(value: string): void;
+    getParseTreeWebviewHtml(): string;
+    getParseTreeData(): IParseTreeTestNode | undefined;
+}
+
+describe("antlr-ng parse tree view", () => {
+    let testApi: IExtensionTestApi | undefined;
+
+    const api = (): IExtensionTestApi => {
+        assert.ok(testApi, "Expected the extension test API");
+
+        return testApi;
+    };
+
+    const findNodes = (node: IParseTreeTestNode, predicate: (candidate: IParseTreeTestNode) => boolean):
+        IParseTreeTestNode[] => {
+        const result: IParseTreeTestNode[] = [];
+        if (predicate(node)) {
+            result.push(node);
+        }
+
+        for (const child of node.children) {
+            result.push(...findNodes(child, predicate));
+        }
+
+        return result;
+    };
+
+    const createParseTreeGrammar = (): string => {
+        return E2eUtils.createGrammarFile(grammarName, [
+            `grammar ${grammarName};`,
+            "",
+            "start: wrapper;",
+            "wrapper: expression;",
+            "expression: ID SEMI;",
+            "ID: [a-z]+;",
+            "SEMI: ';';",
+            "WS: [ \\t\\r\\n]+ -> skip;",
+            "",
+        ]);
+    };
+
+    const runParseTreeDebugSession = async (grammarPath: string, input: string): Promise<void> => {
+        api().setDebugInput(input);
+        const terminated = new Promise<void>((resolve) => {
+            const disposable = vscode.debug.onDidTerminateDebugSession((session) => {
+                if (session.name === sessionName) {
+                    disposable.dispose();
+                    resolve();
+                }
+            });
+        });
+
+        const started = await vscode.debug.startDebugging(undefined, {
+            type: "antlr-debug",
+            request: "launch",
+            name: sessionName,
+            grammar: grammarPath,
+            startRule: "start",
+            printParseTree: false,
+            visualParseTree: true,
+            noDebug: true,
+        });
+        assert.strictEqual(started, true);
+        await terminated;
+    };
+
+    const openParseTreeGrammar = async (): Promise<{ grammarPath: string; document: vscode.TextDocument; }> => {
+        const grammarPath = createParseTreeGrammar();
+        const document = await E2eUtils.openResource(vscode.Uri.file(grammarPath));
+        assert.strictEqual(document.languageId, "antlr");
+
+        return { grammarPath, document };
+    };
+
+    const waitForParseTreeData = async (accept: (root: IParseTreeTestNode) => boolean):
+        Promise<IParseTreeTestNode> => {
+        return E2eUtils.waitFor("parse tree data", () => {
+            return api().getParseTreeData();
+        }, (root) => {
+            return accept(root);
+        });
+    };
+
+    const waitForParseTreeHtml = (): Promise<string> => {
+        return E2eUtils.waitFor("parse tree webview HTML", () => {
+            return api().getParseTreeWebviewHtml();
+        }, (html) => {
+            return html.length > 0;
+        });
+    };
+
+    before(async () => {
+        const extension = vscode.extensions.getExtension(extensionId);
+        assert.ok(extension, `Extension ${extensionId} was not found`);
+        const exported: unknown = await extension.activate();
+        assert.ok(exported && typeof exported === "object" && "getParseTreeData" in exported,
+            "Expected the parse tree test API");
+        testApi = exported as IExtensionTestApi;
+    });
+
+    afterEach(async () => {
+        const session = vscode.debug.activeDebugSession;
+        if (session) {
+            await vscode.debug.stopDebugging(session);
+        }
+
+        await E2eUtils.closeWebviewTabs();
+        E2eUtils.removeFixturePath(".e2e-tmp");
+    });
+
+    it("opens the parse tree webview for a debug session", async () => {
+        const { grammarPath, document } = await openParseTreeGrammar();
+        try {
+            await runParseTreeDebugSession(grammarPath, "a;");
+
+            const tab = await E2eUtils.waitForWebviewTab(`Parse Tree: ${grammarName}.g4`);
+            assert.ok(tab.input instanceof vscode.TabInputWebview);
+
+            const root = await waitForParseTreeData((candidate) => {
+                return candidate.name === "start" && candidate.children.length > 0;
+            });
+            assert.strictEqual(root.type, "rule");
+            assert.strictEqual(root.children[0].name, "wrapper");
+            assert.strictEqual(root.children[0].children[0].name, "expression");
+
+            const terminals = findNodes(root, (node) => {
+                return node.type === "terminal";
+            });
+            assert.deepStrictEqual(terminals.map((node) => {
+                return node.symbol?.text;
+            }), ["a", ";"]);
+            assert.deepStrictEqual(terminals.map((node) => {
+                return node.symbol?.tokenIndex;
+            }), [0, 1]);
+            assert.strictEqual(findNodes(root, (node) => {
+                return node.type === "error";
+            }).length, 0);
+
+            const html = await waitForParseTreeHtml();
+            assert.ok(html.includes(`>${grammarName}.g4<`));
+            assert.ok(html.includes(`id="clusteredButton"`));
+            assert.ok(html.includes(`id="unclusteredButton"`));
+            assert.ok(html.includes(`id="toggleChainsButton"`));
+            assert.ok(html.includes(`id="jumpErrorButton"`));
+            assert.ok(html.includes(`id="parseTreeErrorSection"`));
+            assert.ok(html.includes(`class="sidebarSection parseTreeLegend"`));
+            assert.ok(html.includes("<span>Rule</span>"));
+            assert.ok(html.includes("<span>Terminal</span>"));
+            assert.ok(html.includes("<span>Error</span>"));
+            assert.ok(!html.includes("Missing"));
+            assert.ok(html.includes("ParseTreeRenderer.mjs"));
+        } finally {
+            await E2eUtils.closeDocument(document);
+        }
+    });
+
+    it("shows interpreter errors and their message in the parse tree data", async () => {
+        const { grammarPath, document } = await openParseTreeGrammar();
+        try {
+            await runParseTreeDebugSession(grammarPath, "a");
+
+            await E2eUtils.waitForWebviewTab(`Parse Tree: ${grammarName}.g4`);
+            const root = await waitForParseTreeData((candidate) => {
+                return findNodes(candidate, (node) => {
+                    return node.type === "error";
+                }).length > 0;
+            });
+            const errors = findNodes(root, (node) => {
+                return node.type === "error";
+            });
+            assert.strictEqual(errors.length, 1);
+            const errorNode = errors[0];
+            assert.strictEqual(errorNode.name, "SEMI");
+            const symbol = errorNode.symbol;
+            assert.ok(symbol);
+            assert.strictEqual(symbol.text, "<missing ';'>");
+            assert.strictEqual(symbol.tokenIndex, -1);
+            assert.strictEqual(errorNode.error, "missing ';' at '<EOF>'");
+
+            const html = await waitForParseTreeHtml();
+            assert.ok(html.includes("missing ';'"));
+            assert.ok(!html.includes(">Missing<"));
+        } finally {
+            await E2eUtils.closeDocument(document);
+        }
+    });
+
+    it("updates the existing parse tree webview when debugging again", async () => {
+        const { grammarPath, document } = await openParseTreeGrammar();
+        try {
+            await runParseTreeDebugSession(grammarPath, "a;");
+            await E2eUtils.waitForWebviewTab(`Parse Tree: ${grammarName}.g4`);
+            await waitForParseTreeData((candidate) => {
+                return candidate.name === "start" && findNodes(candidate, (node) => {
+                    return node.type === "error";
+                }).length === 0;
+            });
+
+            await runParseTreeDebugSession(grammarPath, "a");
+            const root = await waitForParseTreeData((candidate) => {
+                return findNodes(candidate, (node) => {
+                    return node.type === "error";
+                }).length > 0;
+            });
+            const errors = findNodes(root, (node) => {
+                return node.type === "error";
+            });
+            assert.strictEqual(errors.length, 1);
+
+            const parseTreeTabs = vscode.window.tabGroups.all.flatMap((group) => {
+                return group.tabs;
+            }).filter((candidate) => {
+                return candidate.label === `Parse Tree: ${grammarName}.g4`
+                    && candidate.input instanceof vscode.TabInputWebview;
+            });
+            assert.strictEqual(parseTreeTabs.length, 1);
+        } finally {
+            await E2eUtils.closeDocument(document);
+        }
+    });
+});

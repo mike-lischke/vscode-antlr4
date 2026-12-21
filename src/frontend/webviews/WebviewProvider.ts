@@ -4,7 +4,7 @@
  */
 
 import { randomBytes } from "node:crypto";
-import { basename, join } from "path";
+import { basename, dirname, join } from "path";
 
 import { ExtensionContext, TextEditor, Uri, ViewColumn, Webview, WebviewPanel, window, workspace } from "vscode";
 
@@ -177,13 +177,18 @@ export class WebviewProvider {
                         svg = svg.replace("</svg>", cssText);
 
                         if (typeof message.type === "string" && WebviewProvider.graphTypes.has(message.type)) {
+                            const type = message.type;
                             const safeName = basename(message.name);
                             if (safeName.length > 0 && safeName !== "." && safeName !== "..") {
-                                const section = "antlr4." + message.type;
-                                const saveDir = workspace.getConfiguration(section).get<string>("saveDir") ?? "";
-                                const target = join(saveDir, safeName + "." + message.type);
-                                FrontendUtils.exportDataWithConfirmation(target,
-                                    { "Scalable Vector Graphic": ["svg"] }, svg, []);
+                                const section = "antlr4." + type;
+                                const saveDir = this.getExportDirectory(type, section);
+                                const target = join(saveDir, safeName + "." + type);
+                                void FrontendUtils.exportDataWithConfirmation(target,
+                                    { "Scalable Vector Graphic": ["svg"] }, svg, []).then((uri) => {
+                                    if (uri) {
+                                        this.rememberExportDirectory(type, dirname(uri.fsPath));
+                                    }
+                                });
                             }
                         }
                     }
@@ -193,15 +198,18 @@ export class WebviewProvider {
 
                 case "saveSVGList": { // Save a list of SVG files.
                     if (typeof message.type === "string" && WebviewProvider.graphTypes.has(message.type)) {
-                        const section = "antlr4." + message.type;
-                        const saveDir = workspace.getConfiguration(section).get<string>("saveDir");
+                        const type = message.type;
+                        const section = "antlr4." + type;
+                        const saveDir = this.getExportDirectory(type, section);
                         void window.showOpenDialog({
-                            defaultUri: Uri.file(saveDir ?? ""),
+                            defaultUri: Uri.file(saveDir),
                             canSelectFolders: true,
                             canSelectFiles: false,
                             canSelectMany: false,
                         }).then((uri) => {
                             if (uri?.length === 1) {
+                                this.rememberExportDirectory(type, uri[0].fsPath);
+
                                 const css: string[] = [];
                                 css.push(FrontendUtils.getMiscPath("light.css", this.context));
 
@@ -260,6 +268,7 @@ export class WebviewProvider {
                 case "saveHTML": {
                     if (typeof message.type === "string" && WebviewProvider.graphTypes.has(message.type)
                         && typeof message.name === "string" && typeof message.html === "string") {
+                        const type = message.type;
                         const safeName = basename(message.name);
                         if (safeName.length === 0 || safeName === "." || safeName === "..") {
                             break;
@@ -276,10 +285,15 @@ export class WebviewProvider {
                             }
                         }
 
-                        const section = "antlr4." + message.type;
-                        const saveDir = workspace.getConfiguration(section).get<string>("saveDir") ?? "";
-                        const target = join(saveDir, safeName + "." + message.type);
-                        FrontendUtils.exportDataWithConfirmation(target, { HTML: ["html"] }, message.html, css);
+                        const section = "antlr4." + type;
+                        const saveDir = this.getExportDirectory(type, section);
+                        const target = join(saveDir, safeName + "." + type);
+                        void FrontendUtils.exportDataWithConfirmation(target, { HTML: ["html"] }, message.html, css)
+                            .then((uri) => {
+                                if (uri) {
+                                    this.rememberExportDirectory(type, dirname(uri.fsPath));
+                                }
+                            });
                     }
 
                     break;
@@ -475,6 +489,19 @@ export class WebviewProvider {
 
     protected generateNonce(): string {
         return randomBytes(16).toString("hex");
+    }
+
+    private getExportDirectory(type: string, section: string): string {
+        const lastDirectory = this.context.workspaceState.get<string>(`antlr4.export.lastDir.${type}`);
+        if (lastDirectory && lastDirectory.length > 0) {
+            return lastDirectory;
+        }
+
+        return workspace.getConfiguration(section).get<string>("saveDir") ?? "";
+    }
+
+    private rememberExportDirectory(type: string, directory: string): void {
+        void this.context.workspaceState.update(`antlr4.export.lastDir.${type}`, directory);
     }
 
     private storeRestoreState(uri: Uri, options: IWebviewShowOptions): void {

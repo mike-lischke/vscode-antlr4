@@ -31,6 +31,15 @@ export const activate = (context: ExtensionContext): IExtensionTestApi | undefin
             getPrecedenceAssistantState: () => {
                 return extensionHost.getPrecedenceAssistantState();
             },
+            setDebugInput: (value) => {
+                extensionHost.setDebugInput(value);
+            },
+            getParseTreeWebviewHtml: () => {
+                return extensionHost.getParseTreeWebviewHtml();
+            },
+            getParseTreeData: () => {
+                return extensionHost.getParseTreeData();
+            },
         };
     }
 

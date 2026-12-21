@@ -17,6 +17,7 @@ import {
     IImprovementCommandArguments, IPosition, IRange, IRuleAtPosition, RefactoringCommand,
 } from "./language-service/api/index.js";
 import type { IParserGenerationSettings, IPrecedenceAssistantState } from "./webview-scripts/types.js";
+import type { IParseTreeNode } from "./types.js";
 import { AnalysisScheduler } from "./language-service/analysis/AnalysisScheduler.js";
 import { LocalAntlrLanguageService } from "./language-service/LocalAntlrLanguageService.js";
 import { DebugService } from "./backend/DebugService.js";
@@ -219,6 +220,33 @@ export class ExtensionHost {
      */
     public getPrecedenceAssistantState(): IPrecedenceAssistantState {
         return this.precedenceAssistantProvider.currentState;
+    }
+
+    /**
+     * Sets the debug input value for integration tests.
+     *
+     * @param value The test input to remember.
+     */
+    public setDebugInput(value: string): void {
+        this.debugInputProvider.setInput(value);
+    }
+
+    /**
+     * Returns the last generated parse tree webview HTML for integration tests.
+     *
+     * @returns The generated webview HTML.
+     */
+    public getParseTreeWebviewHtml(): string {
+        return this.parseTreeProvider.lastWebviewHtml;
+    }
+
+    /**
+     * Returns the parse tree data last sent to the parse tree webview for integration tests.
+     *
+     * @returns The parse tree root node.
+     */
+    public getParseTreeData(): IParseTreeNode | undefined {
+        return this.parseTreeProvider.lastParseTree;
     }
 
     private addProvidersAndCommands(context: ExtensionContext): void {

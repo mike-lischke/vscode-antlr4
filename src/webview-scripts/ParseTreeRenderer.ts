@@ -4,21 +4,13 @@
  */
 
 import type { IParseTreeNode } from "./types.js";
+import type {
+    IParseTreeErrorNode, IParseTreeNodeSize, IParseTreeLayoutResult, IVisibleParseTreeNode,
+} from "./ParseTreeLayout.js";
+import { ParseTreeLayout } from "./ParseTreeLayout.js";
 
-export interface IRendererData {
-    parseTreeData: IParseTreeNode;
-    useCluster: boolean;
-    horizontal: boolean;
-    initialScale: number;
-    initialTranslateX: number;
-    initialTranslateY: number;
-}
-
-interface IParseTreeRenderNode extends IParseTreeNode {
-    x0?: number;
-    y0?: number;
-
-    childrenBackup?: ParseTreeLayoutNode[];
+export interface IParseTreeRendererData {
+    parseTreeData?: IParseTreeNode | null;
 }
 
 export interface IParseTreeBounds {
@@ -34,66 +26,59 @@ export interface IParseTreeTransform {
     k: number;
 }
 
-// Type aliases for better handling/reading.
-type ParseTreeLayoutNode = d3.HierarchyPointNode<IParseTreeRenderNode>;
-type ParseTreeSelection = d3.Selection<SVGElement, ParseTreeLayoutNode, SVGElement, IParseTreeRenderNode>;
-
 // The parse tree renderer is used in webviews as a single instance class.
 export class ParseTreeRenderer {
     private static readonly parseTreePadding = 40;
     private static readonly minParseTreeScale = 0.01;
+    private static readonly svgNamespace = "http://www.w3.org/2000/svg";
 
-    private readonly duration = 200;
     private width = 1000;
     private height = 1000;
 
-    private nodeSizeFactor = 1;
-    private nodeWidth = 60;
-    private nodeHeight = 190;
+    private svg: d3.Selection<SVGSVGElement, unknown, null, undefined>;
+    private topGroup: d3.Selection<SVGGElement, unknown, null, undefined>;
+    private edgesGroup: d3.Selection<SVGGElement, unknown, null, undefined>;
+    private nodesGroup: d3.Selection<SVGGElement, unknown, null, undefined>;
+    private zoom: d3.ZoomBehavior<SVGSVGElement, unknown>;
 
-    private rectW = 180;
-    private rectH = 23;
+    private treeRoot?: IParseTreeNode;
+    private visibleRoot?: IVisibleParseTreeNode;
+    private layout?: IParseTreeLayoutResult;
+    private errorNodes: IParseTreeErrorNode[] = [];
+    private readonly collapsedIds = new Set<number>();
+    private selectedKey?: string;
+    private clustered = true;
+    private chainsCollapsed = false;
+    private hasTransform = false;
 
-    private root?: ParseTreeLayoutNode;
-
-    private svg: d3.Selection<SVGElement, IParseTreeRenderNode, HTMLElement, unknown>;
-    private topGroup: d3.Selection<SVGElement, IParseTreeRenderNode, HTMLElement, unknown>;
-
-    private zoom: d3.ZoomBehavior<SVGElement, IParseTreeRenderNode>;
-    private cluster: d3.ClusterLayout<IParseTreeRenderNode>;
-    private tree: d3.TreeLayout<IParseTreeRenderNode>;
-
-    private nodeSelection!: ParseTreeSelection;
-    private linkSelection!: ParseTreeSelection;
-
-    private data?: IRendererData;
+    private readonly nodeElements = new Map<string, SVGGElement>();
+    private readonly edgeElements = new Map<string, SVGPathElement>();
+    private readonly nodeMap = new Map<string, IVisibleParseTreeNode>();
+    private readonly nodeSizes = new Map<string, IParseTreeNodeSize>();
 
     public constructor() {
-        // The calling webpage must define an <svg /> node in the document.
-        this.svg = d3.select<SVGElement, IParseTreeRenderNode>("svg")
-            .attr("xmlns", "http://www.w3.org/2000/svg")
+        const svgElement = document.querySelector<SVGSVGElement>("svg.parseTreeSvg");
+        if (!svgElement) {
+            throw new Error("The parse tree webview has no SVG element.");
+        }
+
+        this.svg = d3.select<SVGSVGElement, unknown>(svgElement)
+            .attr("xmlns", ParseTreeRenderer.svgNamespace)
             .attr("version", "1.1")
             .attr("viewBox", `0 0 ${this.width} ${this.height}`);
 
-        this.topGroup = this.svg.append<SVGElement>("g");
+        this.topGroup = this.svg.append<SVGGElement>("g").classed("parse-tree-top-group", true);
+        this.edgesGroup = this.topGroup.append<SVGGElement>("g").classed("parse-tree-edges", true);
+        this.nodesGroup = this.topGroup.append<SVGGElement>("g").classed("parse-tree-nodes", true);
 
-        this.zoom = d3.zoom<SVGElement, IParseTreeRenderNode>()
-            .scaleExtent([0.01, 3])
-            .on("zoom", (event: d3.D3ZoomEvent<SVGElement, IParseTreeRenderNode>) => {
+        this.zoom = d3.zoom<SVGSVGElement, unknown>()
+            .scaleExtent([ParseTreeRenderer.minParseTreeScale, 3])
+            .on("zoom", (event: d3.D3ZoomEvent<SVGSVGElement, unknown>) => {
                 this.topGroup.attr("transform", event.transform.toString());
             });
+        this.svg.call(this.zoom).on("dblclick.zoom", null);
 
-        this.tree = d3.tree<IParseTreeRenderNode>()
-            .nodeSize([this.nodeWidth, this.nodeHeight])
-            .separation((a, b) => {
-                return a.parent === b.parent ? 1 : 1.4;
-            });
-
-        this.cluster = d3.cluster<IParseTreeRenderNode>()
-            .nodeSize([this.nodeWidth, this.nodeHeight])
-            .separation((a, b) => {
-                return a.parent === b.parent ? 1 : 1.4;
-            });
+        this.initializeControls();
     }
 
     /**
@@ -123,551 +108,795 @@ export class ParseTreeRenderer {
     }
 
     /**
-     * @returns the currently active top level transformation.
+     * Loads a new parse tree and updates the header, sidebar and canvas.
+     *
+     * @param data The parse tree data to render.
      */
-    public get transform(): string {
-        return this.topGroup.attr("transform");
+    public loadNewTree(data: IParseTreeRendererData): void {
+        this.treeRoot = data.parseTreeData ?? undefined;
+        const ruleName = this.treeRoot?.name ?? "";
+        const ruleLabel = document.getElementById("headerRuleLabel");
+        if (ruleLabel) {
+            ruleLabel.textContent = ruleName.length > 0 ? ruleName : "—";
+        }
+
+        this.errorNodes = ParseTreeLayout.findErrorNodes(this.treeRoot);
+        this.updateErrorSummary();
+        this.renderTree(true);
     }
 
     /**
-     * Load new tree data, but keep the current draw offset.
-     *
-     * @param data The tree data to load.
+     * Fits the parse tree back into the viewport.
      */
-    public loadNewTree(data: Partial<IRendererData> & { parseTreeData: IParseTreeNode; }): void {
-        this.data = {
-            horizontal: true,
-            useCluster: false,
-            initialTranslateX: 200,
-            initialTranslateY: 400,
-            initialScale: 0.75,
-            ...this.data,
-            ...data,
-        };
-
-        this.nodeWidth = this.data.horizontal ? 60 : 190;
-        this.nodeHeight = this.data.horizontal ? 190 : 60;
-
-        const x0 = this.root?.data.x0 ?? this.width / 2;
-        const y0 = this.root?.data.y0 ?? this.height / 2;
-
-        // d3.hierarchy returns a node without layout coordinates, so technically it's not a point node (yet).
-        // However, once the layout process went through it becomes one.
-        this.root = d3.hierarchy<IParseTreeRenderNode>(this.data.parseTreeData, (node) => {
-            return node.children;
-        }) as ParseTreeLayoutNode;
-
-        if (this.data.useCluster) {
-            this.cluster(this.root);
-        } else {
-            this.tree(this.root);
-        }
-
-        this.root.data.x0 = x0;
-        this.root.data.y0 = y0;
-
-        this.updateLayouts();
-        this.fitTree();
-        this.update(this.root);
+    public resetTransformation(): void {
+        this.applyFitTransform();
     }
 
     /**
-     * Performs a relative size change of the layout node size.
+     * Creates a detached SVG copy that contains the complete diagram instead of the currently visible viewport.
      *
-     * @param factor The factor for the relative change.
+     * @returns The prepared SVG element, or undefined when no parse tree is rendered.
      */
-    public changeNodeSize(factor: number): void {
-        if (this.data) {
-            this.nodeSizeFactor *= factor;
+    public createExportSVG(): SVGSVGElement | undefined {
+        const source = this.svg.node();
+        const layout = this.layout;
+        if (!source || !layout) {
+            return undefined;
+        }
 
-            if (this.data.horizontal) {
-                this.tree.nodeSize([this.nodeWidth, this.nodeHeight * this.nodeSizeFactor]);
-                this.cluster.nodeSize([this.nodeWidth, this.nodeHeight * this.nodeSizeFactor]);
-                this.rectW = 0.9 * this.nodeHeight * this.nodeSizeFactor;
-            } else {
-                this.tree.nodeSize([this.nodeWidth * this.nodeSizeFactor, this.nodeHeight]);
-                this.cluster.nodeSize([this.nodeWidth * this.nodeSizeFactor, this.nodeHeight]);
-                this.rectW = 0.9 * this.nodeWidth * this.nodeSizeFactor;
+        const clone = source.cloneNode(true) as SVGSVGElement;
+        clone.querySelector(".parse-tree-top-group")?.removeAttribute("transform");
+
+        const padding = 20;
+        clone.setAttribute("viewBox",
+            `${-padding} ${-padding} ${layout.width + padding * 2} ${layout.height + padding * 2}`);
+        clone.setAttribute("width", "100%");
+        clone.setAttribute("height", "100%");
+        clone.setAttribute("preserveAspectRatio", "xMidYMid meet");
+        clone.style.display = "block";
+
+        return clone;
+    }
+
+    private initializeControls(): void {
+        document.getElementById("clusteredButton")?.addEventListener("click", () => {
+            this.setClustered(true);
+        });
+        document.getElementById("unclusteredButton")?.addEventListener("click", () => {
+            this.setClustered(false);
+        });
+        this.updateLayoutSwitch();
+
+        const toggleChainsButton = document.getElementById("toggleChainsButton");
+        toggleChainsButton?.addEventListener("click", () => {
+            this.chainsCollapsed = !this.chainsCollapsed;
+            this.updateChainsButton();
+            this.renderTree(false);
+        });
+        this.updateChainsButton();
+
+        document.getElementById("jumpErrorButton")?.addEventListener("click", () => {
+            const firstError = this.errorNodes.at(0);
+            if (firstError) {
+                this.revealNode(String(firstError.node.id));
             }
-
-            this.applyLayoutChanges(0.5);
-        }
-    }
-
-    public toggleOrientation(checkbox: HTMLInputElement): void {
-        if (this.data) {
-            this.data.horizontal = !checkbox.checked;
-            this.nodeWidth = this.data.horizontal ? 60 : 190;
-            this.nodeHeight = this.data.horizontal ? 190 : 60;
-
-            if (this.data.horizontal) {
-                this.tree.nodeSize([this.nodeWidth, this.nodeHeight * this.nodeSizeFactor]);
-                this.cluster.nodeSize([this.nodeWidth, this.nodeHeight * this.nodeSizeFactor]);
-            } else {
-                this.tree.nodeSize([this.nodeWidth * this.nodeSizeFactor, this.nodeHeight]);
-                this.cluster.nodeSize([this.nodeWidth * this.nodeSizeFactor, this.nodeHeight]);
-            }
-
-            this.applyLayoutChanges(1);
-        }
-    }
-
-    public toggleTreeType(checkbox: HTMLInputElement): void {
-        if (this.data) {
-            this.data.useCluster = checkbox.checked;
-            this.applyLayoutChanges(0.5);
-        }
-    }
-
-    public initSwitches(): void {
-        const switch1 = document.getElementById("switch1");
-        if (switch1 instanceof HTMLInputElement) {
-            switch1.checked = this.data?.useCluster ?? false;
-        }
-
-        const switch2 = document.getElementById("switch2");
-        if (switch2 instanceof HTMLInputElement) {
-            switch2.checked = !(this.data?.horizontal ?? false);
-        }
-    }
-
-    private update(parent: ParseTreeLayoutNode): void {
-        if (!this.data || !this.root) {
-            return;
-        }
-
-        const size = this.cluster.nodeSize() ?? [0, 0]; // [width, height]
-
-        this.rectW = (this.data.horizontal ? size[1] : size[0]) * 0.9;
-
-        const layoutNodes = this.root.descendants();
-        this.nodeSelection = this.topGroup.selectAll<SVGElement, ParseTreeLayoutNode>(".tree-node")
-            .data(layoutNodes, (node) => {
-                return node.data.id;
-            });
-
-        const nodeEnter = this.nodeSelection.enter().append<SVGElement>("g")
-            .attr("class", (d) => {
-                if (!d.parent) {
-                    return "tree-node tree-root";
-                }
-
-                let result = "tree-node";
-                switch (d.data.type) {
-                    case "terminal": {
-                        result += " tree-leaf";
-                        break;
-                    }
-
-                    case "error": {
-                        result += " tree-error";
-                        break;
-                    }
-
-                    default:
-                }
-
-                return result;
-            })
-            .attr("transform", () => {
-                if (this.data?.horizontal) {
-                    return `translate(${parent.data.y0 ?? 0}, ${parent.data.x0 ?? 0})`;
-                }
-
-                return `translate(${parent.data.x0 ?? 0}, ${parent.data.y0 ?? 0})`;
-            })
-            .style("opacity", 0)
-            .on("click", this.click);
-
-        nodeEnter.append("rect")
-            .attr("width", this.rectW)
-            .attr("height", this.rectH)
-            .attr("rx", (d) => {
-                return (d.data.type === "rule") ? 0 : 10;
-            })
-            .attr("ry", (d) => {
-                return (d.data.type === "rule") ? 0 : 10;
-            });
-
-        this.createText(nodeEnter);
-        this.updateExistingNodes(1);
-
-        // Transition nodes also to their new position.
-        this.nodeSelection
-            .transition()
-            .duration(this.duration)
-            .attr("transform", (node) => {
-                if (this.data?.horizontal) {
-                    return `translate(${node.y}, ${node.x})`;
-                }
-
-                return `translate(${node.x}, ${node.y})`;
-            })
-            .style("opacity", 1);
-
-        nodeEnter.attr("transform", (node) => {
-            if (this.data?.horizontal) {
-                return `translate(${node.y}, ${node.x})`;
-            }
-
-            return `translate(${node.x}, ${node.y})`;
         });
 
-        // By using a slower transition to fade in the new elements we give the tree more time to make room for them.
-        nodeEnter.transition()
-            .duration(this.duration * 2)
-            .style("opacity", 1);
+        document.getElementById("resetViewButton")?.addEventListener("click", () => {
+            this.resetTransformation();
+        });
 
-        // Nodes to be removed.
-        this.nodeSelection.exit().transition()
-            .duration(this.duration)
-            .style("opacity", 0)
-            .remove();
+        const toggleButton = document.getElementById("toggleInspectorButton");
+        toggleButton?.addEventListener("click", () => {
+            const panel = document.getElementById("inspectorPanel");
+            if (!panel) {
+                return;
+            }
 
-        this.linkSelection = this.topGroup.selectAll<SVGElement, ParseTreeLayoutNode>(".tree-link")
-            .data(layoutNodes.slice(1), (node) => {
-                return node.data.id;
-            });
-
-        // On expand (links).
-        const linkEnter = this.linkSelection.enter().insert("path", "g")
-            .attr("class", "tree-link")
-            .attr("d", this.computeLinks)
-            .style("stroke-opacity", 0);
-
-        // Transition existing links to their new position.
-        this.linkSelection
-            .transition()
-            .duration(this.duration)
-            .attr("d", this.computeLinks).style("stroke-opacity", 1);
-
-        // Fade in new links.
-        linkEnter
-            .transition()
-            .duration(this.duration * 2)
-            .style("stroke-opacity", 1);
-
-        // Fade out and remove old links.
-        this.linkSelection.exit()
-            .transition()
-            .duration(this.duration)
-            .style("stroke-opacity", 0)
-            .remove();
-
-        this.nodeSelection = this.topGroup.selectAll(".tree-node");
-        this.linkSelection = this.topGroup.selectAll(".tree-link");
-
-        // Stash the old positions for transition.
-        layoutNodes.forEach((node) => {
-            node.data.x0 = node.x;
-            node.data.y0 = node.y;
+            const collapsed = panel.classList.toggle("collapsed");
+            toggleButton.classList.toggle("collapsed", collapsed);
+            toggleButton.setAttribute("aria-expanded", String(!collapsed));
         });
     }
 
-    /**
-     * Updates the cluster and tree layouts with the current node sizes.
-     */
-    private updateLayouts(): void {
-        if (this.data) {
-            if (this.data.horizontal) {
-                this.rectW = this.nodeHeight * this.nodeSizeFactor;
-                this.tree.nodeSize([this.nodeWidth, this.rectW]);
-                this.cluster.nodeSize([this.nodeWidth, this.rectW]);
-            } else {
-                this.rectW = this.nodeWidth * this.nodeSizeFactor;
-                this.tree.nodeSize([this.rectW, this.nodeHeight]);
-                this.cluster.nodeSize([this.rectW, this.nodeHeight]);
-            }
-        }
-    }
-
-    private fitTree(): void {
-        if (!this.data || !this.root) {
+    private setClustered(clustered: boolean): void {
+        if (this.clustered === clustered) {
             return;
         }
 
-        const element = this.svg.node();
-        const measuredWidth = element?.clientWidth ?? 0;
-        const measuredHeight = element?.clientHeight ?? 0;
-        this.width = measuredWidth > 0 ? measuredWidth : 1000;
-        this.height = measuredHeight > 0 ? measuredHeight : 1000;
+        this.clustered = clustered;
+        this.updateLayoutSwitch();
+        this.renderTree(true);
+    }
+
+    private updateLayoutSwitch(): void {
+        const clusteredButton = document.getElementById("clusteredButton");
+        const unclusteredButton = document.getElementById("unclusteredButton");
+        if (clusteredButton) {
+            clusteredButton.setAttribute("aria-pressed", String(this.clustered));
+        }
+
+        if (unclusteredButton) {
+            unclusteredButton.setAttribute("aria-pressed", String(!this.clustered));
+        }
+    }
+
+    private updateChainsButton(): void {
+        const button = document.getElementById("toggleChainsButton");
+        const label = document.getElementById("toggleChainsLabel");
+        if (button) {
+            button.setAttribute("aria-pressed", String(this.chainsCollapsed));
+        }
+
+        if (label) {
+            label.textContent = this.chainsCollapsed ? "Expand Chains" : "Collapse Chains";
+        }
+    }
+
+    private renderTree(fit: boolean): void {
+        this.visibleRoot = ParseTreeLayout.buildVisibleTree(this.treeRoot, this.collapsedIds, this.chainsCollapsed);
+        this.nodesGroup.selectAll("*").remove();
+        this.edgesGroup.selectAll("*").remove();
+        this.nodeElements.clear();
+        this.edgeElements.clear();
+        this.nodeMap.clear();
+        this.nodeSizes.clear();
+
+        const emptyState = document.getElementById("parseTreeEmptyState");
+        const svgElement = this.svg.node();
+        if (!this.visibleRoot || !svgElement) {
+            this.visibleRoot = undefined;
+            this.layout = undefined;
+            if (emptyState) {
+                emptyState.hidden = false;
+            }
+
+            this.svg.style("display", "none");
+            this.selectedKey = undefined;
+            this.updateSelection();
+            this.updateInspector();
+
+            return;
+        }
+
+        if (emptyState) {
+            emptyState.hidden = true;
+        }
+
+        this.svg.style("display", "block");
+        this.nodesGroup.attr("opacity", "0");
+
+        for (const node of ParseTreeLayout.collectNodes(this.visibleRoot)) {
+            this.nodeMap.set(node.key, node);
+            const { element, size } = this.createNodeGraphic(node);
+            this.nodeElements.set(node.key, element);
+            this.nodeSizes.set(node.key, size);
+        }
+
+        this.layout = ParseTreeLayout.layout(this.visibleRoot, this.nodeSizes, this.clustered);
+        for (const node of this.layout.nodes) {
+            this.nodeElements.get(node.key)?.setAttribute("transform", `translate(${node.left}, ${node.top})`);
+        }
+
+        this.nodesGroup.attr("opacity", "1");
+
+        for (const node of this.layout.nodes) {
+            if (!node.parent) {
+                continue;
+            }
+
+            const path = this.createSvgElement("path");
+            path.setAttribute("class", node.kind === "error" ? "parse-tree-edge is-error" : "parse-tree-edge");
+            path.setAttribute("d", this.edgePath(node.parent, node));
+            path.setAttribute("data-child-key", node.key);
+            this.edgesGroup.node()?.appendChild(path);
+            this.edgeElements.set(node.key, path);
+        }
+
+        if (this.selectedKey && !this.nodeMap.has(this.selectedKey)) {
+            this.selectedKey = undefined;
+        }
+
+        if (fit || !this.hasTransform) {
+            this.applyFitTransform();
+        }
+
+        this.updateSelection();
+        this.updateInspector();
+    }
+
+    private applyFitTransform(): void {
+        const svgElement = this.svg.node();
+        if (!svgElement || !this.layout) {
+            return;
+        }
+
+        this.width = svgElement.clientWidth > 0 ? svgElement.clientWidth : 1000;
+        this.height = svgElement.clientHeight > 0 ? svgElement.clientHeight : 1000;
         this.svg.attr("viewBox", `0 0 ${this.width} ${this.height}`);
 
-        const horizontal = this.data.horizontal;
-        const rectWidth = (horizontal ? this.nodeHeight : this.nodeWidth) * this.nodeSizeFactor * 0.9;
-        let minX = Number.POSITIVE_INFINITY;
-        let minY = Number.POSITIVE_INFINITY;
-        let maxX = Number.NEGATIVE_INFINITY;
-        let maxY = Number.NEGATIVE_INFINITY;
-        for (const node of this.root.descendants()) {
-            const x = horizontal ? node.y : node.x;
-            const y = horizontal ? node.x : node.y;
-            const width = horizontal ? rectWidth + 160 : rectWidth;
-            const height = horizontal ? this.rectH : this.rectH + 40;
-            minX = Math.min(minX, x);
-            minY = Math.min(minY, y);
-            maxX = Math.max(maxX, x + width);
-            maxY = Math.max(maxY, y + height);
-        }
-
         const bounds: IParseTreeBounds = {
-            minX: Number.isFinite(minX) ? minX : 0,
-            minY: Number.isFinite(minY) ? minY : 0,
-            maxX: Number.isFinite(maxX) ? maxX : this.width,
-            maxY: Number.isFinite(maxY) ? maxY : this.height,
+            minX: 0,
+            minY: 0,
+            maxX: this.layout.width,
+            maxY: this.layout.height,
         };
-        const transform = ParseTreeRenderer.computeTransform(this.width, this.height, bounds,
-            this.data.initialScale);
-        this.svg.call(this.zoom);
-        this.svg.call((selection) => {
-            this.zoom.transform(selection, d3.zoomIdentity
-                .translate(transform.x, transform.y)
-                .scale(transform.k));
-        });
-        this.svg.on("dblclick.zoom", null);
+        const transform = ParseTreeRenderer.computeTransform(this.width, this.height, bounds, 0.75);
+        this.zoom.transform(this.svg, d3.zoomIdentity.translate(transform.x, transform.y).scale(transform.k));
+        this.hasTransform = true;
     }
 
-    /**
-     * Re-render the hierarchy after changing layout related settings.
-     *
-     * @param durationFactor A timing factor which determines how quick animations should run.
-     */
-    private applyLayoutChanges(durationFactor: number): void {
-        if (!this.data || !this.root) {
+    private createNodeGraphic(node: IVisibleParseTreeNode): { element: SVGGElement; size: IParseTreeNodeSize; } {
+        const element = this.createSvgElement("g");
+        const classes = ["parse-tree-node", `parse-tree-node--${node.kind}`];
+        if (node.kind === "rule") {
+            if (!node.parent) {
+                classes.push("is-root");
+            } else if (node.source.children.length === 1) {
+                classes.push("is-unary");
+            }
+        }
+
+        if (node.collapsed) {
+            classes.push("is-collapsed");
+        }
+
+        element.setAttribute("class", classes.join(" "));
+        element.setAttribute("data-key", node.key);
+        element.setAttribute("tabindex", "0");
+        element.setAttribute("role", "button");
+        element.setAttribute("aria-label", `${node.label} ${node.range}`);
+
+        const title = this.createSvgElement("title");
+        title.textContent = this.nodeTooltip(node);
+        element.appendChild(title);
+        this.nodesGroup.node()?.appendChild(element);
+
+        const size = node.kind === "rule" || node.kind === "chain"
+            ? this.populateRuleNode(node, element)
+            : this.populateTerminalNode(node, element);
+        this.bindNodeEvents(element, node);
+
+        return { element, size };
+    }
+
+    private populateRuleNode(node: IVisibleParseTreeNode, group: SVGGElement): IParseTreeNodeSize {
+        const height = 28;
+        const paddingX = 10;
+        const box = this.createSvgElement("rect");
+        const radius = node.kind === "chain" ? height / 2 : 8;
+        box.setAttribute("class", "parse-tree-node-box");
+        box.setAttribute("height", String(height));
+        box.setAttribute("rx", String(radius));
+        box.setAttribute("ry", String(radius));
+        group.appendChild(box);
+
+        let cursor = paddingX;
+        if (node.kind === "chain") {
+            const icon = this.createSvgElement("path");
+            icon.setAttribute("class", "parse-tree-node-icon");
+            icon.setAttribute("d", "M 1 4 L 6 0 L 11 4 M 1 8 L 6 12 L 11 8");
+            icon.setAttribute("transform", `translate(${cursor}, 8)`);
+            group.appendChild(icon);
+            cursor += 17;
+        }
+
+        const name = this.createSvgElement("text");
+        name.setAttribute("class", "parse-tree-node-name");
+        name.setAttribute("x", String(cursor));
+        name.setAttribute("y", String(height / 2));
+        name.setAttribute("dy", "0.35em");
+        name.textContent = node.label;
+        group.appendChild(name);
+        cursor += name.getComputedTextLength() + 8;
+
+        const range = this.createSvgElement("text");
+        range.setAttribute("class", "parse-tree-range-text");
+        range.setAttribute("y", String(height / 2));
+        range.setAttribute("dy", "0.35em");
+        range.textContent = node.range;
+        group.appendChild(range);
+
+        const rangeWidth = range.getComputedTextLength();
+        const badge = this.createSvgElement("rect");
+        badge.setAttribute("class", "parse-tree-range-badge");
+        badge.setAttribute("x", String(cursor));
+        badge.setAttribute("y", String((height - 16) / 2));
+        badge.setAttribute("width", String(rangeWidth + 10));
+        badge.setAttribute("height", "16");
+        badge.setAttribute("rx", "3");
+        badge.setAttribute("ry", "3");
+        group.insertBefore(badge, range);
+        range.setAttribute("x", String(cursor + 5));
+        cursor += rangeWidth + 10;
+
+        if (node.collapsible) {
+            cursor += 4;
+            this.appendCollapseToggle(group, cursor, node.collapsed, height);
+            cursor += 18;
+        }
+
+        const width = cursor + paddingX;
+        box.setAttribute("width", String(width));
+
+        return {
+            width,
+            height,
+            footprintWidth: width,
+            bottomOverflow: 0,
+        };
+    }
+
+    private populateTerminalNode(node: IVisibleParseTreeNode, group: SVGGElement): IParseTreeNodeSize {
+        const isError = node.kind === "error";
+        const height = 26;
+        const paddingX = 10;
+        const box = this.createSvgElement("rect");
+        box.setAttribute("class", "parse-tree-node-box");
+        box.setAttribute("height", String(height));
+        box.setAttribute("rx", String(height / 2));
+        box.setAttribute("ry", String(height / 2));
+        group.appendChild(box);
+
+        let cursor = paddingX;
+        if (isError) {
+            const icon = this.createSvgElement("g");
+            icon.setAttribute("class", "parse-tree-node-icon parse-tree-error-icon");
+            icon.setAttribute("transform", `translate(${cursor}, 7)`);
+            const circle = this.createSvgElement("circle");
+            circle.setAttribute("cx", "6");
+            circle.setAttribute("cy", "6");
+            circle.setAttribute("r", "5");
+            const mark = this.createSvgElement("path");
+            mark.setAttribute("d", "M 6 3.4 L 6 7 M 6 9.2 L 6 9.3");
+            icon.append(circle, mark);
+            group.appendChild(icon);
+            cursor += 18;
+        }
+
+        const name = this.createSvgElement("text");
+        name.setAttribute("class", "parse-tree-node-name");
+        name.setAttribute("x", String(cursor));
+        name.setAttribute("y", String(height / 2));
+        name.setAttribute("dy", "0.35em");
+        name.textContent = node.label;
+        group.appendChild(name);
+        cursor += name.getComputedTextLength();
+
+        const symbol = node.source.symbol;
+        if (!isError && symbol && symbol.tokenIndex >= 0) {
+            cursor += 5;
+            const index = this.createSvgElement("text");
+            index.setAttribute("class", "parse-tree-index");
+            index.setAttribute("x", String(cursor));
+            index.setAttribute("y", String(height / 2));
+            index.setAttribute("dy", "0.35em");
+            index.textContent = String(symbol.tokenIndex);
+            group.appendChild(index);
+            cursor += index.getComputedTextLength();
+        }
+
+        const width = cursor + paddingX;
+        box.setAttribute("width", String(width));
+
+        let valueWidth = 0;
+        const valueText = isError ? this.errorNodeLabel(node) : node.value;
+        if (valueText.length > 0) {
+            const value = this.createSvgElement("text");
+            value.setAttribute("class", isError
+                ? "parse-tree-token-value parse-tree-error-value"
+                : "parse-tree-token-value");
+            value.setAttribute("text-anchor", "middle");
+            value.setAttribute("x", String(width / 2));
+            value.setAttribute("y", String(height + 18));
+            value.textContent = valueText;
+            group.appendChild(value);
+            valueWidth = value.getComputedTextLength();
+        }
+
+        return {
+            width,
+            height,
+            footprintWidth: Math.max(width, valueWidth),
+            bottomOverflow: valueWidth > 0 ? 22 : 0,
+        };
+    }
+
+    private appendCollapseToggle(group: SVGGElement, x: number, collapsed: boolean, height: number): void {
+        const toggle = this.createSvgElement("g");
+        toggle.setAttribute("class", "parse-tree-collapse-toggle");
+        toggle.setAttribute("transform", `translate(${x}, 0)`);
+
+        const hit = this.createSvgElement("rect");
+        hit.setAttribute("class", "parse-tree-collapse-hit");
+        hit.setAttribute("width", "18");
+        hit.setAttribute("height", String(height));
+        toggle.appendChild(hit);
+
+        const chevron = this.createSvgElement("path");
+        chevron.setAttribute("class", "parse-tree-chevron");
+        chevron.setAttribute("transform", `translate(9, ${height / 2})`);
+        chevron.setAttribute("d", collapsed ? "M -2 -4 L 2 0 L -2 4" : "M -4 -2 L 0 2 L 4 -2");
+        toggle.appendChild(chevron);
+        group.appendChild(toggle);
+    }
+
+    private errorNodeLabel(node: IVisibleParseTreeNode): string {
+        const message = node.value.length > 0 ? node.value : node.errorMessage ?? "Error";
+        const symbol = node.source.symbol;
+        if (symbol && symbol.tokenIndex < 0) {
+            return `${message} · no index`;
+        }
+
+        return message;
+    }
+
+    private nodeTooltip(node: IVisibleParseTreeNode): string {
+        switch (node.kind) {
+            case "rule": {
+                return `${node.label} · Tokens ${node.range}`;
+            }
+
+            case "terminal": {
+                return `${node.label} · Token ${node.range} · ${node.value}`;
+            }
+
+            case "error": {
+                return `${node.label} · ${node.errorMessage ?? node.value}`;
+            }
+
+            default: {
+                return `${node.chainNames?.join(" → ") ?? node.label} · ${node.range}`;
+            }
+        }
+    }
+
+    private createSvgElement<K extends keyof SVGElementTagNameMap>(tagName: K): SVGElementTagNameMap[K] {
+        return document.createElementNS(ParseTreeRenderer.svgNamespace, tagName);
+    }
+
+    private edgePath(parent: IVisibleParseTreeNode, child: IVisibleParseTreeNode): string {
+        const x1 = parent.centerX;
+        const y1 = parent.top + parent.height;
+        const x2 = child.centerX;
+        const y2 = child.top;
+        const midY = y1 + (y2 - y1) * 0.52;
+
+        return `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`;
+    }
+
+    private bindNodeEvents(element: SVGGElement, node: IVisibleParseTreeNode): void {
+        element.addEventListener("click", (event) => {
+            const target = event.target;
+            if (target instanceof Element && target.closest(".parse-tree-collapse-toggle")) {
+                return;
+            }
+
+            this.selectNode(node.key);
+        });
+
+        element.addEventListener("dblclick", (event) => {
+            if (node.collapsible) {
+                event.preventDefault();
+                this.toggleCollapse(node.source.id);
+            }
+        });
+
+        element.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                this.selectNode(node.key);
+            } else if (event.key === "ArrowLeft" && node.collapsible && !node.collapsed) {
+                event.preventDefault();
+                this.toggleCollapse(node.source.id);
+            } else if (event.key === "ArrowRight" && node.collapsible && node.collapsed) {
+                event.preventDefault();
+                this.toggleCollapse(node.source.id);
+            }
+        });
+
+        element.querySelector<SVGGElement>(".parse-tree-collapse-toggle")?.addEventListener("click", (event) => {
+            event.stopPropagation();
+            this.toggleCollapse(node.source.id);
+        });
+    }
+
+    private toggleCollapse(id: number): void {
+        if (this.collapsedIds.has(id)) {
+            this.collapsedIds.delete(id);
+        } else {
+            this.collapsedIds.add(id);
+        }
+
+        this.renderTree(false);
+    }
+
+    private selectNode(key: string): void {
+        if (!this.nodeMap.has(key)) {
             return;
         }
 
-        if (this.data.useCluster) {
-            this.cluster(this.root);
-        } else {
-            this.tree(this.root);
-        }
-        this.updateExistingNodes(durationFactor);
-
-        this.nodeSelection
-            .transition()
-            .duration(this.duration * durationFactor)
-            .attr("transform", (node) => {
-                if (this.data?.horizontal ?? true) {
-                    return `translate(${node.y}, ${node.x})`;
-                }
-
-                return `translate(${node.x}, ${node.y})`;
-            });
-
-        this.linkSelection
-            .transition()
-            .duration(this.duration * durationFactor)
-            .attr("d", this.computeLinks);
+        this.selectedKey = key;
+        this.updateSelection();
+        this.updateInspector();
     }
 
-    /**
-     * Updates all existing nodes and their sub-elements.
-     *
-     * @param durationFactor A timing factor which determines how quick animations should run.
-     */
-    private updateExistingNodes(durationFactor: number): void {
-        this.nodeSelection
-            .transition()
-            .duration(this.duration * durationFactor)
-            .attr("class", (d) => {
-                if (!d.parent) {
-                    return "tree-node tree-root";
-                }
-
-                let result = "tree-node";
-                switch (d.data.type) {
-                    case "terminal": {
-                        result += " tree-leaf";
-                        break;
-                    }
-                    case "error": {
-                        result += " tree-error";
-                        break;
-                    }
-
-                    default:
-                }
-
-                return result;
-            });
-
-        const rectW = this.rectW;
-        this.nodeSelection.select<SVGElement>("rect")
-            .transition()
-            .duration(this.duration * durationFactor)
-            .attr("width", rectW);
-
-        this.nodeSelection.select<SVGTextElement>(".node-text")
-            .transition()
-            .duration(this.duration * durationFactor)
-            .attr("x", function () {
-                return (rectW - this.getComputedTextLength()) / 2;
-            });
-
-        const isHorizontal = this.data?.horizontal ?? true;
-        this.nodeSelection.select<SVGTextElement>(".token-value")
-            .transition()
-            .duration(this.duration * durationFactor)
-            .attr("dx", function () {
-                return isHorizontal ? rectW + 20 : (rectW - this.getComputedTextLength()) / 2;
-            })
-            .attr("dy", () => {
-                return isHorizontal ? "0.25em" : "2.5em";
-            })
-            .text((d) => {
-                if (d.data.type === "rule") {
-                    return "";
-                }
-
-                if (d.data.type === "error") {
-                    if (!d.data.symbol || d.data.symbol.tokenIndex === -1) {
-                        return "<missing>";
-                    }
-
-                    return `<unexpected: ${d.data.symbol.text}>`;
-                }
-
-                return d.data.symbol?.text ?? "";
-            });
-
-        this.nodeSelection.select(".token-range")
-            .transition()
-            .duration(this.duration * durationFactor)
-            .text((d) => {
-                if (d.data.type !== "rule") {
-                    if (!d.data.symbol || d.data.symbol.tokenIndex === -1) {
-                        return "no index";
-                    }
-
-                    return `\u2A33 ${d.data.symbol.tokenIndex}`;
-                }
-
-                if (!d.data.range || d.data.range.length === 0) {
-                    return "\u2A33 --";
-                }
-
-                if (d.data.range.length === 1) {
-                    return `\u2A33 ${d.data.range.startIndex}`;
-                }
-
-                return `\u2A33 ${d.data.range.startIndex}-${d.data.range.stopIndex}`;
-            });
-    }
-
-    /**
-     * Hide or show child nodes on a click.
-     *
-     * @param _event The click event data.
-     * @param node The hierarchy node on which the user clicked.
-     */
-    private click = (_event: MouseEvent, node: ParseTreeLayoutNode): void => {
-        if (node.children) {
-            node.data.childrenBackup = node.children;
-            node.children = undefined;
-        } else {
-            node.children = node.data.childrenBackup;
-            node.data.childrenBackup = undefined;
+    private updateSelection(): void {
+        const highlighted = new Set<string>();
+        const selected = this.selectedKey ? this.nodeMap.get(this.selectedKey) : undefined;
+        let current = selected;
+        while (current) {
+            highlighted.add(current.key);
+            current = current.parent;
         }
 
-        if (this.data && this.root) {
-            if (this.data.useCluster) {
-                this.cluster(this.root);
-            } else {
-                this.tree(this.root);
+        for (const [key, element] of this.nodeElements) {
+            element.classList.toggle("is-selected", key === this.selectedKey);
+            element.classList.toggle("is-path", highlighted.has(key) && key !== this.selectedKey);
+        }
+
+        for (const [childKey, edge] of this.edgeElements) {
+            edge.classList.toggle("is-highlighted", highlighted.has(childKey));
+        }
+    }
+
+    private updateInspector(): void {
+        const kindElement = document.getElementById("inspectorKind");
+        const titleElement = document.getElementById("inspectorTitle");
+        const metaElement = document.getElementById("inspectorMeta");
+        const descriptionElement = document.getElementById("inspectorDescription");
+        if (!kindElement || !titleElement || !metaElement || !descriptionElement) {
+            return;
+        }
+
+        const node = this.selectedKey ? this.nodeMap.get(this.selectedKey) : undefined;
+        if (!node) {
+            kindElement.textContent = "—";
+            kindElement.className = "parseTreeKindBadge";
+            titleElement.textContent = "No node selected";
+            metaElement.textContent = "—";
+            descriptionElement.textContent = "Select a node in the parse tree to inspect it.";
+
+            return;
+        }
+
+        kindElement.textContent = node.kind.toUpperCase();
+        kindElement.className = `parseTreeKindBadge kind-${node.kind}`;
+        titleElement.textContent = this.inspectorTitle(node);
+        metaElement.textContent = this.inspectorMeta(node);
+        descriptionElement.textContent = this.inspectorDescription(node);
+    }
+
+    private inspectorTitle(node: IVisibleParseTreeNode): string {
+        if (node.kind === "chain") {
+            const names = node.chainNames ?? [];
+            if (names.length > 1) {
+                return `${names[0]} → … → ${names[names.length - 1]}`;
+            }
+        }
+
+        return node.label;
+    }
+
+    private inspectorMeta(node: IVisibleParseTreeNode): string {
+        const symbol = node.source.symbol;
+        switch (node.kind) {
+            case "rule": {
+                return `ParserRuleContext · Tokens ${node.range}`;
             }
 
-            this.update(node);
+            case "terminal": {
+                if (!symbol || symbol.tokenIndex < 0) {
+                    return "TerminalNode · No Input Index";
+                }
+
+                return `TerminalNode · Token ${symbol.tokenIndex}`;
+            }
+
+            case "error": {
+                if (!symbol || symbol.tokenIndex < 0) {
+                    return "ErrorNode · No Input Index";
+                }
+
+                return `ErrorNode · Token ${symbol.tokenIndex}`;
+            }
+
+            default: {
+                return `Collapsed chain · ${node.chainLength ?? 0} unary rules · Tokens ${node.range}`;
+            }
         }
-    };
-
-    private createText(nodeEnter: ParseTreeSelection): void {
-        // The node's text.
-        let nodeText = nodeEnter.append("text")
-            .attr("class", "node-text")
-            .attr("y", this.rectH / 2)
-            .attr("dy", ".35em")
-            .text((node) => {
-                return node.data.name;
-            });
-
-        // The bounding box is valid not before the node addition happened actually.
-        nodeText.attr("x", (node, index, list) => {
-            return (this.rectW - list[index].getComputedTextLength()) / 2;
-        });
-
-        // The node's token index/range info.
-        nodeEnter.append("text")
-            .attr("class", "token-range")
-            .attr("x", 0)
-            .attr("y", this.rectH / 2)
-            .attr("dx", 0)
-            .attr("dy", "-1.8em")
-            .text((node) => {
-                if (node.data.type !== "rule") {
-                    if (node.data.symbol?.tokenIndex === -1) {
-                        return "no index";
-                    }
-
-                    return `\u2A33 ${node.data.symbol?.tokenIndex ?? -1}`;
-                }
-
-                if (!node.data.range || node.data.range.length === 0) {
-                    return "\u2A33 --";
-                }
-
-                if (node.data.range.length === 1) {
-                    return `\u2A33 ${node.data.range.startIndex}`;
-                }
-
-                return `\u2A33 ${node.data.range.startIndex} - ${node.data.range.stopIndex}`;
-            });
-
-        // The node's content if this it is a terminal.
-        nodeText = nodeEnter.append("text")
-            .attr("class", "token-value")
-            .attr("x", 0)
-            .attr("y", this.rectH / 2)
-            .attr("dy", this.data?.horizontal ?? true ? "0.25em" : "2.5em")
-            .text((node) => {
-                if (node.data.type === "rule") {
-                    return "";
-                }
-
-                if (node.data.type === "error") {
-                    if (!node.data.symbol || node.data.symbol.tokenIndex === -1) {
-                        return "<missing>";
-                    }
-
-                    return `<unexpected: ${node.data.symbol.text}>`;
-                }
-
-                return node.data.symbol?.text ?? "";
-            });
-
-        nodeText.attr("dx", (node, index, list) => {
-            return this.data?.horizontal ?? true
-                ? this.rectW + 20
-                : (this.rectW - list[index].getComputedTextLength()) / 2;
-        });
     }
 
-    private computeLinks = (node: ParseTreeLayoutNode) => {
-        const parentX = node.parent?.x ?? 0;
-        const parentY = node.parent?.y ?? 0;
-        const nodeX = node.x;
-        const nodeY = node.y;
+    private inspectorDescription(node: IVisibleParseTreeNode): string {
+        const source = node.source;
+        switch (node.kind) {
+            case "rule": {
+                const parts = [
+                    `Rule index ${source.ruleIndex ?? "?"}`,
+                    `${source.children.length} ${source.children.length === 1 ? "child" : "children"}`,
+                ];
+                if (source.start) {
+                    parts.push(`Starts at line ${source.start.line}, column ${source.start.offset + 1}`);
+                }
 
-        if (this.data?.horizontal ?? true) {
-            const y = parentY + this.rectW / 2;
+                if (node.collapsed) {
+                    parts.push("Children are collapsed");
+                }
 
-            return `M${nodeY},${(nodeX + this.rectH / 2)}C${y},${(nodeX + this.rectH / 2)} ` +
-                `${(parentY + this.rectW / 2)},${(parentX + this.rectH / 2)} ${(parentY + this.rectW / 2)},` +
-                `${(parentX + this.rectH / 2)}`;
+                return parts.join(" · ");
+            }
+
+            case "terminal": {
+                const symbol = source.symbol;
+                if (!symbol) {
+                    return node.value;
+                }
+
+                return `Token text ${JSON.stringify(symbol.text)} · Line ${symbol.line}, Column ${symbol.offset + 1}`;
+            }
+
+            case "error": {
+                const message = node.errorMessage ?? node.value;
+                const symbol = source.symbol;
+                if (!symbol) {
+                    return message;
+                }
+
+                return `${message} · Line ${symbol.line}, Column ${symbol.offset + 1}`;
+            }
+
+            default: {
+                return node.chainNames?.join(" → ") ?? node.label;
+            }
+        }
+    }
+
+    private updateErrorSummary(): void {
+        const jumpButton = document.getElementById("jumpErrorButton");
+        const jumpLabel = document.getElementById("jumpErrorLabel");
+        const section = document.getElementById("parseTreeErrorSection");
+        const countLabel = document.getElementById("parseTreeErrorCount");
+        const cards = document.getElementById("parseTreeErrorCards");
+        const count = this.errorNodes.length;
+
+        if (jumpButton && jumpLabel) {
+            jumpButton.hidden = count === 0;
+            jumpLabel.textContent = `${count} ${count === 1 ? "Error" : "Errors"}`;
         }
 
-        return `M${(nodeX + this.rectW / 2)},${nodeY}C${(nodeX + this.rectW / 2)},${parentY} ` +
-            `${(parentX + this.rectW / 2)},${(parentY + this.rectH / 2)} ${(parentX + this.rectW / 2)},` +
-            `${(parentY + this.rectH / 2)}`;
-    };
+        if (section && countLabel && cards) {
+            section.hidden = count === 0;
+            countLabel.textContent = `${count} ${count === 1 ? "error" : "errors"}`;
+            cards.replaceChildren();
+            for (const error of this.errorNodes) {
+                cards.appendChild(this.createErrorCard(error));
+            }
+        }
+    }
+
+    private createErrorCard(error: IParseTreeErrorNode): HTMLElement {
+        const card = document.createElement("article");
+        card.className = "inspectorCard parseTreeErrorCard";
+
+        const header = document.createElement("div");
+        header.className = "inspectorCardHeader";
+        const titleGroup = document.createElement("div");
+        titleGroup.className = "inspectorTitleGroup";
+        const dot = document.createElement("span");
+        dot.className = "inspectorDot parseTreeErrorDot";
+        const title = document.createElement("h2");
+        title.textContent = error.node.name;
+        titleGroup.append(dot, title);
+        const badge = document.createElement("span");
+        badge.className = "parseTreeErrorBadge";
+        badge.textContent = "ERROR";
+        header.append(titleGroup, badge);
+
+        const meta = document.createElement("p");
+        meta.className = "parseTreeErrorMeta";
+        meta.textContent = this.errorMeta(error);
+
+        const message = document.createElement("p");
+        message.className = "parseTreeErrorMessage";
+        message.textContent = error.node.error ?? error.node.symbol?.text ?? "Syntax error";
+
+        const footer = document.createElement("footer");
+        footer.className = "parseTreeErrorActionRow";
+        const button = document.createElement("button");
+        button.className = "parseTreeErrorAction";
+        button.type = "button";
+        button.textContent = "Highlight Error Branch";
+        button.addEventListener("click", () => {
+            this.revealNode(String(error.node.id));
+        });
+        footer.appendChild(button);
+        card.append(header, meta, message, footer);
+
+        return card;
+    }
+
+    private errorMeta(error: IParseTreeErrorNode): string {
+        const parts: string[] = [];
+        const symbol = error.node.symbol;
+        if (error.ruleName) {
+            parts.push(`Rule ${error.ruleName}`);
+        }
+
+        if (symbol) {
+            if (symbol.tokenIndex < 0) {
+                parts.push("No Input Index");
+            } else {
+                parts.push(`Token ${symbol.tokenIndex}`);
+            }
+
+            parts.push(`Line ${symbol.line}, Column ${symbol.offset + 1}`);
+        }
+
+        return parts.join(" · ");
+    }
+
+    private revealNode(key: string): void {
+        if (!this.nodeMap.has(key) && this.treeRoot) {
+            const path = this.findPath(this.treeRoot, key);
+            if (path) {
+                for (const node of path) {
+                    this.collapsedIds.delete(node.id);
+                }
+
+                this.renderTree(false);
+            }
+        }
+
+        if (!this.nodeMap.has(key) && this.chainsCollapsed) {
+            this.chainsCollapsed = false;
+            this.updateChainsButton();
+            this.renderTree(false);
+        }
+
+        const node = this.nodeMap.get(key);
+        if (!node) {
+            return;
+        }
+
+        this.selectedKey = key;
+        this.updateSelection();
+        this.updateInspector();
+        this.centerNode(node);
+    }
+
+    private findPath(root: IParseTreeNode, key: string): IParseTreeNode[] | undefined {
+        if (String(root.id) === key) {
+            return [root];
+        }
+
+        for (const child of root.children) {
+            const path = this.findPath(child, key);
+            if (path) {
+                return [root, ...path];
+            }
+        }
+
+        return undefined;
+    }
+
+    private centerNode(node: IVisibleParseTreeNode): void {
+        const svgElement = this.svg.node();
+        if (!svgElement) {
+            return;
+        }
+
+        const width = svgElement.clientWidth > 0 ? svgElement.clientWidth : this.width;
+        const height = svgElement.clientHeight > 0 ? svgElement.clientHeight : this.height;
+        const transform = d3.zoomTransform(svgElement);
+        const centerX = node.centerX * transform.k + transform.x;
+        const centerY = (node.top + node.height / 2) * transform.k + transform.y;
+        const margin = 80;
+        if (centerX >= margin && centerX <= width - margin && centerY >= margin && centerY <= height - margin) {
+            return;
+        }
+
+        const x = width / 2 - node.centerX * transform.k;
+        const y = height / 2 - (node.top + node.height / 2) * transform.k;
+        this.zoom.transform(this.svg, d3.zoomIdentity.translate(x, y).scale(transform.k));
+    }
 }
