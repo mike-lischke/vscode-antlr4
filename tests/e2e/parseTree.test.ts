@@ -33,6 +33,8 @@ interface IExtensionTestApi {
     setDebugInput(value: string, notify?: boolean): void;
     getParseTreeWebviewHtml(): string;
     getParseTreeData(): IParseTreeTestNode | undefined;
+    getParseTreeSelection(): number | undefined;
+    selectParseTreeNode(nodeId: number): void;
 }
 
 describe("antlr-ng parse tree view", () => {
@@ -220,6 +222,42 @@ describe("antlr-ng parse tree view", () => {
         }
     });
 
+    it("shows the parse tree when a debug run stops at a breakpoint", async () => {
+        const { grammarPath, document } = await openParseTreeGrammar();
+        const breakpoint = new vscode.SourceBreakpoint(new vscode.Location(document.uri, new vscode.Position(4, 0)));
+        vscode.debug.addBreakpoints([breakpoint]);
+        try {
+            api().setDebugInput("a;", false);
+            const started = await vscode.debug.startDebugging(undefined, {
+                type: "antlr-debug",
+                request: "launch",
+                name: sessionName,
+                grammar: grammarPath,
+                startRule: "start",
+                printParseTree: false,
+                visualParseTree: true,
+            });
+            assert.strictEqual(started, true);
+
+            await E2eUtils.waitForWebviewTab(`Parse Tree: ${grammarName}.g4`);
+            const root = await waitForParseTreeData((candidate) => {
+                return candidate.name === "start";
+            });
+            assert.ok(root);
+            const session = vscode.debug.activeDebugSession;
+            assert.ok(session, "Expected the debug session to remain stopped at the breakpoint");
+            assert.strictEqual(session.name, sessionName);
+        } finally {
+            vscode.debug.removeBreakpoints([breakpoint]);
+            const session = vscode.debug.activeDebugSession;
+            if (session) {
+                await vscode.debug.stopDebugging(session);
+            }
+
+            await E2eUtils.closeDocument(document);
+        }
+    });
+
     it("starts a new debug run and updates the parse tree when the debug input changes", async () => {
         const { grammarPath, document } = await openParseTreeGrammar();
         let startedSession = false;
@@ -297,6 +335,87 @@ describe("antlr-ng parse tree view", () => {
             assert.ok(errors.length > 0);
         } finally {
             sessionListener?.dispose();
+            await E2eUtils.closeDocument(document);
+        }
+    });
+
+    it("synchronizes the stack trace and the parse tree", async () => {
+        const { grammarPath, document } = await openParseTreeGrammar();
+        const breakpoint = new vscode.SourceBreakpoint(new vscode.Location(document.uri, new vscode.Position(4, 0)));
+        vscode.debug.addBreakpoints([breakpoint]);
+        try {
+            api().setDebugInput("a;", false);
+            const started = await vscode.debug.startDebugging(undefined, {
+                type: "antlr-debug",
+                request: "launch",
+                name: sessionName,
+                grammar: grammarPath,
+                startRule: "start",
+                printParseTree: false,
+                visualParseTree: true,
+            });
+            assert.strictEqual(started, true);
+
+            await E2eUtils.waitForWebviewTab(`Parse Tree: ${grammarName}.g4`);
+            const root = await waitForParseTreeData((candidate) => {
+                return findNodes(candidate, (node) => {
+                    return node.type === "rule" && node.name === "expression";
+                }).length > 0;
+            });
+            const wrapper = findNodes(root, (node) => {
+                return node.type === "rule" && node.name === "wrapper";
+            })[0];
+            const expression = findNodes(root, (node) => {
+                return node.type === "rule" && node.name === "expression";
+            })[0];
+            assert.ok(wrapper);
+            assert.ok(expression);
+
+            await E2eUtils.waitFor("active stack frame", () => {
+                const item = vscode.debug.activeStackItem;
+                if (!item || !("frameId" in item)) {
+                    return undefined;
+                }
+
+                return item.frameId;
+            }, (frameId) => {
+                return frameId === 0;
+            });
+
+            await vscode.commands.executeCommand("workbench.action.debug.callStackDown");
+            await E2eUtils.waitFor("parse tree selection for stack frame", () => {
+                return api().getParseTreeSelection();
+            }, (nodeId) => {
+                return nodeId === wrapper.id;
+            });
+
+            api().selectParseTreeNode(expression.id);
+            await E2eUtils.waitFor("selected stack frame", () => {
+                const item = vscode.debug.activeStackItem;
+                if (!item || !("frameId" in item)) {
+                    return undefined;
+                }
+
+                return item.frameId;
+            }, (frameId) => {
+                return frameId === 0;
+            });
+
+            const editor = await E2eUtils.waitFor("grammar definition selection", () => {
+                return vscode.window.activeTextEditor;
+            }, (candidate) => {
+                return candidate.document.uri.fsPath === grammarPath
+                    && candidate.selection.active.line === 4;
+            });
+            assert.strictEqual(editor.document.uri.fsPath, grammarPath);
+            assert.strictEqual(api().getParseTreeSelection(), expression.id);
+        } finally {
+            vscode.debug.removeBreakpoints([breakpoint]);
+            const session = vscode.debug.activeDebugSession;
+            if (session) {
+                await vscode.debug.stopDebugging(session);
+            }
+
             await E2eUtils.closeDocument(document);
         }
     });

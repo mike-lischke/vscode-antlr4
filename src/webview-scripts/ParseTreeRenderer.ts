@@ -3,7 +3,7 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
-import type { IParseTreeNode } from "./types.js";
+import type { IParseTreeNode, IVSCode } from "./types.js";
 import type {
     IParseTreeErrorNode, IParseTreeNodeSize, IParseTreeLayoutResult, IVisibleParseTreeNode,
 } from "./ParseTreeLayout.js";
@@ -11,6 +11,7 @@ import { ParseTreeLayout } from "./ParseTreeLayout.js";
 
 export interface IParseTreeRendererData {
     parseTreeData?: IParseTreeNode | null;
+    selectedNodeId?: number | null;
 }
 
 export interface IParseTreeBounds {
@@ -59,7 +60,7 @@ export class ParseTreeRenderer {
     private readonly nodeMap = new Map<string, IVisibleParseTreeNode>();
     private readonly nodeSizes = new Map<string, IParseTreeNodeSize>();
 
-    public constructor() {
+    public constructor(private readonly vscode: IVSCode) {
         const svgElement = document.querySelector<SVGSVGElement>("svg.parseTreeSvg");
         if (!svgElement) {
             throw new Error("The parse tree webview has no SVG element.");
@@ -152,7 +153,22 @@ export class ParseTreeRenderer {
         this.errorNodes = ParseTreeLayout.findErrorNodes(this.treeRoot);
         this.updateErrorSummary();
         this.renderTree(!hadTree);
+        if (typeof data.selectedNodeId === "number"
+            && (this.selectedKey === undefined || !this.nodeMap.has(this.selectedKey))) {
+            this.selectNodeById(data.selectedNodeId);
+        }
+
         this.setLoading(false);
+    }
+
+    /**
+     * Selects and reveals a parse tree node by its id.
+     *
+     * @param id The id of the parse tree node.
+     * @param notify Whether selecting the node should be reported to the extension.
+     */
+    public selectNodeById(id: number, notify = false): void {
+        this.revealNode(String(id), notify);
     }
 
     /**
@@ -802,13 +818,22 @@ export class ParseTreeRenderer {
     }
 
     private selectNode(key: string): void {
-        if (!this.nodeMap.has(key)) {
+        const node = this.nodeMap.get(key);
+        if (!node) {
             return;
         }
 
         this.selectedKey = key;
         this.updateSelection();
         this.updateInspector();
+        this.notifySelection(node);
+    }
+
+    private notifySelection(node: IVisibleParseTreeNode): void {
+        this.vscode.postMessage({
+            command: "parseTreeNodeSelected",
+            nodeId: node.source.id,
+        });
     }
 
     private updateSelection(): void {
@@ -1029,7 +1054,7 @@ export class ParseTreeRenderer {
         return parts.join(" · ");
     }
 
-    private revealNode(key: string): void {
+    private revealNode(key: string, notify = false): void {
         if (!this.nodeMap.has(key) && this.treeRoot) {
             const path = this.findPath(this.treeRoot, key);
             if (path) {
@@ -1056,6 +1081,9 @@ export class ParseTreeRenderer {
         this.updateSelection();
         this.updateInspector();
         this.centerNode(node);
+        if (notify) {
+            this.notifySelection(node);
+        }
     }
 
     private findPath(root: IParseTreeNode, key: string): IParseTreeNode[] | undefined {

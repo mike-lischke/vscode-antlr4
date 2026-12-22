@@ -44,6 +44,7 @@ export interface IGrammarBreakPoint {
 export interface IGrammarStackFrame {
     name: string;
     source: string;
+    nodeId?: number;
     next: ILexicalRange[];
 }
 
@@ -338,11 +339,14 @@ export class GrammarDebugger extends EventEmitter {
         const result: IGrammarStackFrame[] = [];
         if (this.parser) {
             for (const frame of this.parser.callStack) {
-                const externalFrame = {
+                const externalFrame: IGrammarStackFrame = {
                     name: frame.name,
-                    source: frame.source,
+                    source: frame.source ?? "",
                     next: [],
-                } as IGrammarStackFrame;
+                };
+                if (frame.context) {
+                    externalFrame.nodeId = this.computeHash(frame.context);
+                }
 
                 for (const next of frame.next) {
                     if (next.context instanceof ParserRuleContext) {

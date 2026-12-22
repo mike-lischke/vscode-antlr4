@@ -36,6 +36,7 @@ export enum RunMode {
 export interface IInternalStackFrame {
     name: string;
     source?: string;
+    context?: ParserRuleContext;
     current: BaseSymbol[];
     next: BaseSymbol[];
 }
@@ -157,6 +158,7 @@ export class GrammarParserInterpreter extends ParserInterpreter {
                                 current: [],
                                 next: [],
                                 source: undefined,
+                                context: this.context ?? undefined,
                             });
                         } else {
                             const ruleSymbol = this.mainContext.resolveSymbol(ruleName);
@@ -169,6 +171,7 @@ export class GrammarParserInterpreter extends ParserInterpreter {
                                     current: [ruleSymbol],
                                     next: [ruleSymbol],
                                     source: st.owner ? st.owner.fileName : undefined,
+                                    context: this.context ?? undefined,
                                 });
                             } else {
                                 throw new Error("Cannot find rule \"" + ruleName + "\" - debugging aborted.");

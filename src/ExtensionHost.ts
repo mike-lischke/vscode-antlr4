@@ -289,6 +289,24 @@ export class ExtensionHost {
         return this.parseTreeProvider.lastParseTree;
     }
 
+    /**
+     * Returns the parse tree node currently selected for stack trace synchronization for integration tests.
+     *
+     * @returns The selected parse tree node id.
+     */
+    public getParseTreeSelection(): number | undefined {
+        return this.parseTreeProvider.selectedParseTreeNodeId;
+    }
+
+    /**
+     * Simulates selecting a parse tree node for integration tests.
+     *
+     * @param nodeId The parse tree node id to select.
+     */
+    public selectParseTreeNode(nodeId: number): void {
+        this.parseTreeProvider.selectParseTreeNode(nodeId);
+    }
+
     private addProvidersAndCommands(context: ExtensionContext): void {
         context.subscriptions.push(languages.registerHoverProvider(ExtensionHost.antlrSelector,
             new HoverProvider(this.service)));
@@ -554,13 +572,18 @@ export class ExtensionHost {
                 this.activeAntlrDebugSession = true;
                 this.lastDebugConfiguration = { ...session.configuration };
                 this.lastDebugWorkspaceFolder = session.workspaceFolder;
-                this.parseTreeProvider.setLoading(true);
             }
         }));
         context.subscriptions.push(debug.onDidTerminateDebugSession((session) => {
             if (session.type === "antlr-debug") {
                 this.activeAntlrDebugSession = false;
                 this.parseTreeProvider.setLoading(false);
+            }
+        }));
+
+        context.subscriptions.push(debug.onDidChangeActiveStackItem((item) => {
+            if (item && "frameId" in item && item.session.type === "antlr-debug") {
+                this.parseTreeProvider.highlightStackFrame(item.frameId);
             }
         }));
 

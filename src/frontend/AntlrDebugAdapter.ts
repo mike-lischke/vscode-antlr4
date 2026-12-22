@@ -587,21 +587,29 @@ export class AntlrDebugAdapter extends DebugSession {
 
         this.debugger.on("stopOnStep", () => {
             this.notifyConsumers(Uri.file(grammar));
+            this.showParseTreeIfHidden(grammar);
+            this.parseTreeProvider?.highlightStackFrame(0);
             this.sendEvent(new StoppedEvent("step", AntlrDebugAdapter.threadId));
         });
 
         this.debugger.on("stopOnPause", () => {
             this.notifyConsumers(Uri.file(grammar));
+            this.showParseTreeIfHidden(grammar);
+            this.parseTreeProvider?.highlightStackFrame(0);
             this.sendEvent(new StoppedEvent("pause", AntlrDebugAdapter.threadId));
         });
 
         this.debugger.on("stopOnBreakpoint", () => {
             this.notifyConsumers(Uri.file(grammar));
+            this.showParseTreeIfHidden(grammar);
+            this.parseTreeProvider?.highlightStackFrame(0);
             this.sendEvent(new StoppedEvent("breakpoint", AntlrDebugAdapter.threadId));
         });
 
         this.debugger.on("stopOnException", () => {
             this.notifyConsumers(Uri.file(grammar));
+            this.showParseTreeIfHidden(grammar);
+            this.parseTreeProvider?.highlightStackFrame(0);
             this.sendEvent(new StoppedEvent("exception", AntlrDebugAdapter.threadId));
         });
 
@@ -761,6 +769,19 @@ export class AntlrDebugAdapter extends DebugSession {
     private notifyConsumers(uri: Uri) {
         for (const consumer of this.consumers) {
             consumer.refresh(uri);
+        }
+    }
+
+    private showParseTreeIfHidden(grammar: string): void {
+        if (!this.showGraphicalParseTree || this.autoRefresh || !this.parseTreeProvider) {
+            return;
+        }
+
+        const grammarUri = Uri.file(grammar);
+        if (!this.parseTreeProvider.hasOpenParseTreeFor(grammarUri)) {
+            this.parseTreeProvider.showWebview(grammarUri, {
+                title: "Parse Tree: " + path.basename(grammar),
+            });
         }
     }
 

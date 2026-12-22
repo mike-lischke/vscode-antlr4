@@ -306,7 +306,12 @@ describe("Runtime interpreters", () => {
         expect(debuggerInstance.getStackInfo(1)).toBe("Context start");
         expect(debuggerInstance.getStackInfo(2)).toBe("Invalid Stack Frame");
         expect(debuggerInstance.getStackInfo(5)).toBe("Invalid Stack Frame");
-        expect(debuggerInstance.currentParseTree?.name).toBe("start");
+        const partialTree = debuggerInstance.currentParseTree;
+        expect(partialTree?.name).toBe("start");
+        const valueNode = partialTree?.children[0];
+        expect(valueNode?.name).toBe("value");
+        expect(debuggerInstance.currentStackTrace[0].nodeId).toBe(valueNode?.id);
+        expect(debuggerInstance.currentStackTrace[1].nodeId).toBe(partialTree?.id);
         events.length = 0;
 
         debuggerInstance.stepOut();
@@ -349,6 +354,7 @@ describe("Runtime interpreters", () => {
         expect(tree?.children.map((child) => {
             return child.name;
         })).toEqual(["value"]);
+        expect(debuggerInstance.currentStackTrace[0].nodeId).toBe(tree?.id);
         expect(debuggerInstance.getStackInfo(1)).toBe("Invalid Stack Frame");
     });
 

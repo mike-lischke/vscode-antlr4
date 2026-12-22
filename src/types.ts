@@ -72,6 +72,20 @@ export interface IExtensionTestApi {
      * @returns The parse tree root node.
      */
     getParseTreeData(): IParseTreeNode | undefined;
+
+    /**
+     * Returns the parse tree node currently selected for stack trace synchronization.
+     *
+     * @returns The selected parse tree node id.
+     */
+    getParseTreeSelection(): number | undefined;
+
+    /**
+     * Simulates selecting a parse tree node.
+     *
+     * @param nodeId The parse tree node id to select.
+     */
+    selectParseTreeNode(nodeId: number): void;
 }
 
 /** Multiple symbol kinds can be involved in a symbol lookup. */

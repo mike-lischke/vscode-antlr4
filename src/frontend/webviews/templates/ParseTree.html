@@ -140,15 +140,25 @@
 
     <script nonce="__nonce__" type="module">
         import { ParseTreeRenderer } from "__rendererScriptPath__";
-        import { GraphExport } from "__exportScriptPath__";
+        import { GraphExport, vscode } from "__exportScriptPath__";
 
         graphExport = new GraphExport();
-        parseTreeRenderer = new ParseTreeRenderer();
+        parseTreeRenderer = new ParseTreeRenderer(vscode);
 
         window.addEventListener("message", (event) => {
             switch (event.data?.command) {
                 case "updateParseTreeData": {
-                    parseTreeRenderer.loadNewTree({ parseTreeData: event.data.treeData });
+                    parseTreeRenderer.loadNewTree({
+                        parseTreeData: event.data.treeData,
+                        selectedNodeId: event.data.selectedNodeId,
+                    });
+                    break;
+                }
+
+                case "selectParseTreeNode": {
+                    if (typeof event.data.nodeId === "number") {
+                        parseTreeRenderer.selectNodeById(event.data.nodeId);
+                    }
                     break;
                 }
 
@@ -162,7 +172,11 @@
         });
 
         const start = () => {
-            parseTreeRenderer.loadNewTree({ parseTreeData: __parseTreeData__ });
+            parseTreeRenderer.loadNewTree({
+                parseTreeData: __parseTreeData__,
+                selectedNodeId: __selectedNodeId__,
+            });
+            vscode.postMessage({ command: "parseTreeReady" });
         };
 
         if (document.readyState === "complete") {

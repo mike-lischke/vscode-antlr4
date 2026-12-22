@@ -5,12 +5,17 @@
 
 import { basename } from "path";
 
-import { Uri, Webview } from "vscode";
+import {
+    commands, debug, Position, Range, TextEditorRevealType, Uri, Webview, window, workspace,
+} from "vscode";
 
-import { WebviewProvider, IWebviewShowOptions } from "./WebviewProvider.js";
+import { WebviewProvider } from "./WebviewProvider.js";
+import type { IWebviewMessage, IWebviewShowOptions } from "./WebviewProvider.js";
 import { FrontendUtils } from "../FrontendUtils.js";
-import { IDebuggerConsumer } from "../AntlrDebugAdapter.js";
+import { toVSCodeRange } from "../frontend-utilities.js";
+import type { IDebuggerConsumer } from "../AntlrDebugAdapter.js";
 import { GrammarDebugger } from "../../backend/GrammarDebugger.js";
+import type { IGrammarStackFrame } from "../../backend/GrammarDebugger.js";
 import type { IParseTreeNode } from "../../types.js";
 import parseTreeTemplate from "./templates/ParseTree.html?raw";
 
@@ -21,6 +26,9 @@ export class ParseTreeProvider extends WebviewProvider implements IDebuggerConsu
     private renderedHtml = "";
     private treeData?: IParseTreeNode;
     private sessionGrammarUri?: Uri;
+    private selectedNodeId?: number;
+    private suppressStackSync = false;
+    private stackSyncSuppressionId = 0;
 
     /**
      * @returns The last generated parse tree webview HTML.
@@ -51,6 +59,22 @@ export class ParseTreeProvider extends WebviewProvider implements IDebuggerConsu
     }
 
     /**
+     * @param uri The grammar URI to check.
+     *
+     * @returns Whether the parse tree webview is currently open for the given grammar URI.
+     */
+    public hasOpenParseTreeFor(uri: Uri): boolean {
+        return this.hasWebview(uri);
+    }
+
+    /**
+     * @returns The id of the parse tree node currently selected for synchronization, if any.
+     */
+    public get selectedParseTreeNodeId(): number | undefined {
+        return this.selectedNodeId;
+    }
+
+    /**
      * Remembers the grammar of the current debug session for automatic updates.
      *
      * @param grammarUri The grammar URI used by the debug session.
@@ -71,6 +95,48 @@ export class ParseTreeProvider extends WebviewProvider implements IDebuggerConsu
                 loading,
             });
         }
+    }
+
+    /**
+     * Highlights the parse tree node that corresponds to a selected debug stack frame.
+     *
+     * @param frameId The debug protocol frame id.
+     */
+    public highlightStackFrame(frameId: number): void {
+        if (this.suppressStackSync) {
+            return;
+        }
+
+        const frame = this.debugger.currentStackTrace.at(frameId);
+        if (frame?.nodeId === undefined) {
+            return;
+        }
+
+        this.selectedNodeId = frame.nodeId;
+        this.sendSelectedNode();
+    }
+
+    /**
+     * Selects the stack frame and grammar rule that correspond to a selected parse tree node.
+     *
+     * @param nodeId The id of the selected parse tree node.
+     */
+    public selectParseTreeNode(nodeId: number): void {
+        this.selectedNodeId = nodeId;
+        const rule = this.findRuleForNode(nodeId);
+        if (!rule) {
+            return;
+        }
+
+        const frames = this.debugger.currentStackTrace;
+        const frameIndex = frames.findIndex((frame) => {
+            return frame.nodeId === rule.id;
+        });
+        if (frameIndex >= 0) {
+            void this.selectStackFrame(frameIndex);
+        }
+
+        void this.revealRuleDefinition(rule.name, frameIndex >= 0 ? frames[frameIndex] : undefined);
     }
 
     public refresh(uri: Uri): void {
@@ -102,6 +168,7 @@ export class ParseTreeProvider extends WebviewProvider implements IDebuggerConsu
             ruleName: this.escapeHtml(ruleName),
             baseName: this.escapeHtml(baseName),
             parseTreeData: this.serializeForScript(graph),
+            selectedNodeId: this.serializeForScript(this.selectedNodeId),
         });
         this.renderedHtml = html;
         this.treeData = graph;
@@ -124,8 +191,135 @@ export class ParseTreeProvider extends WebviewProvider implements IDebuggerConsu
         this.sendMessage(uri, {
             command: "updateParseTreeData",
             treeData: graph,
+            selectedNodeId: this.selectedNodeId,
         });
 
         return true;
+    }
+
+    protected override handleMessage(message: IWebviewMessage, _uri: Uri): boolean {
+        switch (message.command) {
+            case "parseTreeReady": {
+                this.sendSelectedNode();
+
+                return true;
+            }
+
+            case "parseTreeNodeSelected": {
+                if (typeof message.nodeId === "number") {
+                    this.selectParseTreeNode(message.nodeId);
+                }
+
+                return true;
+            }
+
+            default: {
+                return false;
+            }
+        }
+    }
+
+    private sendSelectedNode(): void {
+        if (this.selectedNodeId !== undefined && this.sessionGrammarUri) {
+            this.sendMessage(this.sessionGrammarUri, {
+                command: "selectParseTreeNode",
+                nodeId: this.selectedNodeId,
+            });
+        }
+    }
+
+    private findRuleForNode(nodeId: number): IParseTreeNode | undefined {
+        if (!this.treeData) {
+            return undefined;
+        }
+
+        const path = this.findNodePath(this.treeData, nodeId);
+        if (!path) {
+            return undefined;
+        }
+
+        for (let i = path.length - 1; i >= 0; --i) {
+            if (path[i].type === "rule") {
+                return path[i];
+            }
+        }
+
+        return undefined;
+    }
+
+    private findNodePath(node: IParseTreeNode, nodeId: number): IParseTreeNode[] | undefined {
+        if (node.id === nodeId) {
+            return [node];
+        }
+
+        for (const child of node.children) {
+            const path = this.findNodePath(child, nodeId);
+            if (path) {
+                return [node, ...path];
+            }
+        }
+
+        return undefined;
+    }
+
+    private async selectStackFrame(frameIndex: number): Promise<void> {
+        const active = debug.activeStackItem;
+        if (!active) {
+            return;
+        }
+
+        if (active.session.type !== "antlr-debug") {
+            return;
+        }
+
+        if ("frameId" in active && active.frameId === frameIndex) {
+            return;
+        }
+
+        const suppressionId = ++this.stackSyncSuppressionId;
+        this.suppressStackSync = true;
+        try {
+            await commands.executeCommand("workbench.action.debug.callStackTop");
+            for (let index = 0; index < frameIndex; ++index) {
+                await commands.executeCommand("workbench.action.debug.callStackDown");
+            }
+        } finally {
+            setTimeout(() => {
+                if (this.stackSyncSuppressionId === suppressionId) {
+                    this.suppressStackSync = false;
+                }
+            }, 200);
+        }
+    }
+
+    private async revealRuleDefinition(ruleName: string, frame?: IGrammarStackFrame): Promise<void> {
+        if (!this.sessionGrammarUri) {
+            return;
+        }
+
+        const info = await this.service.getSymbolInfo(this.sessionGrammarUri.toString(), ruleName);
+        let uri: Uri | undefined;
+        let range: Range | undefined;
+        if (info?.definition) {
+            uri = Uri.parse(info.uri);
+            range = toVSCodeRange(info.definition.range);
+        } else if (frame?.source && frame.next.length > 0) {
+            uri = Uri.file(frame.source);
+            const start = frame.next[0].start;
+            const position = new Position(Math.max(0, start.row - 1), start.column);
+            range = new Range(position, position);
+        }
+
+        if (!uri || !range) {
+            return;
+        }
+
+        const document = await workspace.openTextDocument(uri);
+        const selection = new Range(range.start, range.start);
+        const editor = await window.showTextDocument(document, {
+            preview: false,
+            selection,
+        });
+        editor.revealRange(range, TextEditorRevealType.InCenterIfOutsideViewport);
     }
 }
