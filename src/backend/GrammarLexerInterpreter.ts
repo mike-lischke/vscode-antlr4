@@ -4,8 +4,8 @@
  */
 
 import { LexerInterpreter, ParserRuleContext, CharStream } from "antlr4ng";
+import type { IInterpreterData } from "antlr4ng";
 
-import { IInterpreterData } from "./InterpreterDataReader.js";
 import { LexerPredicateSymbol } from "./parser-symbols/LexerPredicateSymbol.js";
 import { SourceContext } from "./SourceContext.js";
 import { PredicateFunction } from "../types.js";
@@ -21,8 +21,8 @@ export class GrammarLexerInterpreter extends LexerInterpreter {
         input: CharStream,
         predicates?: string[]) {
 
-        super(grammarFileName, lexerData.vocabulary, lexerData.ruleNames, lexerData.channels, lexerData.modes,
-            lexerData.atn, input);
+        super(grammarFileName, lexerData.vocabulary, lexerData.ruleNames, lexerData.channels ?? [],
+            lexerData.modes ?? [], lexerData.atn, input);
 
         if (predicates) {
             this.predicates = [...predicates];

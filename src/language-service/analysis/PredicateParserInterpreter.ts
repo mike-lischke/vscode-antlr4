@@ -4,10 +4,9 @@
  */
 
 import { ParserInterpreter } from "antlr4ng";
-import type { ParserRuleContext, TokenStream } from "antlr4ng";
+import type { IInterpreterData, ParserRuleContext, TokenStream } from "antlr4ng";
 
 import type { PredicateFunction } from "../api/types.js";
-import type { IInterpreterData } from "./GrammarModel.js";
 
 export class PredicateParserInterpreter extends ParserInterpreter {
     private predicates: string[];

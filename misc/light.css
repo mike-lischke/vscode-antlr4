@@ -178,36 +178,145 @@
 
 /* The connection lines. */
 svg.railroad-diagram path {
-    stroke-width: 2;
+    stroke-width: 1;
     stroke: darkgray;
     fill: rgba(0, 0, 0, 0);
 }
 
 /* All text except comments. */
 svg.railroad-diagram text {
-    font: bold 12px Hack, "Source Code Pro", monospace;
+    font-family: var(--vscode-editor-font-family, monospace);
+    font-size: 12px;
     text-anchor: middle;
-    fill: #404040;
+    fill: var(--parse-tree-rule-text);
 }
 
 /* Comment text */
 svg.railroad-diagram text.comment {
-    font: italic 10px Hack, "Source Code Pro", monospace;
-    fill: #404040;
+    font-family: var(--vscode-editor-font-family, monospace);
+    font-size: 10px;
+    font-style: italic;
+    fill: var(--parse-tree-unary-range-text);
+}
+
+svg.railroad-diagram g.rrd-predicate {
+    color: rgb(23, 159, 255);
+}
+
+svg.railroad-diagram g.rrd-predicate text.comment {
+    font-style: normal;
+    fill: currentColor;
+    stroke: none;
+}
+
+svg.railroad-diagram rect.rrd-predicate-pill {
+    fill: currentColor;
+    fill-opacity: 0.12;
+    stroke: currentColor;
+    stroke-width: 1;
+    stroke-dasharray: 3 2;
+    pointer-events: none;
 }
 
 /* The terminal boxes. */
 svg.railroad-diagram g.terminal rect {
-    stroke-width: 2;
-    stroke: #404040;
-    fill: rgba(200, 200, 200, 1);
+    stroke-width: 1;
+    stroke: var(--parse-tree-terminal-border);
+    fill: var(--parse-tree-terminal-bg);
+}
+
+svg.railroad-diagram g.terminal text {
+    fill: var(--parse-tree-terminal-text);
 }
 
 svg.railroad-diagram g.non-terminal rect {
     /* The non-terminal boxes. */
-    stroke-width: 2;
-    stroke: #404040;
-    fill: rgba(255, 255, 255, 1);
+    stroke-width: 1;
+    stroke: var(--parse-tree-rule-border);
+    fill: var(--parse-tree-rule-bg);
+}
+
+svg.railroad-diagram g.non-terminal text {
+    fill: var(--parse-tree-rule-text);
+}
+
+svg.railroad-diagram g[data-rrd-node] {
+    cursor: pointer;
+}
+
+svg.railroad-diagram g[data-rrd-node]:focus {
+    outline: none;
+}
+
+svg.railroad-diagram g.non-terminal[data-rrd-node]:hover rect,
+svg.railroad-diagram g.non-terminal[data-rrd-node]:focus-visible rect {
+    stroke: var(--vscode-focusBorder, #FFE59D);
+    stroke-width: 1;
+}
+
+svg.railroad-diagram rect.rrd-expanded-box {
+    fill: var(--parse-tree-rule-bg);
+    stroke: rgb(23, 159, 255);
+    stroke-width: 1;
+}
+
+svg.railroad-diagram path.rrd-expanded-header-bg {
+    fill: color-mix(in srgb, var(--parse-tree-rule-bg), white 8%);
+    stroke: none;
+    pointer-events: none;
+}
+
+svg.railroad-diagram rect.rrd-expanded-header-hit {
+    fill: transparent;
+    stroke: none;
+}
+
+svg.railroad-diagram path.rrd-expanded-divider {
+    stroke: var(--parse-tree-rule-border);
+    stroke-width: 1;
+    opacity: 0.8;
+}
+
+svg.railroad-diagram path.rrd-toggle-icon {
+    stroke: var(--parse-tree-chevron);
+    fill: none;
+    pointer-events: none;
+}
+
+svg.railroad-diagram rect.rrd-expanded-dot {
+    fill: var(--parse-tree-rule-border);
+    stroke: none;
+}
+
+svg.railroad-diagram text.rrd-expanded-title {
+    text-anchor: start;
+    fill: var(--parse-tree-rule-text);
+    pointer-events: none;
+}
+
+svg.railroad-diagram rect.rrd-expanded-badge {
+    fill: rgb(23, 159, 255);
+    fill-opacity: 0.12;
+    stroke: rgb(23, 159, 255);
+    stroke-width: 1;
+    pointer-events: none;
+}
+
+svg.railroad-diagram text.rrd-expanded-badge-text {
+    font-family: var(--vscode-editor-font-family, monospace);
+    font-size: 10px;
+    fill: rgb(23, 159, 255);
+    pointer-events: none;
+}
+
+svg.railroad-diagram g[data-rrd-node]:hover .rrd-toggle-icon,
+svg.railroad-diagram g[data-rrd-node]:focus-visible .rrd-toggle-icon {
+    stroke: var(--vscode-focusBorder, #FFE59D);
+}
+
+svg.railroad-diagram g.rrd-expanded-header:hover text.rrd-expanded-title,
+svg.railroad-diagram g.rrd-expanded-header:focus-visible text.rrd-expanded-title {
+    fill: var(--vscode-focusBorder, #FFE59D);
 }
 
 /* Multiple choice text, not working atm. */
@@ -231,7 +340,8 @@ svg.railroad-diagram g.diagram-text:hover path.diagram-text {
 
 /* Parse trees */
 
-.parseTreeSvg {
+.parseTreeSvg,
+svg.railroad-diagram {
     --parse-tree-rule-border: #98907E;
     --parse-tree-unary-border: #4C4637;
     --parse-tree-root-border: #FFE59D;
@@ -481,10 +591,6 @@ svg.railroad-diagram g.diagram-text:hover path.diagram-text {
 
 g .rrd-warning {
     stroke: orange;
-}
-
-g .rrd-predicate {
-    stroke: rgba(23, 159, 255, 0.5);
 }
 
 .atn-graph-color {

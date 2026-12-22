@@ -4,13 +4,22 @@
  */
 
 import { arcRadius, PathBuilder } from "./PathBuilder.js";
-import type { IRRDDiagramNode, IRRDNode, RRDDiagramAlignment } from "./types.js";
+import type { IRRDDiagramNode, IRRDNode, IRRDTextNode, RRDDiagramAlignment } from "./types.js";
 
 const verticalSeparation = 16;
 const wrappedRowSpacing = 12;
 const charWidth = 8.5;
 const commentCharWidth = 7;
 const diagramPadding = 20;
+const expandedPaddingX = 20;
+const expandedTopPadding = 6;
+const expandedBottomPadding = 12;
+const expandedHeaderHeight = 20;
+const expandedHeaderGap = 10;
+const expandedBadgeText = "EXPANDED";
+const expandedBadgeWidth = 68;
+const expandedBadgeHeight = 16;
+const referenceToggleWidth = 20;
 
 /** The natural height of a terminal or non-terminal node in diagram coordinates. */
 export const railroadNodeHeight = 22;
@@ -18,6 +27,7 @@ export const railroadNodeHeight = 22;
 export interface IRRDPathPrimitive {
     type: "path";
     d: string;
+    className?: string;
 }
 
 export interface IRRDRectPrimitive {
@@ -28,6 +38,7 @@ export interface IRRDRectPrimitive {
     height: number;
     rx?: number;
     ry?: number;
+    className?: string;
 }
 
 export interface IRRDTextPrimitive {
@@ -41,6 +52,7 @@ export interface IRRDTextPrimitive {
 export interface IRRDGroupPrimitive {
     type: "group";
     className?: string;
+    attributes?: Record<string, string>;
     children: IRRDPrimitive[];
 }
 
@@ -55,6 +67,11 @@ export interface IRRDLayoutResult {
 interface IRRDLayoutContext {
     alignment: RRDDiagramAlignment;
     primitives: IRRDPrimitive[];
+}
+
+interface IRRDNodeReference {
+    path: string;
+    ruleName: string;
 }
 
 interface IRRDLayoutNode {
@@ -72,12 +89,13 @@ export class RailroadDiagramLayout {
      *
      * @param diagram The diagram model to lay out.
      * @param alignment The horizontal alignment used for wrapped or narrower content.
+     * @param expansions Diagrams of expanded non-terminal nodes, keyed by their node path.
      *
      * @returns The diagram dimensions and SVG primitives.
      */
-    public static layoutRailroadDiagram(diagram: IRRDDiagramNode,
-        alignment: RRDDiagramAlignment): IRRDLayoutResult {
-        const root = RailroadDiagramLayout.createDiagramNode(diagram);
+    public static layoutRailroadDiagram(diagram: IRRDDiagramNode, alignment: RRDDiagramAlignment,
+        expansions: ReadonlyMap<string, IRRDDiagramNode> = new Map()): IRRDLayoutResult {
+        const root = RailroadDiagramLayout.createDiagramNode(diagram, expansions);
         const context: IRRDLayoutContext = { alignment, primitives: [] };
         root.format(diagramPadding, diagramPadding + root.up, root.width, context);
 
@@ -115,10 +133,12 @@ export class RailroadDiagramLayout {
     }
 
     private static createTextNode(kind: "terminal" | "nonTerminal" | "comment", text: string,
-        cls?: string): IRRDLayoutNode {
+        cls?: string, reference?: IRRDNodeReference): IRRDLayoutNode {
         const isComment = kind === "comment";
-        const width = text.length * (isComment ? commentCharWidth : charWidth) + (isComment ? 10 : 20);
-        const verticalExtent = isComment ? 8 : railroadNodeHeight / 2;
+        const isPredicate = isComment && (cls?.split(/\s+/).includes("rrd-predicate") ?? false);
+        const extraWidth = reference ? referenceToggleWidth : 0;
+        const width = text.length * (isComment ? commentCharWidth : charWidth) + (isComment ? 10 : 20) + extraWidth;
+        const verticalExtent = isComment && !isPredicate ? 8 : railroadNodeHeight / 2;
 
         return {
             width,
@@ -136,10 +156,23 @@ export class RailroadDiagramLayout {
                 const className = [kind === "nonTerminal" ? "non-terminal" : kind, cls].filter(Boolean).join(" ");
 
                 if (isComment) {
+                    if (isPredicate) {
+                        children.push({
+                            type: "rect",
+                            x: itemX,
+                            y: y - verticalExtent,
+                            width,
+                            height: verticalExtent * 2,
+                            rx: verticalExtent,
+                            ry: verticalExtent,
+                            className: "rrd-predicate-pill",
+                        });
+                    }
+
                     children.push({
                         type: "text",
                         x: itemX + width / 2,
-                        y: y + 5,
+                        y: isPredicate ? y + 4 : y + 5,
                         text,
                         className: "comment",
                     });
@@ -151,8 +184,8 @@ export class RailroadDiagramLayout {
                             y: y - verticalExtent,
                             width,
                             height: railroadNodeHeight,
-                            rx: 10,
-                            ry: 10,
+                            rx: 8,
+                            ry: 8,
                         });
                     } else {
                         children.push({
@@ -161,20 +194,51 @@ export class RailroadDiagramLayout {
                             y: y - verticalExtent,
                             width,
                             height: railroadNodeHeight,
+                            rx: railroadNodeHeight / 2,
+                            ry: railroadNodeHeight / 2,
                         });
                     }
 
                     children.push({
                         type: "text",
-                        x: itemX + width / 2,
+                        x: reference ? itemX + (width - referenceToggleWidth) / 2 : itemX + width / 2,
                         y: y + 4,
                         text,
                     });
+
+                    if (reference) {
+                        children.push(RailroadDiagramLayout.createToggleIcon(itemX + width - 14, y, false));
+                    }
                 }
 
-                context.primitives.push({ type: "group", className, children });
+                const group: IRRDGroupPrimitive = { type: "group", className, children };
+                if (reference) {
+                    group.attributes = {
+                        "data-rrd-node": reference.path,
+                        "data-rrd-rule": reference.ruleName,
+                        "data-rrd-expanded": "false",
+                        "role": "button",
+                        "tabindex": "0",
+                        "aria-expanded": "false",
+                        "aria-label": `Expand rule ${reference.ruleName}`,
+                    };
+                }
+
+                context.primitives.push(group);
             },
         };
+    }
+
+    private static createToggleIcon(x: number, y: number, expanded: boolean): IRRDPathPrimitive {
+        const builder = new PathBuilder(x - 4, y).h(8);
+        if (!expanded) {
+            builder.m(-4, -4).v(8);
+        }
+
+        const primitive = builder.toPrimitive();
+        primitive.className = "rrd-toggle-icon";
+
+        return primitive;
     }
 
     private static createSequenceNode(items: IRRDLayoutNode[]): IRRDLayoutNode {
@@ -332,7 +396,7 @@ export class RailroadDiagramLayout {
             up += Math.max(arcs, items[i].height + items[i].down + verticalSeparation + items[i + 1].up);
         }
 
-        let down = items[last].down;
+        let down = items[last].height + items[last].down;
         for (let i = normalIndex + 1; i <= last; ++i) {
             const arcs = i === normalIndex + 1 ? arcRadius * 2 : arcRadius;
             down += Math.max(arcs, items[i - 1].height + items[i - 1].down + verticalSeparation + items[i].up);
@@ -487,13 +551,26 @@ export class RailroadDiagramLayout {
         };
     }
 
-    private static createNode(node: IRRDNode): IRRDLayoutNode {
+    private static createNode(node: IRRDNode, path: string,
+        expansions: ReadonlyMap<string, IRRDDiagramNode>): IRRDLayoutNode {
         switch (node.kind) {
             case "terminal": {
                 return RailroadDiagramLayout.createTextNode("terminal", node.text, node.cls);
             }
 
             case "nonTerminal": {
+                if (node.ruleName) {
+                    const expanded = expansions.get(path);
+                    if (expanded) {
+                        return RailroadDiagramLayout.createExpandedNode(node, expanded, path, expansions);
+                    }
+
+                    return RailroadDiagramLayout.createTextNode("nonTerminal", node.text, node.cls, {
+                        path,
+                        ruleName: node.ruleName,
+                    });
+                }
+
                 return RailroadDiagramLayout.createTextNode("nonTerminal", node.text, node.cls);
             }
 
@@ -502,49 +579,202 @@ export class RailroadDiagramLayout {
             }
 
             case "sequence": {
-                return RailroadDiagramLayout.createSequenceNode(node.items.map((item) => {
-                    return RailroadDiagramLayout.createNode(item);
+                return RailroadDiagramLayout.createSequenceNode(node.items.map((item, index) => {
+                    return RailroadDiagramLayout.createNode(item, `${path}/${index}`, expansions);
                 }));
             }
 
             case "stack": {
-                return RailroadDiagramLayout.createStackNode(node.items.map((item) => {
-                    return RailroadDiagramLayout.createNode(item);
+                return RailroadDiagramLayout.createStackNode(node.items.map((item, index) => {
+                    return RailroadDiagramLayout.createNode(item, `${path}/${index}`, expansions);
                 }));
             }
 
             case "choice": {
-                return RailroadDiagramLayout.createChoiceNode(node.items.map((item) => {
-                    return RailroadDiagramLayout.createNode(item);
+                return RailroadDiagramLayout.createChoiceNode(node.items.map((item, index) => {
+                    return RailroadDiagramLayout.createNode(item, `${path}/${index}`, expansions);
                 }), node.normal);
             }
 
             case "optional": {
-                return RailroadDiagramLayout.createChoiceNode(
-                    [RailroadDiagramLayout.createSkipNode(), RailroadDiagramLayout.createNode(node.item)], 1);
+                return RailroadDiagramLayout.createChoiceNode([
+                    RailroadDiagramLayout.createSkipNode(),
+                    RailroadDiagramLayout.createNode(node.item, `${path}/item`, expansions),
+                ], 1);
             }
 
             case "zeroOrMore": {
-                return RailroadDiagramLayout.createChoiceNode(
-                    [
-                        RailroadDiagramLayout.createSkipNode(),
-                        RailroadDiagramLayout.createOneOrMoreNode(RailroadDiagramLayout.createNode(node.item))], 1);
+                return RailroadDiagramLayout.createChoiceNode([
+                    RailroadDiagramLayout.createSkipNode(),
+                    RailroadDiagramLayout.createOneOrMoreNode(
+                        RailroadDiagramLayout.createNode(node.item, `${path}/item`, expansions)),
+                ], 1);
             }
 
             case "oneOrMore": {
-                return RailroadDiagramLayout.createOneOrMoreNode(RailroadDiagramLayout.createNode(node.item));
+                return RailroadDiagramLayout.createOneOrMoreNode(
+                    RailroadDiagramLayout.createNode(node.item, `${path}/item`, expansions));
             }
 
             case "diagram": {
-                return RailroadDiagramLayout.createNode(node.item);
+                return RailroadDiagramLayout.createNode(node.item, `${path}/item`, expansions);
             }
         }
     }
 
-    private static createDiagramNode(diagram: IRRDDiagramNode): IRRDLayoutNode {
+    private static createExpandedNode(node: IRRDTextNode, expansion: IRRDDiagramNode, path: string,
+        expansions: ReadonlyMap<string, IRRDDiagramNode>): IRRDLayoutNode {
+        const innerNode = RailroadDiagramLayout.createNode(expansion.item, `${path}/definition/item`, expansions);
+        const displayText = node.text.length > 0 ? node.text : node.ruleName ?? "";
+        const headerTextWidth = Math.max(20, displayText.length * charWidth) + expandedBadgeWidth;
+        const contentWidth = Math.max(innerNode.width, headerTextWidth);
+        const width = contentWidth + expandedPaddingX * 2;
+        const up = innerNode.up + expandedHeaderGap + expandedHeaderHeight + expandedTopPadding;
+        const down = innerNode.down + expandedBottomPadding;
+        const height = innerNode.height;
+
+        return {
+            width,
+            height,
+            up,
+            down,
+            needsSpace: true,
+            format: (x, y, allocatedWidth, context) => {
+                const gaps = RailroadDiagramLayout.determineGaps(allocatedWidth, width, context.alignment);
+                const boxX = x + gaps[0];
+                const boxTop = y - up;
+                const headerHeight = expandedTopPadding + expandedHeaderHeight;
+                const headerCenter = boxTop + headerHeight / 2;
+                const dividerY = boxTop + headerHeight;
+
+                context.primitives.push(new PathBuilder(x, y).h(gaps[0]).toPrimitive());
+                context.primitives.push(new PathBuilder(boxX + width, y + height).h(gaps[1]).toPrimitive());
+                context.primitives.push({
+                    type: "rect",
+                    x: boxX,
+                    y: boxTop,
+                    width,
+                    height: up + height + down,
+                    rx: 8,
+                    ry: 8,
+                    className: "rrd-expanded-box",
+                });
+
+                const innerX = boxX + (width - innerNode.width) / 2;
+                const innerExitX = innerX + innerNode.width;
+                const exitY = y + height;
+                context.primitives.push({
+                    type: "path",
+                    d: new PathBuilder(boxX, y).h(innerX - boxX).toPrimitive().d,
+                });
+                context.primitives.push({
+                    type: "path",
+                    d: new PathBuilder(innerExitX, exitY).h(boxX + width - innerExitX).toPrimitive().d,
+                });
+                innerNode.format(innerX, y, innerNode.width, context);
+                context.primitives.push({
+                    type: "rect",
+                    x: boxX - 3,
+                    y: y - 3,
+                    width: 6,
+                    height: 6,
+                    rx: 3,
+                    ry: 3,
+                    className: "rrd-expanded-dot",
+                });
+                context.primitives.push({
+                    type: "rect",
+                    x: boxX + width - 3,
+                    y: exitY - 3,
+                    width: 6,
+                    height: 6,
+                    rx: 3,
+                    ry: 3,
+                    className: "rrd-expanded-dot",
+                });
+
+                const headerBgX = boxX + 1;
+                const headerBgY = boxTop + 1;
+                const headerBgWidth = width - 2;
+                const headerBgHeight = headerHeight - 1;
+                const headerRadius = 7;
+                const headerBgPath = `M${headerBgX + headerRadius} ${headerBgY}` +
+                    `h${headerBgWidth - headerRadius * 2}` +
+                    `a${headerRadius} ${headerRadius} 0 0 1 ${headerRadius} ${headerRadius}` +
+                    `v${headerBgHeight - headerRadius}` +
+                    `h${-headerBgWidth}` +
+                    `v${-(headerBgHeight - headerRadius)}` +
+                    `a${headerRadius} ${headerRadius} 0 0 1 ${headerRadius} ${-headerRadius}z`;
+                const badgeX = boxX + width - 8 - expandedBadgeWidth;
+                const badgeY = headerCenter - expandedBadgeHeight / 2;
+
+                context.primitives.push({
+                    type: "group",
+                    className: "rrd-expanded-header",
+                    attributes: {
+                        "data-rrd-node": path,
+                        "data-rrd-rule": node.ruleName ?? "",
+                        "data-rrd-expanded": "true",
+                        "role": "button",
+                        "tabindex": "0",
+                        "aria-expanded": "true",
+                        "aria-label": `Collapse rule ${node.ruleName ?? displayText}`,
+                    },
+                    children: [
+                        {
+                            type: "path",
+                            d: headerBgPath,
+                            className: "rrd-expanded-header-bg",
+                        },
+                        {
+                            type: "path",
+                            d: new PathBuilder(boxX + 1, dividerY).h(width - 2).toPrimitive().d,
+                            className: "rrd-expanded-divider",
+                        },
+                        {
+                            type: "rect",
+                            x: boxX + 1,
+                            y: boxTop + 1,
+                            width: width - 2,
+                            height: headerHeight - 1,
+                            className: "rrd-expanded-header-hit",
+                        },
+                        RailroadDiagramLayout.createToggleIcon(boxX + 12, headerCenter, true),
+                        {
+                            type: "text",
+                            x: boxX + 24,
+                            y: headerCenter + 4,
+                            text: displayText,
+                            className: "rrd-expanded-title",
+                        },
+                        {
+                            type: "rect",
+                            x: badgeX,
+                            y: badgeY,
+                            width: expandedBadgeWidth,
+                            height: expandedBadgeHeight,
+                            rx: expandedBadgeHeight / 2,
+                            ry: expandedBadgeHeight / 2,
+                            className: "rrd-expanded-badge",
+                        },
+                        {
+                            type: "text",
+                            x: badgeX + expandedBadgeWidth / 2,
+                            y: headerCenter + 4,
+                            text: expandedBadgeText,
+                            className: "rrd-expanded-badge-text",
+                        },
+                    ],
+                });
+            },
+        };
+    }
+
+    private static createDiagramNode(diagram: IRRDDiagramNode,
+        expansions: ReadonlyMap<string, IRRDDiagramNode>): IRRDLayoutNode {
         const items = [
             RailroadDiagramLayout.createStartNode(diagram.complex),
-            RailroadDiagramLayout.createNode(diagram.item),
+            RailroadDiagramLayout.createNode(diagram.item, "item", expansions),
             RailroadDiagramLayout.createEndNode(diagram.complex),
         ];
         let width = 0;

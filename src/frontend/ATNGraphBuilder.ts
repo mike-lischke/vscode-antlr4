@@ -4,27 +4,23 @@
  */
 
 import {
-    ATNDeserializer, ATNState, ActionTransition, IntervalSet, PredicateTransition, PrecedencePredicateTransition,
-    RuleTransition, Transition, Vocabulary,
+    ATNState, ActionTransition, IntervalSet, PredicateTransition, PrecedencePredicateTransition,
+    RuleTransition, Transition,
 } from "antlr4ng";
-import type { ATN } from "antlr4ng";
+import type { IInterpreterData } from "antlr4ng";
 
 import { printableUnicodePoints } from "../backend/Unicode.js";
 import type { IInterpreterDataSnapshot } from "../language-service/api/types.js";
+import { AnalysisInterpreter } from "../language-service/analysis/AnalysisInterpreter.js";
 import type { IATNGraphData, IATNLink, IATNNode } from "../webview-scripts/types.js";
 
-interface IDeserializedInterpreterData {
-    atn: ATN;
-    vocabulary: Vocabulary;
-    ruleNames: string[];
+interface IDeserializedInterpreterData extends IInterpreterData {
     predicates: string[];
 }
 
 const deserializeInterpreterData = (snapshot: IInterpreterDataSnapshot): IDeserializedInterpreterData => {
     return {
-        atn: new ATNDeserializer().deserialize(snapshot.serializedATN),
-        vocabulary: new Vocabulary(snapshot.literalNames, snapshot.symbolicNames),
-        ruleNames: snapshot.ruleNames,
+        ...AnalysisInterpreter.toInterpreterData(snapshot),
         predicates: snapshot.predicates,
     };
 };

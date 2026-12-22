@@ -521,6 +521,10 @@ export class SVGGenerator {
                 return { kind: "terminal", text: content };
             }
 
+            case grammarTokens.RULE_REF: {
+                return { kind: "nonTerminal", text: content, ruleName: node.getText() };
+            }
+
             default: {
                 return { kind: "nonTerminal", text: content };
             }

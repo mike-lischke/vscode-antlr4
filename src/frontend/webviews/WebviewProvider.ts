@@ -143,7 +143,7 @@ export class WebviewProvider {
         }
 
         const messageListener = panel.webview.onDidReceiveMessage((message: IWebviewMessage) => {
-            if (this.handleMessage(message)) {
+            if (this.handleMessage(message, uri)) {
                 return;
             }
 
@@ -423,7 +423,7 @@ export class WebviewProvider {
 
     // Can be overridden by descendants to handle specific messages.
     // Must return true when default handling shouldn't take place.
-    protected handleMessage(_message: IWebviewMessage): boolean {
+    protected handleMessage(_message: IWebviewMessage, _uri: Uri): boolean {
         return false;
     }
 

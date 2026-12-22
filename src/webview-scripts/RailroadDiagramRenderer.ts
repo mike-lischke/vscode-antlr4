@@ -26,6 +26,7 @@ export interface IRRDDiagramTransform {
 export interface IRRDRenderOptions {
     viewport?: boolean;
     stateKey?: string;
+    onLayoutChanged?: (layout: IRRDLayoutResult) => void;
 }
 
 export interface IRRDRenderedDiagram {
@@ -48,6 +49,11 @@ interface IRRDRendererState {
 interface ILoadedRendererState {
     version?: number;
     diagrams?: Record<string, IRRDSavedDiagram>;
+}
+
+interface IRailroadDiagramResponse {
+    diagram?: IRRDDiagramNode;
+    error?: string;
 }
 
 const rendererStateVersion = 2;
@@ -125,18 +131,26 @@ export const computeInlineDiagramLayout = (hostWidth: number, diagramWidth: numb
 export class RailroadDiagramRenderer {
 
     private state: IRRDRendererState;
+    private requestId = 0;
+    private readonly pendingDiagramRequests = new Map<number, (response: IRailroadDiagramResponse) => void>();
 
     public constructor(private vscode: IVSCode) {
         const state = this.vscode.getState<ILoadedRendererState | undefined>();
         this.state = state?.version === rendererStateVersion && state.diagrams
             ? { version: rendererStateVersion, diagrams: state.diagrams }
             : { version: rendererStateVersion, diagrams: {} };
+
+        window.addEventListener("message", (event: MessageEvent<unknown>) => {
+            this.handleDiagramResponse(event.data);
+        });
     }
 
     public render(container: HTMLElement, diagram: IRRDDiagramNode, alignment: RRDDiagramAlignment,
         options: IRRDRenderOptions = {}): IRRDRenderedDiagram {
-        const layout = RailroadDiagramLayout.layoutRailroadDiagram(diagram, alignment);
         const viewport = options.viewport === true;
+        const expandedNodes = new Map<string, IRRDDiagramNode>();
+        const pendingNodes = new Set<string>();
+        let layout = RailroadDiagramLayout.layoutRailroadDiagram(diagram, alignment, expandedNodes);
         let viewWidth = Math.max(1, container.clientWidth || (viewport ? window.innerWidth : maxInitialDiagramWidth));
         const savedState = options.stateKey ? this.state.diagrams[options.stateKey] : undefined;
         const savedTransform = savedState
@@ -186,10 +200,6 @@ export class RailroadDiagramRenderer {
         const zoomGroup = document.createElementNS(svgNamespace, "g");
         const contentGroup = document.createElementNS(svgNamespace, "g");
         contentGroup.setAttribute("transform", "translate(.5 .5)");
-        for (const primitive of layout.primitives) {
-            this.appendPrimitive(contentGroup, primitive);
-        }
-
         zoomGroup.appendChild(contentGroup);
         svg.appendChild(zoomGroup);
         container.appendChild(svg);
@@ -213,35 +223,106 @@ export class RailroadDiagramRenderer {
             });
         }
 
+        const saveState = (transform: d3.ZoomTransform): void => {
+            if (!options.stateKey) {
+                return;
+            }
+
+            this.state.diagrams[options.stateKey] = {
+                x: transform.x,
+                y: transform.y,
+                k: transform.k,
+                diagramWidth: layout.width,
+                diagramHeight: layout.height,
+                hostWidth: viewWidth,
+            };
+            this.vscode.setState(this.state);
+        };
+
+        const resizeInlineHost = (transform: d3.ZoomTransform): void => {
+            if (viewport) {
+                return;
+            }
+
+            const height = Math.max(minFullListDiagramHeight,
+                layout.height * transform.k + fullListDiagramPadding * 2);
+            if (Math.abs(height - viewHeight) > 0.5 || container.style.height.length === 0) {
+                container.style.height = `${height}px`;
+                setViewportSize(viewWidth, height);
+            }
+        };
+
         zoom.on("zoom", (event: d3.D3ZoomEvent<SVGSVGElement, unknown>) => {
             zoomLayer.attr("transform", event.transform.toString());
             if (!initializing) {
-                if (!viewport) {
-                    const height = Math.max(minFullListDiagramHeight,
-                        layout.height * event.transform.k + fullListDiagramPadding * 2);
-                    if (Math.abs(height - viewHeight) > 0.5) {
-                        container.style.height = `${height}px`;
-                        setViewportSize(viewWidth, height);
-                    }
-                }
-
-                if (options.stateKey) {
-                    this.state.diagrams[options.stateKey] = {
-                        x: event.transform.x,
-                        y: event.transform.y,
-                        k: event.transform.k,
-                        diagramWidth: layout.width,
-                        diagramHeight: layout.height,
-                        hostWidth: viewWidth,
-                    };
-                    this.vscode.setState(this.state);
-                }
+                resizeInlineHost(event.transform);
+                saveState(event.transform);
             }
         });
 
         const selection = d3.select<SVGSVGElement, unknown>(svg)
             .call(zoom)
             .on("dblclick.zoom", null);
+
+        const refresh = (): void => {
+            layout = RailroadDiagramLayout.layoutRailroadDiagram(diagram, alignment, expandedNodes);
+            contentGroup.replaceChildren();
+            for (const primitive of layout.primitives) {
+                this.appendPrimitive(contentGroup, primitive);
+            }
+
+            this.bindNodeInteractions(contentGroup, toggleNode);
+
+            const transform = d3.zoomTransform(svg);
+            resizeInlineHost(transform);
+            if (viewport) {
+                setViewportSize(viewWidth, viewHeight);
+            }
+
+            const nextMinScale = Math.max(0.001, Math.min(0.15, transform.k * 0.5));
+            zoom.scaleExtent([nextMinScale, 3]);
+            initializing = true;
+            zoom.transform(selection, transform);
+            initializing = false;
+            saveState(transform);
+            options.onLayoutChanged?.(layout);
+        };
+
+        const toggleNode = (path: string, ruleName: string): void => {
+            if (expandedNodes.has(path)) {
+                expandedNodes.delete(path);
+                const prefix = `${path}/`;
+                for (const key of [...expandedNodes.keys()]) {
+                    if (key.startsWith(prefix)) {
+                        expandedNodes.delete(key);
+                    }
+                }
+
+                refresh();
+
+                return;
+            }
+
+            if (pendingNodes.has(path)) {
+                return;
+            }
+
+            pendingNodes.add(path);
+            this.requestDiagram(ruleName, (response) => {
+                pendingNodes.delete(path);
+                if (response.diagram) {
+                    expandedNodes.set(path, response.diagram);
+                    refresh();
+                }
+            });
+        };
+
+        contentGroup.replaceChildren();
+        for (const primitive of layout.primitives) {
+            this.appendPrimitive(contentGroup, primitive);
+        }
+
+        this.bindNodeInteractions(contentGroup, toggleNode);
         zoom.transform(selection, initialTransform);
         initializing = false;
 
@@ -266,8 +347,8 @@ export class RailroadDiagramRenderer {
                 transform = inlineLayout.transform;
             }
 
-            const minScale = Math.max(0.001, Math.min(0.15, transform.k * 0.5));
-            zoom.scaleExtent([minScale, 3]);
+            const nextMinScale = Math.max(0.001, Math.min(0.15, transform.k * 0.5));
+            zoom.scaleExtent([nextMinScale, 3]);
             zoom.transform(selection, d3.zoomIdentity.translate(transform.x, transform.y).scale(transform.k));
             initializing = false;
         };
@@ -275,11 +356,77 @@ export class RailroadDiagramRenderer {
         return { svg, layout, reset };
     }
 
+    private bindNodeInteractions(root: Element,
+        onToggle: (path: string, ruleName: string) => void): void {
+        const nodes = root.querySelectorAll<SVGGElement>("[data-rrd-node]");
+        nodes.forEach((node) => {
+            const activate = (event: Event): void => {
+                event.stopPropagation();
+                const path = node.getAttribute("data-rrd-node");
+                const ruleName = node.getAttribute("data-rrd-rule");
+                if (path && ruleName) {
+                    onToggle(path, ruleName);
+                }
+            };
+
+            node.addEventListener("click", activate);
+            node.addEventListener("keydown", (event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    activate(event);
+                }
+            });
+        });
+    }
+
+    private handleDiagramResponse(data: unknown): void {
+        if (!data || typeof data !== "object") {
+            return;
+        }
+
+        const message = data as Record<string, unknown>;
+        if (message.command !== "railroadDiagram" || typeof message.requestId !== "number") {
+            return;
+        }
+
+        const callback = this.pendingDiagramRequests.get(message.requestId);
+        if (!callback) {
+            return;
+        }
+
+        this.pendingDiagramRequests.delete(message.requestId);
+        const response: IRailroadDiagramResponse = {};
+        if (message.diagram && typeof message.diagram === "object") {
+            response.diagram = message.diagram as IRRDDiagramNode;
+        }
+
+        if (typeof message.error === "string") {
+            response.error = message.error;
+        }
+
+        callback(response);
+    }
+
+    private requestDiagram(ruleName: string,
+        callback: (response: IRailroadDiagramResponse) => void): void {
+        const requestId = ++this.requestId;
+        this.pendingDiagramRequests.set(requestId, callback);
+        this.vscode.postMessage({
+            command: "getRailroadDiagram",
+            requestId,
+            ruleName,
+        });
+    }
+
     private appendPrimitive(parent: Element, primitive: IRRDPrimitive): void {
         switch (primitive.type) {
             case "path": {
                 const path = document.createElementNS(svgNamespace, "path");
                 path.setAttribute("d", primitive.d);
+                if (primitive.className) {
+                    path.setAttribute("class", primitive.className);
+                }
+
                 parent.appendChild(path);
 
                 break;
@@ -294,6 +441,10 @@ export class RailroadDiagramRenderer {
                 if (primitive.rx !== undefined) {
                     rect.setAttribute("rx", primitive.rx.toString());
                     rect.setAttribute("ry", (primitive.ry ?? primitive.rx).toString());
+                }
+
+                if (primitive.className) {
+                    rect.setAttribute("class", primitive.className);
                 }
 
                 parent.appendChild(rect);
@@ -319,6 +470,12 @@ export class RailroadDiagramRenderer {
                 const group = document.createElementNS(svgNamespace, "g");
                 if (primitive.className) {
                     group.setAttribute("class", primitive.className);
+                }
+
+                if (primitive.attributes) {
+                    for (const [name, value] of Object.entries(primitive.attributes)) {
+                        group.setAttribute(name, value);
+                    }
                 }
 
                 for (const child of primitive.children) {

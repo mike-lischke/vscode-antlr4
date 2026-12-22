@@ -3,6 +3,10 @@
 .vscode-test-out/
 .vscode-test.mjs
 .github/
+# Dependencies are bundled into out/; webviews load D3 directly from node_modules.
+node_modules/
+../**/node_modules/
+!node_modules/d3/dist/d3.js
 **/.antlr
 
 tests/
@@ -14,6 +18,9 @@ coverage/
 **/*.map
 
 cspell.json
+eslint.config.mjs
+AGENTS.md
+*.tsbuildinfo
 scripts/
 vite.config.ts
 vitest.config.ts

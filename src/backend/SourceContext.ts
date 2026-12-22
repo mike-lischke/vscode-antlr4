@@ -15,6 +15,7 @@ import {
     ParseTree, PrecedencePredicateTransition, PredicateTransition, RuleStartState, RuleTransition, TerminalNode,
     Token, Transition, Vocabulary,
 } from "antlr4ng";
+import type { IInterpreterData } from "antlr4ng";
 
 import { BaseSymbol, CodeCompletionCore } from "antlr4-c3";
 
@@ -35,7 +36,7 @@ import {
 import { AntlrNgFileSystem } from "./AntlrNgFileSystem.js";
 import { DetailsListener } from "./DetailsListener.js";
 import { GenerationListener } from "./GenerationListener.js";
-import { IInterpreterData, InterpreterDataReader } from "./InterpreterDataReader.js";
+import { InterpreterDataReader } from "./InterpreterDataReader.js";
 import { SVGGenerator } from "./SVGGenerator.js";
 
 import {

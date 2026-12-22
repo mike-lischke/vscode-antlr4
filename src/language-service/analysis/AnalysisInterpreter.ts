@@ -7,11 +7,11 @@ import * as fs from "node:fs";
 import * as vm from "node:vm";
 
 import { ATNDeserializer, CharStream, CommonTokenStream, Vocabulary } from "antlr4ng";
+import type { IInterpreterData } from "antlr4ng";
 
 import type {
     IInterpreterDataSnapshot, ISentenceGenerationOptions, PredicateFunction,
 } from "../api/types.js";
-import type { IInterpreterData } from "./GrammarModel.js";
 import { InterpreterErrorListener } from "./InterpreterErrorListener.js";
 import { PredicateLexerInterpreter } from "./PredicateLexerInterpreter.js";
 import { PredicateParserInterpreter } from "./PredicateParserInterpreter.js";
@@ -150,6 +150,23 @@ export class AnalysisInterpreter {
         return result;
     }
 
+    /**
+     * Deserializes the runtime interpreter data from a snapshot.
+     *
+     * @param snapshot The interpreter data snapshot.
+     *
+     * @returns The runtime interpreter data.
+     */
+    public static toInterpreterData(snapshot: IInterpreterDataSnapshot): IInterpreterData {
+        return {
+            atn: new ATNDeserializer().deserialize(snapshot.serializedATN),
+            vocabulary: new Vocabulary(snapshot.literalNames, snapshot.symbolicNames),
+            ruleNames: [...snapshot.ruleNames],
+            channels: [...snapshot.channels],
+            modes: [...snapshot.modes],
+        };
+    }
+
     private static loadPredicateFunction(actionFile: string | undefined): PredicateFunction | undefined {
         if (!actionFile) {
             return undefined;
@@ -161,15 +178,5 @@ export class AnalysisInterpreter {
         `;
 
         return vm.runInNewContext(code) as PredicateFunction;
-    }
-
-    private static toInterpreterData(snapshot: IInterpreterDataSnapshot): IInterpreterData {
-        return {
-            atn: new ATNDeserializer().deserialize(snapshot.serializedATN),
-            vocabulary: new Vocabulary(snapshot.literalNames, snapshot.symbolicNames),
-            ruleNames: [...snapshot.ruleNames],
-            channels: [...snapshot.channels],
-            modes: [...snapshot.modes],
-        };
     }
 }

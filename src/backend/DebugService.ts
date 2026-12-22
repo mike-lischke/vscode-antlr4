@@ -6,13 +6,11 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-import { ATNDeserializer, Vocabulary } from "antlr4ng";
-
-import type { IAnalysisSnapshot, IInterpreterDataSnapshot } from "../language-service/api/types.js";
+import type { IAnalysisSnapshot } from "../language-service/api/types.js";
+import { AnalysisInterpreter } from "../language-service/analysis/AnalysisInterpreter.js";
 import { AntlrFacade } from "./AntlrFacade.js";
 import { GrammarDebugger } from "./GrammarDebugger.js";
 import type { IGrammarDebuggerData } from "./GrammarDebugger.js";
-import type { IInterpreterData } from "./InterpreterDataReader.js";
 
 /**
  * Host-side debugging operations, independent of IAntlrLanguageService.
@@ -59,19 +57,6 @@ export class DebugService implements IDebugService {
         this.facade = new AntlrFacade(importDir, this.baseDir);
     }
 
-    private static toInterpreterData(snapshot: IInterpreterDataSnapshot): IInterpreterData {
-        const atn = new ATNDeserializer().deserialize(snapshot.serializedATN);
-        const vocabulary = new Vocabulary(snapshot.literalNames, snapshot.symbolicNames);
-
-        return {
-            atn,
-            vocabulary,
-            ruleNames: [...snapshot.ruleNames],
-            channels: [...snapshot.channels],
-            modes: [...snapshot.modes],
-        };
-    }
-
     public loadGrammar(fileName: string, source?: string): boolean {
         const resolved = this.resolve(fileName);
         if (source === undefined && !fs.existsSync(resolved)) {
@@ -111,10 +96,10 @@ export class DebugService implements IDebugService {
             parserPredicates: [...(snapshot.parser?.predicates ?? [])],
         };
         if (snapshot.lexer) {
-            debugData.lexer = DebugService.toInterpreterData(snapshot.lexer);
+            debugData.lexer = AnalysisInterpreter.toInterpreterData(snapshot.lexer);
         }
         if (snapshot.parser) {
-            debugData.parser = DebugService.toInterpreterData(snapshot.parser);
+            debugData.parser = AnalysisInterpreter.toInterpreterData(snapshot.parser);
         }
 
         return new GrammarDebugger(contexts, actionFile, debugData);

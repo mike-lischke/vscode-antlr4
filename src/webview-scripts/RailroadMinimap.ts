@@ -253,6 +253,27 @@ export class RailroadMinimap {
     }
 
     /**
+     * Replaces the preview of a rule after its diagram layout changed, for example through in-place expansion.
+     *
+     * @param name The rule name identifying the minimap entry.
+     * @param layout The new diagram layout.
+     */
+    public updateItemLayout(name: string, layout: IRRDLayoutResult): void {
+        const entry = this.entries.find((candidate) => {
+            return candidate.name === name;
+        });
+        if (!entry) {
+            return;
+        }
+
+        const preview = entry.element.querySelector<SVGSVGElement>(".rrdMinimapPreview");
+        if (preview) {
+            preview.replaceWith(this.createPreview(layout));
+            this.updateLayout();
+        }
+    }
+
+    /**
      * Applies a filter to the minimap entries.
      *
      * @param regex The filter expression matched against rule names.

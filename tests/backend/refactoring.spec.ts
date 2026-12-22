@@ -7,16 +7,16 @@ import * as path from "node:path";
 import { pathToFileURL } from "node:url";
 
 import {
-    ATNDeserializer, CharStream, CommonTokenStream, ParserRuleContext, TerminalNode, Vocabulary,
+    CharStream, CommonTokenStream, ParserRuleContext, TerminalNode,
 } from "antlr4ng";
 import type { ParseTree } from "antlr4ng";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { GrammarBackend } from "../../src/backend/GrammarBackend.js";
+import { AnalysisInterpreter } from "../../src/language-service/analysis/AnalysisInterpreter.js";
 import { InterpreterErrorListener } from "../../src/language-service/analysis/InterpreterErrorListener.js";
 import { PredicateLexerInterpreter } from "../../src/language-service/analysis/PredicateLexerInterpreter.js";
 import { PredicateParserInterpreter } from "../../src/language-service/analysis/PredicateParserInterpreter.js";
-import type { IInterpreterData } from "../../src/language-service/analysis/GrammarModel.js";
 import { CodeActionKind } from "../../src/language-service/api/index.js";
 import type {
     ICodeAction, IExtractRuleCommandArguments, IPosition, IRange, IWorkspaceEdit,
@@ -93,23 +93,6 @@ const commandArguments = (action: ICodeAction | undefined): IExtractRuleCommandA
     return action?.command?.arguments?.[0] as IExtractRuleCommandArguments;
 };
 
-const toInterpreterData = (snapshot: {
-    literalNames: Array<string | null>;
-    symbolicNames: Array<string | null>;
-    ruleNames: string[];
-    channels: string[];
-    modes: string[];
-    serializedATN: number[];
-}): IInterpreterData => {
-    return {
-        atn: new ATNDeserializer().deserialize(snapshot.serializedATN),
-        vocabulary: new Vocabulary(snapshot.literalNames, snapshot.symbolicNames),
-        ruleNames: [...snapshot.ruleNames],
-        channels: [...snapshot.channels],
-        modes: [...snapshot.modes],
-    };
-};
-
 const parseGrammarInput = async (service: LocalAntlrLanguageService, uri: string, input: string,
     startRule: string): Promise<{ tree: ParserRuleContext; errors: string[]; tokens: string[]; }> => {
     const snapshot = await service.getAnalysisSnapshot(uri);
@@ -127,14 +110,16 @@ const parseGrammarInput = async (service: LocalAntlrLanguageService, uri: string
 
     const errors: string[] = [];
     const stream = CharStream.fromString(input);
-    const lexer = new PredicateLexerInterpreter("<test>", toInterpreterData(lexerSnapshot), stream,
+    const lexer = new PredicateLexerInterpreter("<test>", AnalysisInterpreter.toInterpreterData(lexerSnapshot),
+        stream,
         lexerSnapshot.predicates, undefined);
     lexer.removeErrorListeners();
     lexer.addErrorListener(new InterpreterErrorListener("Lexer", (message) => {
         errors.push(message);
     }));
     const tokenStream = new CommonTokenStream(lexer);
-    const parser = new PredicateParserInterpreter("<test>", toInterpreterData(parserSnapshot), tokenStream,
+    const parser = new PredicateParserInterpreter("<test>", AnalysisInterpreter.toInterpreterData(parserSnapshot),
+        tokenStream,
         parserSnapshot.predicates, undefined);
     parser.buildParseTrees = true;
     parser.removeErrorListeners();

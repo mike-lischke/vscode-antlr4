@@ -129,6 +129,9 @@
             for (const item of items) {
                 const rendered = renderer.render(item.host, item.entry.diagram, item.entry.alignment, {
                     stateKey: `list:${item.entry.name}`,
+                    onLayoutChanged: (layout) => {
+                        minimap?.updateItemLayout(item.entry.name, layout);
+                    },
                 });
                 rendered.svg.setAttribute("id", item.entry.name);
                 item.resetButton.addEventListener("click", () => {

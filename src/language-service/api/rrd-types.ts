@@ -7,6 +7,8 @@ export interface IRRDTextNode {
     kind: "terminal" | "nonTerminal" | "comment";
     text: string;
     cls?: string;
+    /** The referenced grammar rule, when this node is a non-terminal rule reference. */
+    ruleName?: string;
 }
 
 export interface IRRDContainerNode {

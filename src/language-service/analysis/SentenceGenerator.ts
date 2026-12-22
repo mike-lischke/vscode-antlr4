@@ -11,6 +11,7 @@ import {
     Transition, RuleTransition, StarBlockStartState, RuleStartState, DecisionState, PredicateTransition,
     IntervalSet, NotSetTransition,
 } from "antlr4ng";
+import type { IInterpreterData } from "antlr4ng";
 
 import {
     ISentenceGenerationOptions, IRuleMappings, PredicateFunction,
@@ -18,7 +19,6 @@ import {
 
 import { PredicateLexerInterpreter } from "./PredicateLexerInterpreter.js";
 import { printableUnicodePoints, fullUnicodeSet } from "./unicode.js";
-import type { IInterpreterData } from "./GrammarModel.js";
 
 /**
  * This class generates a number of strings, each valid input for a given ATN.

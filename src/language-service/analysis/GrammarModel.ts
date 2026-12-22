@@ -3,21 +3,11 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
-import type { ATN, Vocabulary } from "antlr4ng";
 import type { IInterpreterData as IAntlrNgInterpreterData } from "@antlr-ng/antlr-ng";
 
 import type {
     GrammarType, IDefinition, ILeftRecursionPredicate, IRuleInfo, ITokenInfo, IVocabularyInfo, SymbolKind,
 } from "../api/types.js";
-
-/** Interpreter data in the runtime form used by antlr4ng interpreters. */
-export interface IInterpreterData {
-    atn: ATN;
-    vocabulary: Vocabulary;
-    ruleNames: string[];
-    channels: string[]; // Only valid for lexer grammars.
-    modes: string[]; // ditto
-}
 
 /** Interpreter data of a grammar with the predicate texts indexed by their sempred index. */
 export interface IInterpreterDataModel {

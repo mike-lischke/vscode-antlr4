@@ -12,7 +12,8 @@ import {
     CharStream, CommonTokenStream, CommonToken, ParserRuleContext, Token, Lexer, ErrorNode, ParseTree, TerminalNode,
 } from "antlr4ng";
 
-import { IInterpreterData } from "./InterpreterDataReader.js";
+import type { IInterpreterData } from "antlr4ng";
+
 import { ILexerToken, ILexicalRange, IParseTreeNode, PredicateFunction } from "../types.js";
 
 import { SourceContext } from "./SourceContext.js";

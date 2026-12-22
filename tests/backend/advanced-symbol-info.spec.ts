@@ -19,8 +19,8 @@ describe("Advanced Symbol Information", () => {
         return { kind: "terminal", text };
     };
 
-    const nonTerminal = (text: string): IRRDNode => {
-        return { kind: "nonTerminal", text };
+    const nonTerminal = (text: string, ruleName?: string): IRRDNode => {
+        return ruleName ? { kind: "nonTerminal", text, ruleName } : { kind: "nonTerminal", text };
     };
 
     const comment = (text: string): IRRDNode => {
@@ -57,27 +57,27 @@ describe("Advanced Symbol Information", () => {
 
         const loop = {
             kind: "zeroOrMore" as const,
-            item: choice(stack(sequence(terminal("Comma"), nonTerminal("id")))),
+            item: choice(stack(sequence(terminal("Comma"), nonTerminal("id", "id")))),
         };
         result = backend.getRRDScript("tests/backend/test-data/TParser.g4", "idarray", dummy, 0);
         expect(result).toEqual([diagram(true, choice(stack(sequence(
             terminal("OpenCurly"),
-            nonTerminal("id"),
+            nonTerminal("id", "id"),
             loop,
             terminal("CloseCurly"),
         )))), false]);
 
         result = backend.getRRDScript("tests/backend/test-data/TParser.g4", "expr", dummy, 0);
         expect(result).toEqual([diagram(true, choice(
-            stack(sequence(nonTerminal("expr"), terminal("Star"), nonTerminal("expr"))),
-            stack(sequence(nonTerminal("expr"), terminal("Plus"), nonTerminal("expr"))),
-            stack(sequence(terminal("OpenPar"), nonTerminal("expr"), terminal("ClosePar"))),
-            stack(sequence(comment("<assoc=right>"), nonTerminal("expr"), terminal("QuestionMark"),
-                nonTerminal("expr"), terminal("Colon"), nonTerminal("expr"))),
-            stack(sequence(comment("<assoc=right>"), nonTerminal("expr"), terminal("Equal"),
-                nonTerminal("expr"))),
-            stack(sequence(nonTerminal("id"))),
-            stack(sequence(nonTerminal("flowControl"))),
+            stack(sequence(nonTerminal("expr", "expr"), terminal("Star"), nonTerminal("expr", "expr"))),
+            stack(sequence(nonTerminal("expr", "expr"), terminal("Plus"), nonTerminal("expr", "expr"))),
+            stack(sequence(terminal("OpenPar"), nonTerminal("expr", "expr"), terminal("ClosePar"))),
+            stack(sequence(comment("<assoc=right>"), nonTerminal("expr", "expr"), terminal("QuestionMark"),
+                nonTerminal("expr", "expr"), terminal("Colon"), nonTerminal("expr", "expr"))),
+            stack(sequence(comment("<assoc=right>"), nonTerminal("expr", "expr"), terminal("Equal"),
+                nonTerminal("expr", "expr"))),
+            stack(sequence(nonTerminal("id", "id"))),
+            stack(sequence(nonTerminal("flowControl", "flowControl"))),
             stack(sequence(terminal("INT"))),
             stack(sequence(terminal("String"))),
         )), false]);
@@ -98,8 +98,14 @@ describe("Advanced Symbol Information", () => {
         }
 
         expect(firstAlternative.items).toHaveLength(2);
-        expect(firstAlternative.items[0]).toEqual(sequence(nonTerminal("expr"), terminal("Star")));
-        expect(firstAlternative.items[1]).toEqual(sequence(nonTerminal("expr")));
+        expect(firstAlternative.items[0]).toEqual(sequence(nonTerminal("expr", "expr"), terminal("Star")));
+        expect(firstAlternative.items[1]).toEqual(sequence(nonTerminal("expr", "expr")));
+    });
+
+    it("keeps the referenced rule name independent of the stripped display text", () => {
+        const [result] = backend.getRRDScript("tests/backend/test-data/TParser.g4", "expr", new RegExp("ex"), 0);
+        expect(JSON.stringify(result)).toContain('"ruleName":"expr"');
+        expect(JSON.stringify(result)).toContain('"text":"pr"');
     });
 
     it("lays out nested alternatives with consistent host dimensions", () => {
@@ -131,9 +137,9 @@ describe("Advanced Symbol Information", () => {
             const [result] = backend.getRRDScript(file, "alterTablespace", new RegExp("$^"), 0);
             const layout = RailroadDiagramLayout.layoutRailroadDiagram(result, "center");
             const host = computeInlineDiagramLayout(1000, layout.width, layout.height);
-            expect(layout.width).toBe(1246.5);
+            expect(layout.width).toBe(1306.5);
             expect(layout.height).toBe(192);
-            expect(host.height).toBeCloseTo(202.031, 3);
+            expect(host.height).toBeCloseTo(194.958, 3);
         } finally {
             backend.releaseGrammar(file);
         }

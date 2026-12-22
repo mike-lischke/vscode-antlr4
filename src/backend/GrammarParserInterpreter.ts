@@ -8,6 +8,7 @@ import {
     ATNState, Lexer, ParserInterpreter, ParserRuleContext, RecognitionException,
     TerminalNode, TokenStream, Transition,
 } from "antlr4ng";
+import type { IInterpreterData } from "antlr4ng";
 
 import { grammarRules, grammarTokens } from "../language-service/syntax/GrammarSyntaxParser.js";
 import { BackendUtils } from "./BackendUtils.js";
@@ -22,7 +23,6 @@ import { EbnfSuffixSymbol } from "./parser-symbols/EbnfSuffixSymbol.js";
 import { RuleReferenceSymbol } from "./parser-symbols/RuleReferenceSymbol.js";
 import { RuleSymbol } from "./parser-symbols/RuleSymbol.js";
 
-import { IInterpreterData } from "./InterpreterDataReader.js";
 import { SourceContext } from "./SourceContext.js";
 import { PredicateFunction } from "../types.js";
 

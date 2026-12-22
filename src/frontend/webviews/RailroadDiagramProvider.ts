@@ -9,7 +9,8 @@ import { TextEditor, Uri, Webview, workspace } from "vscode";
 
 import { SymbolKind } from "../../language-service/api/index.js";
 import type { IRRDDiagramNode, RRDDiagramAlignment } from "../../webview-scripts/types.js";
-import { WebviewProvider, IWebviewShowOptions } from "./WebviewProvider.js";
+import type { IWebviewMessage, IWebviewShowOptions } from "./WebviewProvider.js";
+import { WebviewProvider } from "./WebviewProvider.js";
 import { FrontendUtils } from "../FrontendUtils.js";
 import railroadDiagramEmptyTemplate from "./templates/RailroadDiagramEmpty.html?raw";
 import railroadDiagramFullListTemplate from "./templates/RailroadDiagramFullList.html?raw";
@@ -117,6 +118,39 @@ export class RailroadDiagramProvider extends WebviewProvider {
      */
     public override update(editor: TextEditor, forced = false): void {
         void this.updateForEditor(editor, forced);
+    }
+
+    protected override handleMessage(message: IWebviewMessage, uri: Uri): boolean {
+        if (message.command !== "getRailroadDiagram") {
+            return false;
+        }
+
+        const requestId = message.requestId;
+        const ruleName = message.ruleName;
+        if (typeof requestId !== "number" || typeof ruleName !== "string") {
+            return true;
+        }
+
+        const stripNamePart = workspace.getConfiguration("antlr4.rrd").get<string>("stripNamePart") ?? "";
+        const wrapAfter = workspace.getConfiguration("antlr4.rrd").get<number>("wrapAfter") ?? 0;
+        void this.service.getRailroadDiagram(uri.toString(), ruleName, { stripNamePart, wrapAfter }).then(
+            (result) => {
+                this.sendMessage(uri, {
+                    command: "railroadDiagram",
+                    requestId,
+                    diagram: result.diagram,
+                });
+            },
+            (reason: unknown) => {
+                this.sendMessage(uri, {
+                    command: "railroadDiagram",
+                    requestId,
+                    error: String(reason),
+                });
+            },
+        );
+
+        return true;
     }
 
     private async updateForEditor(editor: TextEditor, forced: boolean): Promise<void> {

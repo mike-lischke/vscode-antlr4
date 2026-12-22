@@ -96,7 +96,7 @@
                 "antlr4.leftRecursionPredicatesCodeLens.enabled": {
                     "type": "boolean",
                     "default": true,
-                    "description": "Enable/disable code lenses that show the precpred precedence predicates generated for alternatives of left-recursive rules"
+                    "description": "Enable/disable code lenses that show the precedence predicates generated for alternatives of left-recursive rules"
                 },
                 "antlr4.analysis.diagnosticsDebounce": {
                     "type": "number",
