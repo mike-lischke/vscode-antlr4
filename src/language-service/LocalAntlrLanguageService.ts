@@ -312,38 +312,11 @@ export class LocalAntlrLanguageService implements IAntlrLanguageService {
     }
 
     public getAnalysisSnapshot(uri: string, token?: ICancellationToken): Promise<IAnalysisSnapshot> {
-        this.throwIfCancelled(token);
+        return this.createAnalysisSnapshot(uri, token, false);
+    }
 
-        const entry = this.modelEntryFor(uri);
-        const version = this.documentStore.get(uri)?.version;
-        const model = this.modelFor(entry, uri);
-        const grammarInfo = this.buildGrammarInfo(uri, model);
-        let diagnostics = entry?.diagnostics ?? [];
-        let state: AnalysisState = entry ? LocalAntlrLanguageService.stateForEntry(entry) : "valid";
-
-        // Prefer the latest diagnostics, even when the derived model is still from the previous version.
-        const diagnosticsEntry = this.diagnosticsScheduler.get(uri);
-        if (diagnosticsEntry && (version === undefined || diagnosticsEntry.version === version)) {
-            diagnostics = diagnosticsEntry.diagnostics;
-            state = LocalAntlrLanguageService.stateForEntry(diagnosticsEntry);
-        }
-
-        this.throwIfCancelled(token);
-
-        const snapshot: IAnalysisSnapshot = { uri, state, grammarInfo, diagnostics };
-        const snapshotVersion = version ?? entry?.version;
-        if (snapshotVersion !== undefined) {
-            snapshot.version = snapshotVersion;
-        }
-
-        if (model?.lexer) {
-            snapshot.lexer = this.mapInterpreterData(model.lexer);
-        }
-        if (model?.parser) {
-            snapshot.parser = this.mapInterpreterData(model.parser);
-        }
-
-        return Promise.resolve(snapshot);
+    public getFreshAnalysisSnapshot(uri: string, token?: ICancellationToken): Promise<IAnalysisSnapshot> {
+        return this.createAnalysisSnapshot(uri, token, true);
     }
 
     public getDocumentSymbols(uri: string): Promise<ISymbolInfo[]> {
@@ -789,6 +762,53 @@ export class LocalAntlrLanguageService implements IAntlrLanguageService {
                 return this.uriFor(file);
             }),
         };
+    }
+
+    private createAnalysisSnapshot(uri: string, token: ICancellationToken | undefined,
+        fresh: boolean): Promise<IAnalysisSnapshot> {
+        this.throwIfCancelled(token);
+
+        const version = this.documentStore.get(uri)?.version;
+        let entry: IAnalysisEntry<IGrammarAnalysis> | undefined;
+        if (fresh) {
+            const filePath = this.ensureLoaded(uri);
+            if (filePath) {
+                const job = this.createAnalysisJob(uri, version, filePath);
+                this.diagnosticsScheduler.analyze(job);
+                entry = this.modelScheduler.analyze(job);
+            }
+        } else {
+            entry = this.modelEntryFor(uri);
+        }
+
+        const model = this.modelFor(entry, uri);
+        const grammarInfo = this.buildGrammarInfo(uri, model);
+        let diagnostics = entry?.diagnostics ?? [];
+        let state: AnalysisState = entry ? LocalAntlrLanguageService.stateForEntry(entry) : "valid";
+
+        // Prefer the latest diagnostics, even when the derived model is still from the previous version.
+        const diagnosticsEntry = this.diagnosticsScheduler.get(uri);
+        if (diagnosticsEntry && (version === undefined || diagnosticsEntry.version === version)) {
+            diagnostics = diagnosticsEntry.diagnostics;
+            state = LocalAntlrLanguageService.stateForEntry(diagnosticsEntry);
+        }
+
+        this.throwIfCancelled(token);
+
+        const snapshot: IAnalysisSnapshot = { uri, state, grammarInfo, diagnostics };
+        const snapshotVersion = version ?? entry?.version;
+        if (snapshotVersion !== undefined) {
+            snapshot.version = snapshotVersion;
+        }
+
+        if (model?.lexer) {
+            snapshot.lexer = this.mapInterpreterData(model.lexer);
+        }
+        if (model?.parser) {
+            snapshot.parser = this.mapInterpreterData(model.parser);
+        }
+
+        return Promise.resolve(snapshot);
     }
 
     private createAnalysisJob(uri: string, version?: number, fileName?: string): IAnalysisJob {

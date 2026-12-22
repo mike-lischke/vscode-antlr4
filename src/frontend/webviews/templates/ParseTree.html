@@ -44,19 +44,26 @@
         </div>
 
         <div class="graphHeaderGroup graphHeaderRight">
-            <div class="parseTreeLayoutSwitch" role="group" aria-label="Tree layout mode">
-                <button id="clusteredButton" type="button" aria-pressed="true"
-                    title="Align all terminals on the deepest row">Clustered</button>
-                <button id="unclusteredButton" type="button" aria-pressed="false"
-                    title="Keep every node at its natural depth">Unclustered</button>
-            </div>
-            <button id="toggleChainsButton" class="headerButton parseTreeChainsButton" type="button"
+            <button id="toggleChainsButton" class="headerButton parseTreeToggleButton" type="button"
                 aria-pressed="false" title="Collapse unary rule chains into a single node">
                 <svg viewBox="0 0 16 16" aria-hidden="true">
                     <path d="M4.5 5 8 1.5 11.5 5M4.5 11 8 14.5 11.5 11" />
                 </svg>
                 <span id="toggleChainsLabel">Collapse Chains</span>
             </button>
+            <button id="toggleAllButton" class="headerButton parseTreeToggleButton" type="button"
+                title="Collapse every rule node so branches can be expanded one by one">
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <path id="toggleAllIcon" d="M4 3h8M8 14V7M5 10l3-3 3 3" />
+                </svg>
+                <span id="toggleAllLabel">Collapse All</span>
+            </button>
+            <div class="parseTreeLayoutSwitch" role="group" aria-label="Tree layout mode">
+                <button id="clusteredButton" type="button" aria-pressed="true"
+                    title="Align all terminals on the deepest row">Clustered</button>
+                <button id="unclusteredButton" type="button" aria-pressed="false"
+                    title="Keep every node at its natural depth">Unclustered</button>
+            </div>
             <button id="jumpErrorButton" class="parseTreeErrorChip" type="button" hidden
                 title="Jump to the first error">
                 <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -81,6 +88,10 @@
     <div class="workspace">
         <main class="graphCanvas parseTreeCanvas">
             <svg class="graphSvg parseTreeSvg"></svg>
+            <div id="parseTreeLoading" class="parseTreeLoadingOverlay" hidden role="status" aria-live="polite">
+                <div class="parseTreeLoadingSpinner" aria-hidden="true"></div>
+                <span>Updating parse tree…</span>
+            </div>
             <div id="parseTreeEmptyState" class="parseTreeEmptyState" hidden>
                 No parse tree available. Run a debug session to generate one.
             </div>
@@ -135,8 +146,18 @@
         parseTreeRenderer = new ParseTreeRenderer();
 
         window.addEventListener("message", (event) => {
-            if (event.data?.command === "updateParseTreeData") {
-                parseTreeRenderer.loadNewTree({ parseTreeData: event.data.treeData });
+            switch (event.data?.command) {
+                case "updateParseTreeData": {
+                    parseTreeRenderer.loadNewTree({ parseTreeData: event.data.treeData });
+                    break;
+                }
+
+                case "setParseTreeLoading": {
+                    parseTreeRenderer.setLoading(event.data.loading === true);
+                    break;
+                }
+
+                default:
             }
         });
 

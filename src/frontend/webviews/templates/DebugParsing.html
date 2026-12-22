@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<!--
+ * Copyright (c) Mike Lischke. All rights reserved.
+ * Licensed under the MIT License. See License.txt in the project root for license information.
+ -->
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    __contentSecurityPolicy__
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            color: var(--vscode-foreground);
+            font-family: var(--vscode-font-family);
+            font-size: var(--vscode-font-size);
+            margin: 0;
+            padding: 8px;
+        }
+
+        .heading {
+            color: var(--vscode-descriptionForeground);
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.04em;
+            margin-bottom: 4px;
+            text-transform: uppercase;
+        }
+
+        .option {
+            align-items: flex-start;
+            cursor: pointer;
+            display: flex;
+            gap: 6px;
+            margin-top: 8px;
+        }
+
+        .option input {
+            accent-color: var(--vscode-checkbox-background);
+            flex: 0 0 auto;
+            margin: 2px 0 0;
+        }
+
+        .optionText {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .hint {
+            color: var(--vscode-descriptionForeground);
+            font-size: 11px;
+            line-height: 1.35;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="heading">Automatic updates</div>
+    <label class="option">
+        <input type="checkbox" id="updateOnGrammarSave">
+        <span class="optionText">
+            <span>Update on grammar save</span>
+            <span class="hint">Reparse the open parse tree after saving a grammar file.</span>
+        </span>
+    </label>
+    <label class="option">
+        <input type="checkbox" id="updateOnInputChange">
+        <span class="optionText">
+            <span>Update on input change</span>
+            <span class="hint">Reparse the open parse tree when the debug input changes.</span>
+        </span>
+    </label>
+    <script nonce="__nonce__">
+        const vscode = acquireVsCodeApi();
+        const grammarSave = document.getElementById("updateOnGrammarSave");
+        const inputChange = document.getElementById("updateOnInputChange");
+
+        const sendSettings = () => {
+            vscode.postMessage({
+                command: "updateSettings",
+                updateOnGrammarSave: grammarSave.checked,
+                updateOnInputChange: inputChange.checked,
+            });
+        };
+
+        grammarSave.addEventListener("change", sendSettings);
+        inputChange.addEventListener("change", sendSettings);
+
+        window.addEventListener("message", (event) => {
+            const message = event.data;
+            if (message?.command === "setSettings") {
+                grammarSave.checked = message.updateOnGrammarSave === true;
+                inputChange.checked = message.updateOnInputChange === true;
+            }
+        });
+
+        vscode.postMessage({ command: "ready" });
+    </script>
+</body>
+
+</html>

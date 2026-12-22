@@ -50,8 +50,10 @@ export class ParseTreeRenderer {
     private clustered = true;
     private chainsCollapsed = false;
     private hasTransform = false;
+    private readonly loadingOverlay?: HTMLElement;
 
     private readonly nodeElements = new Map<string, SVGGElement>();
+    private readonly nodeSignatures = new Map<string, string>();
     private readonly edgeElements = new Map<string, SVGPathElement>();
     private readonly connectorElements = new Map<string, SVGCircleElement>();
     private readonly nodeMap = new Map<string, IVisibleParseTreeNode>();
@@ -63,6 +65,7 @@ export class ParseTreeRenderer {
             throw new Error("The parse tree webview has no SVG element.");
         }
 
+        this.loadingOverlay = document.getElementById("parseTreeLoading") ?? undefined;
         this.svg = d3.select<SVGSVGElement, unknown>(svgElement)
             .attr("xmlns", ParseTreeRenderer.svgNamespace)
             .attr("version", "1.1")
@@ -138,6 +141,7 @@ export class ParseTreeRenderer {
      * @param data The parse tree data to render.
      */
     public loadNewTree(data: IParseTreeRendererData): void {
+        const hadTree = this.treeRoot !== undefined;
         this.treeRoot = data.parseTreeData ?? undefined;
         const ruleName = this.treeRoot?.name ?? "";
         const ruleLabel = document.getElementById("headerRuleLabel");
@@ -147,7 +151,21 @@ export class ParseTreeRenderer {
 
         this.errorNodes = ParseTreeLayout.findErrorNodes(this.treeRoot);
         this.updateErrorSummary();
-        this.renderTree(true);
+        this.renderTree(!hadTree);
+        this.setLoading(false);
+    }
+
+    /**
+     * Shows or hides the loading overlay over the current parse tree.
+     *
+     * @param loading Whether a new parse tree is being prepared.
+     */
+    public setLoading(loading: boolean): void {
+        if (this.loadingOverlay) {
+            this.loadingOverlay.hidden = !loading;
+        }
+
+        this.svg.node()?.parentElement?.setAttribute("aria-busy", String(loading));
     }
 
     /**
@@ -211,6 +229,11 @@ export class ParseTreeRenderer {
             this.resetTransformation();
         });
 
+        document.getElementById("toggleAllButton")?.addEventListener("click", () => {
+            this.toggleAllNodes();
+        });
+        this.updateToggleAllButton();
+
         const toggleButton = document.getElementById("toggleInspectorButton");
         toggleButton?.addEventListener("click", () => {
             const panel = document.getElementById("inspectorPanel");
@@ -224,6 +247,58 @@ export class ParseTreeRenderer {
         });
     }
 
+    private get allNodesCollapsed(): boolean {
+        const collapsibleIds = ParseTreeLayout.collectCollapsibleIds(this.treeRoot);
+
+        return collapsibleIds.length > 0 && collapsibleIds.every((id) => {
+            return this.collapsedIds.has(id);
+        });
+    }
+
+    private updateToggleAllButton(): void {
+        const button = document.getElementById("toggleAllButton");
+        const label = document.getElementById("toggleAllLabel");
+        const icon = document.getElementById("toggleAllIcon");
+        const expanded = this.allNodesCollapsed;
+        if (button) {
+            button.title = expanded
+                ? "Expand every rule node"
+                : "Collapse every rule node so branches can be expanded one by one";
+        }
+
+        if (label) {
+            label.textContent = expanded ? "Expand All" : "Collapse All";
+        }
+
+        if (icon) {
+            icon.setAttribute("d", expanded
+                ? "M4 3h8M8 3v7M5 7l3 3 3-3"
+                : "M4 3h8M8 14V7M5 10l3-3 3 3");
+        }
+    }
+
+    private toggleAllNodes(): void {
+        if (this.allNodesCollapsed) {
+            this.expandAll();
+        } else {
+            this.collapseAll();
+        }
+    }
+
+    private collapseAll(): void {
+        this.collapsedIds.clear();
+        for (const id of ParseTreeLayout.collectCollapsibleIds(this.treeRoot)) {
+            this.collapsedIds.add(id);
+        }
+
+        this.renderTree(false);
+    }
+
+    private expandAll(): void {
+        this.collapsedIds.clear();
+        this.renderTree(false);
+    }
+
     private setClustered(clustered: boolean): void {
         if (this.clustered === clustered) {
             return;
@@ -231,7 +306,7 @@ export class ParseTreeRenderer {
 
         this.clustered = clustered;
         this.updateLayoutSwitch();
-        this.renderTree(true);
+        this.renderTree(false);
     }
 
     private updateLayoutSwitch(): void {
@@ -260,17 +335,13 @@ export class ParseTreeRenderer {
 
     private renderTree(fit: boolean): void {
         this.visibleRoot = ParseTreeLayout.buildVisibleTree(this.treeRoot, this.collapsedIds, this.chainsCollapsed);
-        this.nodesGroup.selectAll("*").remove();
-        this.edgesGroup.selectAll("*").remove();
-        this.nodeElements.clear();
-        this.edgeElements.clear();
-        this.connectorElements.clear();
+        this.updateToggleAllButton();
         this.nodeMap.clear();
-        this.nodeSizes.clear();
 
         const emptyState = document.getElementById("parseTreeEmptyState");
         const svgElement = this.svg.node();
         if (!this.visibleRoot || !svgElement) {
+            this.clearTreeElements();
             this.visibleRoot = undefined;
             this.layout = undefined;
             if (emptyState) {
@@ -292,11 +363,20 @@ export class ParseTreeRenderer {
         this.svg.style("display", "block");
         this.nodesGroup.attr("opacity", "0");
 
+        const visibleKeys = new Set<string>();
         for (const node of ParseTreeLayout.collectNodes(this.visibleRoot)) {
+            visibleKeys.add(node.key);
             this.nodeMap.set(node.key, node);
-            const { element, size } = this.createNodeGraphic(node);
-            this.nodeElements.set(node.key, element);
-            this.nodeSizes.set(node.key, size);
+            this.ensureNodeGraphic(node);
+        }
+
+        for (const [key, element] of this.nodeElements) {
+            if (!visibleKeys.has(key)) {
+                element.remove();
+                this.nodeElements.delete(key);
+                this.nodeSignatures.delete(key);
+                this.nodeSizes.delete(key);
+            }
         }
 
         this.layout = ParseTreeLayout.layout(this.visibleRoot, this.nodeSizes, this.clustered);
@@ -306,28 +386,28 @@ export class ParseTreeRenderer {
 
         this.nodesGroup.attr("opacity", "1");
 
+        const visibleChildKeys = new Set<string>();
         for (const node of this.layout.nodes) {
             if (!node.parent) {
                 continue;
             }
 
-            const path = this.createSvgElement("path");
-            path.setAttribute("class", node.kind === "error" ? "parse-tree-edge is-error" : "parse-tree-edge");
-            path.setAttribute("d", ParseTreeRenderer.computeEdgePath(node.parent, node));
-            path.setAttribute("data-child-key", node.key);
-            this.edgesGroup.node()?.appendChild(path);
-            this.edgeElements.set(node.key, path);
+            visibleChildKeys.add(node.key);
+            this.ensureEdge(node, node.parent);
+            this.ensureConnector(node);
+        }
 
-            if (node.connectorY !== undefined) {
-                const connector = this.createSvgElement("circle");
-                connector.setAttribute("class",
-                    node.kind === "error" ? "parse-tree-connector is-error" : "parse-tree-connector");
-                connector.setAttribute("cx", String(node.centerX));
-                connector.setAttribute("cy", String(node.connectorY));
-                connector.setAttribute("r", "4");
-                connector.setAttribute("data-child-key", node.key);
-                this.edgesGroup.node()?.appendChild(connector);
-                this.connectorElements.set(node.key, connector);
+        for (const [key, edge] of this.edgeElements) {
+            if (!visibleChildKeys.has(key)) {
+                edge.remove();
+                this.edgeElements.delete(key);
+            }
+        }
+
+        for (const [key, connector] of this.connectorElements) {
+            if (!visibleChildKeys.has(key)) {
+                connector.remove();
+                this.connectorElements.delete(key);
             }
         }
 
@@ -341,6 +421,88 @@ export class ParseTreeRenderer {
 
         this.updateSelection();
         this.updateInspector();
+    }
+
+    private clearTreeElements(): void {
+        this.nodesGroup.selectAll("*").remove();
+        this.edgesGroup.selectAll("*").remove();
+        this.nodeElements.clear();
+        this.nodeSignatures.clear();
+        this.edgeElements.clear();
+        this.connectorElements.clear();
+        this.nodeSizes.clear();
+    }
+
+    private ensureNodeGraphic(node: IVisibleParseTreeNode): void {
+        const signature = this.nodeSignature(node);
+        const element = this.nodeElements.get(node.key);
+        if (element && this.nodeSignatures.get(node.key) === signature) {
+            return;
+        }
+
+        element?.remove();
+        const created = this.createNodeGraphic(node);
+        this.nodeElements.set(node.key, created.element);
+        this.nodeSignatures.set(node.key, signature);
+        this.nodeSizes.set(node.key, created.size);
+    }
+
+    private nodeSignature(node: IVisibleParseTreeNode): string {
+        return JSON.stringify([
+            node.kind,
+            node.key,
+            node.source.id,
+            node.label,
+            node.range,
+            node.value,
+            node.errorMessage ?? "",
+            node.parent !== undefined,
+            node.kind === "rule" ? node.source.children.length : 0,
+            node.collapsible,
+            node.collapsed,
+            node.chainLength ?? "",
+            node.chainNames ?? [],
+            node.source.symbol?.tokenIndex ?? "",
+            node.source.symbol?.text ?? "",
+        ]);
+    }
+
+    private ensureEdge(node: IVisibleParseTreeNode, parent: IVisibleParseTreeNode): void {
+        let path = this.edgeElements.get(node.key);
+        if (!path) {
+            path = this.createSvgElement("path");
+            path.setAttribute("data-child-key", node.key);
+            this.edgesGroup.node()?.appendChild(path);
+            this.edgeElements.set(node.key, path);
+        }
+
+        path.setAttribute("class", node.kind === "error" ? "parse-tree-edge is-error" : "parse-tree-edge");
+        path.setAttribute("d", ParseTreeRenderer.computeEdgePath(parent, node));
+    }
+
+    private ensureConnector(node: IVisibleParseTreeNode): void {
+        let connector = this.connectorElements.get(node.key);
+        if (node.connectorY === undefined) {
+            if (connector) {
+                connector.remove();
+                this.connectorElements.delete(node.key);
+            }
+
+            return;
+        }
+
+        if (!connector) {
+            connector = this.createSvgElement("circle");
+            connector.setAttribute("data-child-key", node.key);
+            connector.setAttribute("r", "4");
+            this.edgesGroup.node()?.appendChild(connector);
+            this.connectorElements.set(node.key, connector);
+        }
+
+        connector.setAttribute("class",
+            node.kind === "error" ? "parse-tree-connector is-error" : "parse-tree-connector");
+        connector.setAttribute("cx", String(node.centerX));
+        connector.setAttribute("cy", String(node.connectorY));
     }
 
     private applyFitTransform(): void {

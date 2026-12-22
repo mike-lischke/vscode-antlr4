@@ -629,6 +629,13 @@
             ],
             "debug": [
                 {
+                    "id": "antlr4.debugParsing",
+                    "name": "Parsing",
+                    "type": "webview",
+                    "icon": "misc/rule-light.svg",
+                    "visibility": "visible"
+                },
+                {
                     "id": "antlr4.debugInput",
                     "name": "Input",
                     "type": "webview",

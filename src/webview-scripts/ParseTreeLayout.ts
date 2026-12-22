@@ -97,6 +97,33 @@ export class ParseTreeLayout {
     }
 
     /**
+     * Collects the ids of all rule nodes that have children and can therefore be collapsed.
+     *
+     * @param root The parse tree root.
+     *
+     * @returns The ids of all collapsible rule nodes in pre-order.
+     */
+    public static collectCollapsibleIds(root: IParseTreeNode | undefined): number[] {
+        if (!root) {
+            return [];
+        }
+
+        const result: number[] = [];
+        const visit = (node: IParseTreeNode): void => {
+            if (node.type === "rule" && node.children.length > 0) {
+                result.push(node.id);
+            }
+
+            for (const child of node.children) {
+                visit(child);
+            }
+        };
+        visit(root);
+
+        return result;
+    }
+
+    /**
      * Formats the token span of a parse tree node for display.
      *
      * @param node The parse tree node.

@@ -160,6 +160,43 @@ describe("ParseTreeLayout", () => {
         expect(visible!.children[0].label).toBe("onlyUnary");
     });
 
+    it("collects every collapsible rule node for collapse-all", () => {
+        const tree = buildSampleTree();
+        expect(ParseTreeLayout.collectCollapsibleIds(tree)).toEqual([1, 2, 3, 4, 5]);
+        expect(ParseTreeLayout.collectCollapsibleIds(undefined)).toEqual([]);
+    });
+
+    it("keeps unary chain collapsing active while collapsing and expanding all", () => {
+        const tree = buildSampleTree();
+        const collapsedIds = new Set(ParseTreeLayout.collectCollapsibleIds(tree));
+
+        const collapsed = ParseTreeLayout.buildVisibleTree(tree, collapsedIds, true)!;
+        expect(collapsed.label).toBe("queries");
+        expect(collapsed.collapsed).toBe(true);
+        expect(collapsed.children).toEqual([]);
+
+        collapsedIds.clear();
+        const expanded = ParseTreeLayout.buildVisibleTree(tree, collapsedIds, true)!;
+        expect(expanded.children[0].children[0].kind).toBe("chain");
+    });
+
+    it("collapses all rules so individual branches can be expanded one at a time", () => {
+        const tree = buildSampleTree();
+        const collapsedIds = new Set(ParseTreeLayout.collectCollapsibleIds(tree));
+
+        const collapsed = ParseTreeLayout.buildVisibleTree(tree, collapsedIds, false)!;
+        expect(collapsed.label).toBe("queries");
+        expect(collapsed.collapsed).toBe(true);
+        expect(collapsed.children).toEqual([]);
+
+        collapsedIds.delete(1);
+        const rootExpanded = ParseTreeLayout.buildVisibleTree(tree, collapsedIds, false)!;
+        expect(ParseTreeLayout.collectNodes(rootExpanded).map((node) => {
+            return node.label;
+        })).toEqual(["queries", "query"]);
+        expect(rootExpanded.children[0].collapsed).toBe(true);
+    });
+
     it("collapses individual subtrees and preserves their children metadata", () => {
         const tree = buildSampleTree();
         const visible = ParseTreeLayout.buildVisibleTree(tree, new Set([5]), false);

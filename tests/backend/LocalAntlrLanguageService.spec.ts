@@ -193,6 +193,27 @@ describe("LocalAntlrLanguageService", () => {
         }
     });
 
+    it("Computes a fresh analysis snapshot for the current document version", async () => {
+        vi.useFakeTimers();
+        try {
+            const uri = openGrammar("tests/backend/test-data/freshSnapshot.g4",
+                "grammar freshSnapshot;\nstart: ID;\nID: [a-z]+;\nWS: [ \\t\\r\\n]+ -> skip;\n");
+            service.didChange({ uri, version: 2 }, [{
+                text: "grammar freshSnapshot;\nchanged: ID;\nID: [a-z]+;\nWS: [ \\t\\r\\n]+ -> skip;\n",
+            }]);
+
+            const snapshot = await service.getFreshAnalysisSnapshot(uri);
+            expect(snapshot.version).toBe(2);
+            expect(snapshot.grammarInfo.rules.map((rule) => {
+                return rule.name;
+            })).toContain("changed");
+            expect(snapshot.parser?.ruleNames).toContain("changed");
+            expect(snapshot.parser?.ruleNames).not.toContain("start");
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it("Applies configured analysis debounce delays", () => {
         vi.useFakeTimers();
         try {

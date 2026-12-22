@@ -410,6 +410,15 @@ export class WebviewProvider {
         return false;
     }
 
+    /**
+     * @param uri The URI of the grammar document.
+     *
+     * @returns Whether a webview is currently open for the given grammar document.
+     */
+    protected hasWebview(uri: Uri): boolean {
+        return this.webViewMap.has(uri.toString());
+    }
+
     protected sendMessage(uri: Uri, args: IWebviewMessage): boolean {
         if (this.webViewMap.has(uri.toString())) {
             const [panel] = this.webViewMap.get(uri.toString())!;

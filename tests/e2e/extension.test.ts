@@ -460,6 +460,22 @@ describe("antlr-ng extension integration", () => {
         }));
     });
 
+    it("Places the parsing view above the debug input view", () => {
+        const packageJson: unknown = extension.packageJSON;
+        assert.ok(isRecord(packageJson) && isRecord(packageJson.contributes));
+        const { views } = packageJson.contributes;
+        assert.ok(isRecord(views) && Array.isArray(views.debug));
+
+        const viewIds = views.debug.map((view) => {
+            return isRecord(view) && typeof view.id === "string" ? view.id : "";
+        });
+        const parsingIndex = viewIds.indexOf("antlr4.debugParsing");
+        const inputIndex = viewIds.indexOf("antlr4.debugInput");
+        assert.ok(parsingIndex >= 0);
+        assert.ok(inputIndex >= 0);
+        assert.ok(parsingIndex < inputIndex);
+    });
+
     it("Opens the parser generation view without generating immediately", async () => {
         const grammarPath = E2eUtils.createTempGrammar("ViewOpen", [
             "options {",

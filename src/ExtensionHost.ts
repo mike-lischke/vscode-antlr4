@@ -11,6 +11,7 @@ import {
     TextDocumentChangeEvent, TextEditor, TextEditorEdit, TextEditorSelectionChangeEvent,
     TextEditorSelectionChangeKind, TreeItem, ViewColumn, ConfigurationChangeEvent, Uri,
 } from "vscode";
+import type { DebugConfiguration, WorkspaceFolder } from "vscode";
 
 import {
     DiagnosticSeverity as ServiceDiagnosticSeverity, IDiagnostic, IExtractRuleCommandArguments, IGenerationOptions,
@@ -36,6 +37,7 @@ import { RailroadDiagramProvider } from "./frontend/webviews/RailroadDiagramProv
 import { SentenceGenerationProvider } from "./frontend/webviews/SentenceGenerationProvider.js";
 import { ParseTreeProvider } from "./frontend/webviews/ParseTreeProvider.js";
 import { DebugInputProvider } from "./frontend/webviews/DebugInputProvider.js";
+import { DebugParsingProvider } from "./frontend/webviews/DebugParsingProvider.js";
 import { ParserGenerationProvider } from "./frontend/webviews/ParserGenerationProvider.js";
 import { GrammarConversionActions } from "./frontend/GrammarConversionActions.js";
 import { GrammarConversionReportProvider } from "./frontend/GrammarConversionReportProvider.js";
@@ -78,6 +80,9 @@ export class ExtensionHost {
     private readonly dismissedImprovements: DismissedImprovements;
     private readonly navigationHighlighter = new NavigationHighlighter();
     private readonly progress = new ProgressIndicator();
+    private activeAntlrDebugSession = false;
+    private lastDebugConfiguration?: DebugConfiguration;
+    private lastDebugWorkspaceFolder?: WorkspaceFolder;
 
     private readonly diagnosticCollection = languages.createDiagnosticCollection("antlr");
 
@@ -88,6 +93,7 @@ export class ExtensionHost {
     private actionsProvider: ActionsProvider;
 
     private parseTreeProvider: ParseTreeProvider;
+    private debugParsingProvider: DebugParsingProvider;
     private debugInputProvider: DebugInputProvider;
     private codeLensProvider!: CodeLensProvider;
     private diagramProvider: RailroadDiagramProvider;
@@ -130,6 +136,10 @@ export class ExtensionHost {
             { treeDataProvider: this.actionsProvider });
 
         this.parseTreeProvider = new ParseTreeProvider(this.service, context);
+
+        this.debugParsingProvider = new DebugParsingProvider(context);
+        context.subscriptions.push(window.registerWebviewViewProvider("antlr4.debugParsing",
+            this.debugParsingProvider));
 
         this.debugInputProvider = new DebugInputProvider(context);
         context.subscriptions.push(window.registerWebviewViewProvider("antlr4.debugInput",
@@ -255,9 +265,10 @@ export class ExtensionHost {
      * Sets the debug input value for integration tests.
      *
      * @param value The test input to remember.
+     * @param notify Whether automatic listeners should be notified about the change.
      */
-    public setDebugInput(value: string): void {
-        this.debugInputProvider.setInput(value);
+    public setDebugInput(value: string, notify = true): void {
+        this.debugInputProvider.setInput(value, notify);
     }
 
     /**
@@ -526,6 +537,33 @@ export class ExtensionHost {
             }
         }));
 
+        context.subscriptions.push(workspace.onDidSaveTextDocument((document: TextDocument) => {
+            if (this.debugParsingProvider.updateOnGrammarSave && FrontendUtils.isGrammarFile(document)) {
+                void this.autoUpdateFromSavedGrammar(document.uri);
+            }
+        }));
+
+        context.subscriptions.push(this.debugInputProvider.onDidChangeInput(() => {
+            if (this.debugParsingProvider.updateOnInputChange) {
+                this.startAutoDebugRun();
+            }
+        }));
+
+        context.subscriptions.push(debug.onDidStartDebugSession((session) => {
+            if (session.type === "antlr-debug") {
+                this.activeAntlrDebugSession = true;
+                this.lastDebugConfiguration = { ...session.configuration };
+                this.lastDebugWorkspaceFolder = session.workspaceFolder;
+                this.parseTreeProvider.setLoading(true);
+            }
+        }));
+        context.subscriptions.push(debug.onDidTerminateDebugSession((session) => {
+            if (session.type === "antlr-debug") {
+                this.activeAntlrDebugSession = false;
+                this.parseTreeProvider.setLoading(false);
+            }
+        }));
+
         context.subscriptions.push(window.onDidChangeTextEditorSelection((event: TextEditorSelectionChangeEvent) => {
             if (FrontendUtils.isGrammarFile(event.textEditor.document)) {
                 this.diagramProvider.update(event.textEditor);
@@ -566,6 +604,57 @@ export class ExtensionHost {
                 this.codeLensProvider.refresh();
             }
         }));
+    }
+
+    private hasActiveAntlrDebugSession(): boolean {
+        return this.activeAntlrDebugSession;
+    }
+
+    private async autoUpdateFromSavedGrammar(uri: Uri): Promise<void> {
+        const sessionGrammar = this.parseTreeProvider.sessionGrammar;
+        if (!sessionGrammar || !this.parseTreeProvider.hasOpenParseTree || this.hasActiveAntlrDebugSession()) {
+            return;
+        }
+
+        if (uri.toString() !== sessionGrammar.toString()) {
+            try {
+                const dependencies = await this.service.getDependencies(sessionGrammar.toString());
+                if (!dependencies.includes(uri.toString()) || this.hasActiveAntlrDebugSession()
+                    || this.parseTreeProvider.sessionGrammar?.toString() !== sessionGrammar.toString()) {
+                    return;
+                }
+            } catch {
+                return;
+            }
+        }
+
+        this.startAutoDebugRun();
+    }
+
+    private startAutoDebugRun(): void {
+        const configuration = this.lastDebugConfiguration;
+        if (!configuration || this.hasActiveAntlrDebugSession() || !this.parseTreeProvider.hasOpenParseTree
+            || this.debugInputProvider.currentInput.length === 0) {
+            return;
+        }
+
+        this.activeAntlrDebugSession = true;
+        this.parseTreeProvider.setLoading(true);
+        const autoConfiguration: DebugConfiguration = { ...configuration, autoRefresh: true };
+        void debug.startDebugging(this.lastDebugWorkspaceFolder, autoConfiguration, {
+            suppressDebugView: true,
+            suppressDebugToolbar: true,
+            suppressDebugStatusbar: true,
+            suppressSaveBeforeStart: true,
+        }).then((started) => {
+            if (!started) {
+                this.activeAntlrDebugSession = false;
+                this.parseTreeProvider.setLoading(false);
+            }
+        }, () => {
+            this.activeAntlrDebugSession = false;
+            this.parseTreeProvider.setLoading(false);
+        });
     }
 
     private applyAnalysisSettings(): void {

@@ -37,6 +37,7 @@ export interface ILaunchRequestArguments extends DebugProtocol.LaunchRequestArgu
     trace?: boolean;
     printParseTree?: boolean;
     visualParseTree?: boolean;
+    autoRefresh?: boolean;
 }
 
 export interface IDebuggerConsumer {
@@ -61,6 +62,7 @@ export class AntlrDebugAdapter extends DebugSession {
 
     private showTextualParseTree = false;
     private showGraphicalParseTree = false;
+    private autoRefresh = false;
     private testInput = "";
 
     // Some variables, which are updated between each scope/var request.
@@ -191,7 +193,7 @@ export class AntlrDebugAdapter extends DebugSession {
         this.loadedGrammar = args.grammar;
 
         const grammarUri = Uri.file(args.grammar).toString();
-        void this.languageService.getAnalysisSnapshot(grammarUri).then(async (snapshot) => {
+        void this.languageService.getFreshAnalysisSnapshot(grammarUri).then(async (snapshot) => {
             if (snapshot.state === "degraded") {
                 const details = await this.collectErrorDiagnostics(grammarUri);
                 this.releaseGrammar();
@@ -220,8 +222,10 @@ export class AntlrDebugAdapter extends DebugSession {
 
     protected continueLaunch(response: DebugProtocol.LaunchResponse, args: ILaunchRequestArguments,
         snapshot: IAnalysisSnapshot): void {
+        this.autoRefresh = args.autoRefresh === true;
         try {
             this.setup(args.grammar, args.actionFile, snapshot);
+            this.parseTreeProvider?.setSessionGrammar(Uri.file(args.grammar));
             for (const consumer of this.consumers) {
                 consumer.debugger = this.debugger!;
                 consumer.refresh(Uri.file(args.grammar));
@@ -646,7 +650,9 @@ export class AntlrDebugAdapter extends DebugSession {
             }
 
             const grammarUri = Uri.file(grammar);
-            if (this.showGraphicalParseTree) {
+            if (this.autoRefresh) {
+                this.parseTreeProvider?.refresh(grammarUri);
+            } else if (this.showGraphicalParseTree) {
                 this.parseTreeProvider?.showWebview(grammarUri, {
                     title: "Parse Tree: " + path.basename(grammar),
                 });

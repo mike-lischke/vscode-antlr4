@@ -183,6 +183,9 @@ const createService = (includeGenerate = true) => {
         getAnalysisSnapshot: vi.fn(() => {
             return resolved(snapshot);
         }),
+        getFreshAnalysisSnapshot: vi.fn(() => {
+            return resolved(snapshot);
+        }),
         getDocumentSymbols: vi.fn(() => {
             return resolved([symbolInfo]);
         }),

@@ -20,6 +20,7 @@ export class ParseTreeProvider extends WebviewProvider implements IDebuggerConsu
 
     private renderedHtml = "";
     private treeData?: IParseTreeNode;
+    private sessionGrammarUri?: Uri;
 
     /**
      * @returns The last generated parse tree webview HTML.
@@ -33,6 +34,43 @@ export class ParseTreeProvider extends WebviewProvider implements IDebuggerConsu
      */
     public get lastParseTree(): IParseTreeNode | undefined {
         return this.treeData;
+    }
+
+    /**
+     * @returns The grammar URI of the current parse tree session.
+     */
+    public get sessionGrammar(): Uri | undefined {
+        return this.sessionGrammarUri;
+    }
+
+    /**
+     * @returns Whether the parse tree webview is currently open for the session grammar.
+     */
+    public get hasOpenParseTree(): boolean {
+        return this.sessionGrammarUri !== undefined && this.hasWebview(this.sessionGrammarUri);
+    }
+
+    /**
+     * Remembers the grammar of the current debug session for automatic updates.
+     *
+     * @param grammarUri The grammar URI used by the debug session.
+     */
+    public setSessionGrammar(grammarUri: Uri): void {
+        this.sessionGrammarUri = grammarUri;
+    }
+
+    /**
+     * Shows or hides the loading overlay in the currently open parse tree webview.
+     *
+     * @param loading Whether a new parse tree is being prepared.
+     */
+    public setLoading(loading: boolean): void {
+        if (this.sessionGrammarUri && this.hasWebview(this.sessionGrammarUri)) {
+            this.sendMessage(this.sessionGrammarUri, {
+                command: "setParseTreeLoading",
+                loading,
+            });
+        }
     }
 
     public refresh(uri: Uri): void {
@@ -73,6 +111,15 @@ export class ParseTreeProvider extends WebviewProvider implements IDebuggerConsu
 
     public override updateContent(uri: Uri): boolean {
         const graph = this.debugger.currentParseTree;
+        if (!graph && this.treeData) {
+            this.sendMessage(uri, {
+                command: "setParseTreeLoading",
+                loading: true,
+            });
+
+            return true;
+        }
+
         this.treeData = graph;
         this.sendMessage(uri, {
             command: "updateParseTreeData",

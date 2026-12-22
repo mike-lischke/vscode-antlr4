@@ -30,7 +30,7 @@ interface IParseTreeTestNode {
 }
 
 interface IExtensionTestApi {
-    setDebugInput(value: string): void;
+    setDebugInput(value: string, notify?: boolean): void;
     getParseTreeWebviewHtml(): string;
     getParseTreeData(): IParseTreeTestNode | undefined;
 }
@@ -73,7 +73,7 @@ describe("antlr-ng parse tree view", () => {
     };
 
     const runParseTreeDebugSession = async (grammarPath: string, input: string): Promise<void> => {
-        api().setDebugInput(input);
+        api().setDebugInput(input, false);
         const terminated = new Promise<void>((resolve) => {
             const disposable = vscode.debug.onDidTerminateDebugSession((session) => {
                 if (session.name === sessionName) {
@@ -174,6 +174,8 @@ describe("antlr-ng parse tree view", () => {
             assert.ok(html.includes(`id="clusteredButton"`));
             assert.ok(html.includes(`id="unclusteredButton"`));
             assert.ok(html.includes(`id="toggleChainsButton"`));
+            assert.ok(html.includes(`id="toggleAllButton"`));
+            assert.ok(html.includes(`id="parseTreeLoading"`));
             assert.ok(html.includes(`id="jumpErrorButton"`));
             assert.ok(html.includes(`id="parseTreeErrorSection"`));
             assert.ok(html.includes(`class="sidebarSection parseTreeLegend"`));
@@ -214,6 +216,87 @@ describe("antlr-ng parse tree view", () => {
             assert.ok(html.includes("missing ';'"));
             assert.ok(!html.includes(">Missing<"));
         } finally {
+            await E2eUtils.closeDocument(document);
+        }
+    });
+
+    it("starts a new debug run and updates the parse tree when the debug input changes", async () => {
+        const { grammarPath, document } = await openParseTreeGrammar();
+        let startedSession = false;
+        let sessionListener: vscode.Disposable | undefined;
+        try {
+            await runParseTreeDebugSession(grammarPath, "a;");
+            await E2eUtils.waitForWebviewTab(`Parse Tree: ${grammarName}.g4`);
+            await waitForParseTreeData((candidate) => {
+                return candidate.name === "start" && findNodes(candidate, (node) => {
+                    return node.type === "error";
+                }).length === 0;
+            });
+
+            sessionListener = vscode.debug.onDidStartDebugSession((session) => {
+                if (session.type === "antlr-debug") {
+                    startedSession = true;
+                }
+            });
+            api().setDebugInput("a");
+            const root = await waitForParseTreeData((candidate) => {
+                return findNodes(candidate, (node) => {
+                    return node.type === "error";
+                }).length > 0;
+            });
+            assert.strictEqual(startedSession, true);
+            const errors = findNodes(root, (node) => {
+                return node.type === "error";
+            });
+            assert.strictEqual(errors.length, 1);
+            assert.strictEqual(errors[0].symbol?.text, "<missing ';'>");
+        } finally {
+            sessionListener?.dispose();
+            await E2eUtils.closeDocument(document);
+        }
+    });
+
+    it("starts a new debug run and updates the parse tree when the grammar is saved", async () => {
+        const { grammarPath, document } = await openParseTreeGrammar();
+        let startedSession = false;
+        let sessionListener: vscode.Disposable | undefined;
+        try {
+            await runParseTreeDebugSession(grammarPath, "a;");
+            await E2eUtils.waitForWebviewTab(`Parse Tree: ${grammarName}.g4`);
+            await waitForParseTreeData((candidate) => {
+                return candidate.name === "start" && findNodes(candidate, (node) => {
+                    return node.type === "error";
+                }).length === 0;
+            });
+
+            const editor = await vscode.window.showTextDocument(document);
+            const text = document.getText();
+            const expressionStart = text.indexOf("expression: ID SEMI;");
+            assert.ok(expressionStart >= 0);
+            const insertPosition = document.positionAt(expressionStart + "expression: ID".length);
+            const edited = await editor.edit((builder) => {
+                builder.insert(insertPosition, " ID");
+            });
+            assert.strictEqual(edited, true);
+            sessionListener = vscode.debug.onDidStartDebugSession((session) => {
+                if (session.type === "antlr-debug") {
+                    startedSession = true;
+                }
+            });
+            await document.save();
+
+            const root = await waitForParseTreeData((candidate) => {
+                return findNodes(candidate, (node) => {
+                    return node.type === "error";
+                }).length > 0;
+            });
+            assert.strictEqual(startedSession, true);
+            const errors = findNodes(root, (node) => {
+                return node.type === "error";
+            });
+            assert.ok(errors.length > 0);
+        } finally {
+            sessionListener?.dispose();
             await E2eUtils.closeDocument(document);
         }
     });

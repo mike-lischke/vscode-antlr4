@@ -752,7 +752,38 @@ body.graphExport .workspace {
     text-align: center;
 }
 
+.parseTreeLoadingOverlay {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: color-mix(in srgb, var(--vscode-editor-background) 55%, transparent);
+    color: var(--vscode-descriptionForeground, var(--vscode-foreground));
+    font-family: var(--vscode-editor-font-family, monospace);
+    font-size: 12px;
+    pointer-events: none;
+}
+
+.parseTreeLoadingSpinner {
+    width: 16px;
+    height: 16px;
+    border: 2px solid color-mix(in srgb, var(--vscode-focusBorder, #007ACC) 35%, transparent);
+    border-top-color: var(--vscode-focusBorder, #007ACC);
+    border-radius: 50%;
+    animation: parseTreeLoadingSpin 0.8s linear infinite;
+}
+
+@keyframes parseTreeLoadingSpin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
 .parseTreeEmptyState[hidden],
+.parseTreeLoadingOverlay[hidden],
 .parseTreeErrorChip[hidden],
 .parseTreeSidebar [hidden] {
     display: none !important;
@@ -840,12 +871,12 @@ body.graphExport .workspace {
     outline-offset: 1px;
 }
 
-.parseTreeChainsButton[aria-pressed="true"] {
+.parseTreeToggleButton[aria-pressed="true"] {
     border-color: var(--vscode-focusBorder, #007ACC);
     background: var(--vscode-toolbar-hoverBackground, #3f3f3f);
 }
 
-.parseTreeChainsButton[aria-pressed="true"] svg {
+.parseTreeToggleButton[aria-pressed="true"] svg {
     stroke: var(--vscode-focusBorder, #FFE59D);
 }
 

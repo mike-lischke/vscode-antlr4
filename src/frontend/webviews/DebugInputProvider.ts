@@ -6,8 +6,10 @@
 import { randomBytes } from "node:crypto";
 
 import {
-    CancellationToken, commands, ExtensionContext, WebviewView, WebviewViewProvider, WebviewViewResolveContext,
+    CancellationToken, commands, EventEmitter, ExtensionContext, WebviewView, WebviewViewProvider,
+    WebviewViewResolveContext,
 } from "vscode";
+import type { Event } from "vscode";
 
 import { applyHtmlTemplate } from "./HtmlTemplate.js";
 import debugInputTemplate from "./templates/DebugInput.html?raw";
@@ -19,6 +21,9 @@ interface IDebugInputMessage {
 
 export class DebugInputProvider implements WebviewViewProvider {
     private static readonly storageKey = "antlr4.debugInput";
+    private static readonly inputDebounce = 500;
+
+    private readonly inputChangeEmitter = new EventEmitter<string>();
 
     private view: WebviewView | undefined;
     private input: string;
@@ -28,6 +33,20 @@ export class DebugInputProvider implements WebviewViewProvider {
 
     public constructor(private context: ExtensionContext) {
         this.input = context.workspaceState.get<string>(DebugInputProvider.storageKey) ?? "";
+    }
+
+    /**
+     * @returns An event that fires when the persisted debug input changed.
+     */
+    public get onDidChangeInput(): Event<string> {
+        return this.inputChangeEmitter.event;
+    }
+
+    /**
+     * @returns The current debug input.
+     */
+    public get currentInput(): string {
+        return this.input;
     }
 
     public resolveWebviewView(webviewView: WebviewView, _context: WebviewViewResolveContext,
@@ -94,8 +113,10 @@ export class DebugInputProvider implements WebviewViewProvider {
      * without interacting with the input view.
      *
      * @param value The test input to remember.
+     * @param notify Whether listeners should be notified about the change.
      */
-    public setInput(value: string): void {
+    public setInput(value: string, notify = true): void {
+        const changed = value !== this.input;
         this.input = value;
         if (this.saveTimer) {
             clearTimeout(this.saveTimer);
@@ -103,6 +124,9 @@ export class DebugInputProvider implements WebviewViewProvider {
         }
 
         void this.context.workspaceState.update(DebugInputProvider.storageKey, this.input);
+        if (changed && notify) {
+            this.inputChangeEmitter.fire(this.input);
+        }
     }
 
     private handleMessage(message: unknown): void {
@@ -160,7 +184,8 @@ export class DebugInputProvider implements WebviewViewProvider {
         this.saveTimer = setTimeout(() => {
             this.saveTimer = undefined;
             void this.context.workspaceState.update(DebugInputProvider.storageKey, this.input);
-        }, 250);
+            this.inputChangeEmitter.fire(this.input);
+        }, DebugInputProvider.inputDebounce);
     }
 
     private postMessage(message: unknown): void {

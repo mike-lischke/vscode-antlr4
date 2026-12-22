@@ -39,6 +39,16 @@ export interface IAntlrLanguageService {
     getDependencies(uri: string): Promise<string[]>;
     getAnalysisSnapshot(uri: string, token?: ICancellationToken): Promise<IAnalysisSnapshot>;
 
+    /**
+     * Returns an analysis snapshot based on a newly computed model for the current document version.
+     *
+     * @param uri The grammar document URI.
+     * @param token Optional cancellation token.
+     *
+     * @returns The fresh analysis snapshot.
+     */
+    getFreshAnalysisSnapshot(uri: string, token?: ICancellationToken): Promise<IAnalysisSnapshot>;
+
     getDocumentSymbols(uri: string): Promise<ISymbolInfo[]>;
     getSymbolInfo(uri: string, symbolName: string): Promise<ISymbolInfo | undefined>;
     getSymbolAtPosition(uri: string, position: IPosition): Promise<ISymbolInfo | undefined>;
