@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 /** Runs the extension-host tests through `@vscode/test-cli` while filtering VS Code platform log noise. */
 class RunE2e {
     private static readonly ansiPattern = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
+    private static readonly dbusErrorPattern = /^\[\d+:\d+\/[^:]+:ERROR:dbus\//;
     private static readonly noisePrefixes = [
         "[main ",
         "[File Watcher (node.js)]",
@@ -56,6 +57,9 @@ class RunE2e {
 
     private static isNoiseLine(line: string): boolean {
         const plain = line.replace(RunE2e.ansiPattern, "");
+        if (RunE2e.dbusErrorPattern.test(plain)) {
+            return true;
+        }
 
         return RunE2e.noisePrefixes.some((prefix) => {
             return plain.startsWith(prefix);

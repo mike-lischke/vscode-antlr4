@@ -3,10 +3,12 @@ name: Build & Test
 on:
   push:
     branches: [ main ]
+    tags: [ "v*" ]
   pull_request:
     branches: [ main ]
 
-# Unreleased dependencies. Update the SHAs via .github/skills/update-ci-refs/SKILL.md; remove once published to npm.
+# Unreleased dependencies, used for branches and pull requests only. Tags "v*" use the npm packages.
+# Update the SHAs via .github/skills/update-ci-refs/SKILL.md; remove once published to npm.
 env:
   ANTLR_NG_REF: f52016eb591c3b699b97351d6c67506359f0a67c
   GENERATORS_REF: 9b345603f25fe7ef4bba71c32d00d349990c2e3f
@@ -15,6 +17,9 @@ jobs:
   build:
 
     runs-on: ubuntu-latest
+
+    env:
+      RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') }}
 
     strategy:
       matrix:
@@ -25,15 +30,21 @@ jobs:
         working-directory: vscode-antlr4
 
     steps:
+      - name: Configure Git default branch
+        working-directory: .
+        run: git config --global init.defaultBranch main
+
       - uses: actions/checkout@v7
         with:
           path: vscode-antlr4
       - uses: actions/checkout@v7
+        if: env.RELEASE != 'true'
         with:
           repository: antlr-ng/antlr-ng
           ref: ${{ env.ANTLR_NG_REF }}
           path: antlr-ng
       - uses: actions/checkout@v7
+        if: env.RELEASE != 'true'
         with:
           repository: antlr-ng/antlr-ng-default-generators
           ref: ${{ env.GENERATORS_REF }}
@@ -43,10 +54,12 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node-version }}
-          cache: "npm"
+          # Both matrix jobs share one npm cache key; only one job should save it.
+          cache: ${{ matrix.node-version == '24.x' && 'npm' || '' }}
           cache-dependency-path: "*/package-lock.json"
 
       - name: Build and pack unreleased dependencies
+        if: env.RELEASE != 'true'
         working-directory: .
         run: |
           mkdir packs
@@ -54,8 +67,25 @@ jobs:
           (cd antlr-ng && npm ci && npm run build && npm pack --ignore-scripts --pack-destination ../packs)
           (cd antlr-ng-default-generators && npm run build && npm pack --ignore-scripts --pack-destination ../packs)
 
+      - name: Verify release
+        if: env.RELEASE == 'true'
+        run: |
+          node -e '
+            const { version } = require("./package.json");
+            if (process.env.GITHUB_REF_NAME !== `v${version}`) {
+              console.error(`Tag does not match package.json version ${version}`);
+              process.exit(1);
+            }
+            const lock = require("./package-lock.json").packages;
+            const bad = Object.entries(lock).filter(([path, p]) =>
+              path && !p.inBundle && (p.link || (p.resolved && !p.resolved.startsWith("https://registry.npmjs.org/"))));
+            if (bad.length) { console.error(bad.map(([path]) => path).join("\n")); process.exit(1); }
+          '
+
       - run: npm ci
-      - run: npm install --no-save ../packs/*.tgz
+      - name: Install unreleased dependencies
+        if: env.RELEASE != 'true'
+        run: npm install --no-save ../packs/*.tgz
       - run: npm run check
       - run: npm test
       - name: Install xvfb
@@ -66,3 +96,12 @@ jobs:
           fi
       - name: Run E2E tests
         run: xvfb-run -a npm run test:e2e
+      # vsce runs vscode:prepublish, which includes the production bundle.
+      - name: Package extension
+        if: env.RELEASE == 'true' && matrix.node-version == '24.x'
+        run: xvfb-run -a npx --yes @vscode/vsce package
+      - uses: actions/upload-artifact@v7
+        if: env.RELEASE == 'true' && matrix.node-version == '24.x'
+        with:
+          name: vsix
+          path: "vscode-antlr4/*.vsix"
