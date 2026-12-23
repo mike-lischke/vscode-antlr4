@@ -421,6 +421,7 @@ describe("ParseTreeLayout", () => {
             "queries", "query", "simpleStatement", "selectStatement", "querySpecification", "FROM_SYMBOL",
             "SEMICOLON_SYMBOL",
         ]);
+        expect(visible?.hasError).toBe(true);
 
         const allHidden = ParseTreeLayout.buildVisibleTree(tree, new Set(), false, /.*/);
         expect(ParseTreeLayout.collectNodes(allHidden!).map((node) => {
@@ -428,6 +429,44 @@ describe("ParseTreeLayout", () => {
         })).toEqual([
             "queries", "query", "simpleStatement", "selectStatement", "querySpecification", "SEMICOLON_SYMBOL",
         ]);
+        expect(allHidden?.hasError).toBe(true);
+    });
+
+    it("rolls error highlights up to every ancestor including collapsed branches", () => {
+        const tree = buildSampleTree();
+        const visible = ParseTreeLayout.buildVisibleTree(tree, new Set(), false)!;
+        const query = visible.children[0];
+        const simpleStatement = query.children[0];
+        const selectStatement = simpleStatement.children[0];
+        const querySpecification = selectStatement.children[0];
+        expect(visible.hasError).toBe(true);
+        expect(query.hasError).toBe(true);
+        expect(simpleStatement.hasError).toBe(false);
+        expect(selectStatement.hasError).toBe(false);
+        expect(querySpecification.hasError).toBe(false);
+
+        const collapsedRoot = ParseTreeLayout.buildVisibleTree(tree, new Set([1]), false)!;
+        expect(collapsedRoot.hasError).toBe(true);
+        expect(collapsedRoot.collapsed).toBe(true);
+        expect(collapsedRoot.children).toEqual([]);
+
+        const collapsedQuery = ParseTreeLayout.buildVisibleTree(tree, new Set([2]), false)!;
+        const collapsedQueryNode = collapsedQuery.children[0];
+        expect(collapsedQueryNode.hasError).toBe(true);
+        expect(collapsedQueryNode.collapsed).toBe(true);
+        expect(collapsedQueryNode.children).toEqual([]);
+
+        const chainTree = makeRule(10, "root", [
+            makeRule(11, "middle", [
+                makeRule(12, "leaf", [
+                    makeError(13, "ERROR_TOKEN", "bad", "unexpected token"),
+                ], 0, 0),
+            ], 0, 0),
+        ], 0, 0);
+        const chainVisible = ParseTreeLayout.buildVisibleTree(chainTree, new Set(), true)!;
+        expect(chainVisible.kind).toBe("chain");
+        expect(chainVisible.hasError).toBe(true);
+        expect(chainVisible.children[0].kind).toBe("error");
     });
 
     it("matches token filters against symbolic names, literal names and token text", () => {

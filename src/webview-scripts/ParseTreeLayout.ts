@@ -34,6 +34,9 @@ export interface IVisibleParseTreeNode {
     /** The message reported by the interpreter (only valid for error nodes). */
     errorMessage?: string;
 
+    /** True when this node is an error node or contains an error node in its subtree. */
+    hasError: boolean;
+
     /** Indicates that the node's children are hidden by a manual collapse. */
     collapsed: boolean;
     hasChildren: boolean;
@@ -94,7 +97,8 @@ export class ParseTreeLayout {
             return undefined;
         }
 
-        return ParseTreeLayout.buildNode(root, undefined, collapsedIds, collapseChains, hiddenTokenPattern);
+        return ParseTreeLayout.buildNode(root, undefined, collapsedIds, collapseChains, hiddenTokenPattern,
+            new Map());
     }
 
     /**
@@ -320,9 +324,29 @@ export class ParseTreeLayout {
         });
     }
 
+    private static containsError(node: IParseTreeNode, cache: Map<number, boolean>): boolean {
+        const cached = cache.get(node.id);
+        if (cached !== undefined) {
+            return cached;
+        }
+
+        let result = node.type === "error";
+        if (!result) {
+            for (const child of node.children) {
+                if (ParseTreeLayout.containsError(child, cache)) {
+                    result = true;
+                    break;
+                }
+            }
+        }
+        cache.set(node.id, result);
+
+        return result;
+    }
+
     private static buildNode(node: IParseTreeNode, parent: IVisibleParseTreeNode | undefined,
         collapsedIds: ReadonlySet<number>, collapseChains: boolean,
-        hiddenTokenPattern?: RegExp): IVisibleParseTreeNode {
+        hiddenTokenPattern: RegExp | undefined, errorCache: Map<number, boolean>): IVisibleParseTreeNode {
         const children = ParseTreeLayout.filteredChildren(node, hiddenTokenPattern);
         if (collapseChains && node.type === "rule" && !collapsedIds.has(node.id) && children.length === 1) {
             const chain: IParseTreeNode[] = [];
@@ -344,6 +368,7 @@ export class ParseTreeLayout {
                     range: ParseTreeLayout.formatRange(first),
                     value: "",
                     connectorY: undefined,
+                    hasError: ParseTreeLayout.containsError(first, errorCache),
                     collapsed: false,
                     hasChildren: true,
                     collapsible: false,
@@ -364,7 +389,7 @@ export class ParseTreeLayout {
                     bottomOverflow: 0,
                 };
                 visible.children.push(ParseTreeLayout.buildNode(current, visible, collapsedIds, collapseChains,
-                    hiddenTokenPattern));
+                    hiddenTokenPattern, errorCache));
 
                 return visible;
             }
@@ -383,6 +408,7 @@ export class ParseTreeLayout {
             value: isRule || isImplicitTerminal ? "" : node.symbol?.text ?? "",
             connectorY: undefined,
             errorMessage: node.type === "error" ? node.error ?? node.symbol?.text ?? "" : undefined,
+            hasError: ParseTreeLayout.containsError(node, errorCache),
             collapsed,
             hasChildren,
             collapsible: hasChildren && node.type === "rule",
@@ -402,7 +428,7 @@ export class ParseTreeLayout {
         if (isRule && !collapsed) {
             for (const child of children) {
                 visible.children.push(ParseTreeLayout.buildNode(child, visible, collapsedIds, collapseChains,
-                    hiddenTokenPattern));
+                    hiddenTokenPattern, errorCache));
             }
         }
 

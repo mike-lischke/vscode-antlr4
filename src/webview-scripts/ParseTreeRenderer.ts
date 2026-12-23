@@ -497,6 +497,7 @@ export class ParseTreeRenderer {
             node.range,
             node.value,
             node.errorMessage ?? "",
+            node.hasError,
             node.parent !== undefined,
             node.kind === "rule" ? node.source.children.length : 0,
             node.collapsible,
@@ -517,8 +518,12 @@ export class ParseTreeRenderer {
             this.edgeElements.set(node.key, path);
         }
 
-        path.setAttribute("class", node.kind === "error" ? "parse-tree-edge is-error" : "parse-tree-edge");
+        path.setAttribute("class", this.hasErrorHighlight(node) ? "parse-tree-edge is-error" : "parse-tree-edge");
         path.setAttribute("d", ParseTreeRenderer.computeEdgePath(parent, node));
+    }
+
+    private hasErrorHighlight(node: IVisibleParseTreeNode): boolean {
+        return node.kind === "error" || (node.hasError && node.collapsed);
     }
 
     private ensureConnector(node: IVisibleParseTreeNode): void {
@@ -541,7 +546,7 @@ export class ParseTreeRenderer {
         }
 
         connector.setAttribute("class",
-            node.kind === "error" ? "parse-tree-connector is-error" : "parse-tree-connector");
+            this.hasErrorHighlight(node) ? "parse-tree-connector is-error" : "parse-tree-connector");
         connector.setAttribute("cx", String(node.centerX));
         connector.setAttribute("cy", String(node.connectorY));
     }
@@ -580,6 +585,10 @@ export class ParseTreeRenderer {
 
         if (node.collapsed) {
             classes.push("is-collapsed");
+        }
+
+        if (node.hasError && node.collapsed) {
+            classes.push("has-error");
         }
 
         element.setAttribute("class", classes.join(" "));
@@ -651,6 +660,12 @@ export class ParseTreeRenderer {
         range.setAttribute("x", String(cursor + 5));
         cursor += rangeWidth + 10;
 
+        if (node.hasError && node.collapsed) {
+            cursor += 4;
+            this.appendErrorIcon(group, cursor, 8);
+            cursor += 18;
+        }
+
         if (node.collapsible) {
             cursor += 4;
             this.appendCollapseToggle(group, cursor, node.collapsed, height);
@@ -681,17 +696,7 @@ export class ParseTreeRenderer {
 
         let cursor = paddingX;
         if (isError) {
-            const icon = this.createSvgElement("g");
-            icon.setAttribute("class", "parse-tree-node-icon parse-tree-error-icon");
-            icon.setAttribute("transform", `translate(${cursor}, 7)`);
-            const circle = this.createSvgElement("circle");
-            circle.setAttribute("cx", "6");
-            circle.setAttribute("cy", "6");
-            circle.setAttribute("r", "5");
-            const mark = this.createSvgElement("path");
-            mark.setAttribute("d", "M 6 3.4 L 6 7 M 6 9.2 L 6 9.3");
-            icon.append(circle, mark);
-            group.appendChild(icon);
+            this.appendErrorIcon(group, cursor, 7);
             cursor += 18;
         }
 
@@ -743,6 +748,20 @@ export class ParseTreeRenderer {
         };
     }
 
+    private appendErrorIcon(group: SVGGElement, x: number, y: number): void {
+        const icon = this.createSvgElement("g");
+        icon.setAttribute("class", "parse-tree-node-icon parse-tree-error-icon");
+        icon.setAttribute("transform", `translate(${x}, ${y})`);
+        const circle = this.createSvgElement("circle");
+        circle.setAttribute("cx", "6");
+        circle.setAttribute("cy", "6");
+        circle.setAttribute("r", "5");
+        const mark = this.createSvgElement("path");
+        mark.setAttribute("d", "M 6 3.4 L 6 7 M 6 9.2 L 6 9.3");
+        icon.append(circle, mark);
+        group.appendChild(icon);
+    }
+
     private appendCollapseToggle(group: SVGGElement, x: number, collapsed: boolean, height: number): void {
         const toggle = this.createSvgElement("g");
         toggle.setAttribute("class", "parse-tree-collapse-toggle");
@@ -773,9 +792,10 @@ export class ParseTreeRenderer {
     }
 
     private nodeTooltip(node: IVisibleParseTreeNode): string {
+        const errorNote = node.hasError && node.collapsed && node.kind !== "error" ? " · Contains errors" : "";
         switch (node.kind) {
             case "rule": {
-                return `${node.label} · Tokens ${node.range}`;
+                return `${node.label} · Tokens ${node.range}${errorNote}`;
             }
 
             case "terminal": {
@@ -787,7 +807,7 @@ export class ParseTreeRenderer {
             }
 
             default: {
-                return `${node.chainNames?.join(" → ") ?? node.label} · ${node.range}`;
+                return `${node.chainNames?.join(" → ") ?? node.label} · ${node.range}${errorNote}`;
             }
         }
     }
@@ -965,6 +985,10 @@ export class ParseTreeRenderer {
 
                 if (node.collapsed) {
                     parts.push("Children are collapsed");
+                }
+
+                if (node.hasError && node.collapsed) {
+                    parts.push("Contains errors");
                 }
 
                 return parts.join(" · ");

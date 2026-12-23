@@ -449,6 +449,12 @@ svg.railroad-diagram {
     stroke-dasharray: 5 4;
 }
 
+.parse-tree-node--rule.has-error .parse-tree-node-box {
+    fill: var(--parse-tree-error-bg);
+    stroke: var(--parse-tree-error-border);
+    stroke-dasharray: 5 4;
+}
+
 .parse-tree-node.is-selected .parse-tree-node-box,
 .parse-tree-node:focus-visible .parse-tree-node-box {
     stroke: var(--vscode-focusBorder, #FFE59D);
