@@ -169,6 +169,12 @@ export interface IIndexRange {
     length: number;
 }
 
+/** The layout mode of the parse tree view. */
+export enum ParseTreeLayoutMode {
+    Clustered,
+    Unclustered,
+}
+
 /**
  * This interface is what exported parse trees are made of, which are created by the debugger interface.
  * Each node stands either for an invoked rule, a terminal node or an error node.

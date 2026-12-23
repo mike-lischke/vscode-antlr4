@@ -152,6 +152,7 @@
                         parseTreeData: event.data.treeData,
                         selectedNodeId: event.data.selectedNodeId,
                         hiddenTokenNames: event.data.hiddenTokenNames,
+                        layout: event.data.layout,
                     });
                     break;
                 }
@@ -177,6 +178,7 @@
                 parseTreeData: __parseTreeData__,
                 selectedNodeId: __selectedNodeId__,
                 hiddenTokenNames: __hiddenTokenNames__,
+                layout: __layout__,
             });
             vscode.postMessage({ command: "parseTreeReady" });
         };

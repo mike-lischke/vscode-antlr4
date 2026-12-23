@@ -3,6 +3,7 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
+import { ParseTreeLayoutMode } from "./types.js";
 import type { IParseTreeNode, IVSCode } from "./types.js";
 import type {
     IParseTreeErrorNode, IParseTreeNodeSize, IParseTreeLayoutResult, IVisibleParseTreeNode,
@@ -13,6 +14,7 @@ export interface IParseTreeRendererData {
     parseTreeData?: IParseTreeNode | null;
     selectedNodeId?: number | null;
     hiddenTokenNames?: string;
+    layout?: ParseTreeLayoutMode;
 }
 
 export interface IParseTreeBounds {
@@ -160,6 +162,10 @@ export class ParseTreeRenderer {
         this.treeRoot = data.parseTreeData ?? undefined;
         if (data.hiddenTokenNames !== undefined) {
             this.hiddenTokenPattern = ParseTreeRenderer.compileHiddenTokenPattern(data.hiddenTokenNames);
+        }
+        if (data.layout !== undefined) {
+            this.clustered = data.layout === ParseTreeLayoutMode.Clustered;
+            this.updateLayoutSwitch();
         }
         const ruleName = this.treeRoot?.name ?? "";
         const ruleLabel = document.getElementById("headerRuleLabel");

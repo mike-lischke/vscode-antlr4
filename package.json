@@ -155,6 +155,19 @@
                     "default": "",
                     "description": "Regular expression matched against token names, literal names and token text to hide matching terminal nodes in the parse tree"
                 },
+                "antlr4.parse-tree.layout": {
+                    "type": "string",
+                    "enum": [
+                        "clustered",
+                        "unclustered"
+                    ],
+                    "enumDescriptions": [
+                        "Align all terminal nodes on the deepest row",
+                        "Keep every node at its natural depth"
+                    ],
+                    "default": "clustered",
+                    "description": "Default layout mode for the parse tree view"
+                },
                 "antlr4.format": {
                     "type": "object",
                     "default": {

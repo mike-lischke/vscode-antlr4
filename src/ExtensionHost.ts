@@ -624,7 +624,8 @@ export class ExtensionHost {
                 this.codeLensProvider.refresh();
             }
 
-            if (event.affectsConfiguration("antlr4.parse-tree.hiddenTokenNames")) {
+            if (event.affectsConfiguration("antlr4.parse-tree.hiddenTokenNames")
+                || event.affectsConfiguration("antlr4.parse-tree.layout")) {
                 const uri = this.parseTreeProvider.sessionGrammar;
                 if (uri && this.parseTreeProvider.hasOpenParseTree) {
                     this.parseTreeProvider.refresh(uri);

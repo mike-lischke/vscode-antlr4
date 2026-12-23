@@ -16,6 +16,7 @@ import { toVSCodeRange } from "../frontend-utilities.js";
 import type { IDebuggerConsumer } from "../AntlrDebugAdapter.js";
 import { GrammarDebugger } from "../../backend/GrammarDebugger.js";
 import type { IGrammarStackFrame } from "../../backend/GrammarDebugger.js";
+import { ParseTreeLayoutMode } from "../../types.js";
 import type { IParseTreeNode } from "../../types.js";
 import parseTreeTemplate from "./templates/ParseTree.html?raw";
 
@@ -169,6 +170,7 @@ export class ParseTreeProvider extends WebviewProvider implements IDebuggerConsu
             ruleName: this.escapeHtml(ruleName),
             baseName: this.escapeHtml(baseName),
             hiddenTokenNames: this.serializeForScript(hiddenTokenNames),
+            layout: this.serializeForScript(this.layoutMode()),
             parseTreeData: this.serializeForScript(graph),
             selectedNodeId: this.serializeForScript(this.selectedNodeId),
         });
@@ -195,6 +197,7 @@ export class ParseTreeProvider extends WebviewProvider implements IDebuggerConsu
             treeData: graph,
             selectedNodeId: this.selectedNodeId,
             hiddenTokenNames: this.hiddenTokenNames(),
+            layout: this.layoutMode(),
         });
 
         return true;
@@ -233,6 +236,12 @@ export class ParseTreeProvider extends WebviewProvider implements IDebuggerConsu
 
     private hiddenTokenNames(): string {
         return workspace.getConfiguration("antlr4.parse-tree").get<string>("hiddenTokenNames") ?? "";
+    }
+
+    private layoutMode(): ParseTreeLayoutMode {
+        const layout = workspace.getConfiguration("antlr4.parse-tree").get<string>("layout");
+
+        return layout === "unclustered" ? ParseTreeLayoutMode.Unclustered : ParseTreeLayoutMode.Clustered;
     }
 
     private findRuleForNode(nodeId: number): IParseTreeNode | undefined {

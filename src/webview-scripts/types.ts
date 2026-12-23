@@ -65,6 +65,12 @@ export interface IIndexRange {
     length: number;
 }
 
+/** The layout mode of the parse tree view. */
+export enum ParseTreeLayoutMode {
+    Clustered,
+    Unclustered,
+}
+
 /**
  * This interface is a duplicate of the same named interface in src/types.ts. We need the duplication
  * because it's used both, in the extension code and in the webview code.

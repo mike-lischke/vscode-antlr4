@@ -191,6 +191,21 @@ describe("antlr-ng parse tree view", () => {
         }
     });
 
+    it("uses the configured parse tree layout mode", async () => {
+        const configuration = vscode.workspace.getConfiguration("antlr4.parse-tree");
+        const originalLayout = configuration.inspect<string>("layout")?.workspaceValue;
+        await configuration.update("layout", "unclustered", vscode.ConfigurationTarget.Workspace);
+        const { grammarPath, document } = await openParseTreeGrammar();
+        try {
+            await runParseTreeDebugSession(grammarPath, "a;");
+            const html = await waitForParseTreeHtml();
+            assert.ok(html.includes("layout: 1,"));
+        } finally {
+            await E2eUtils.closeDocument(document);
+            await configuration.update("layout", originalLayout, vscode.ConfigurationTarget.Workspace);
+        }
+    });
+
     it("shows interpreter errors and their message in the parse tree data", async () => {
         const { grammarPath, document } = await openParseTreeGrammar();
         try {
