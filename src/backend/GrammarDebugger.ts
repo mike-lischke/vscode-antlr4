@@ -21,6 +21,8 @@ import { SourceContext } from "./SourceContext.js";
 import { GrammarLexerInterpreter } from "./GrammarLexerInterpreter.js";
 
 import { GrammarParserInterpreter, RunMode } from "./GrammarParserInterpreter.js";
+import { GrammarDebugModelBuilder } from "./GrammarDebugModelBuilder.js";
+import type { GrammarDebugModel } from "./GrammarDebugModel.js";
 import { InterpreterLexerErrorListener } from "./InterpreterLexerErrorListener.js";
 import { InterpreterParserErrorListener } from "./InterpreterParserErrorListener.js";
 import { LexerPredicateSymbol } from "./parser-symbols/LexerPredicateSymbol.js";
@@ -39,6 +41,7 @@ export interface IGrammarBreakPoint {
     validated: boolean;
     line: number;
     id: number;
+    nodeIds: number[];
 }
 
 export interface IGrammarStackFrame {
@@ -66,6 +69,7 @@ export class GrammarDebugger extends EventEmitter {
     private breakPoints = new Map<number, IGrammarBreakPoint>();
     private nextBreakPointId = 0;
     private debugData: IGrammarDebuggerData | undefined;
+    private debugModel: GrammarDebugModel | undefined;
 
     public constructor(private contexts: SourceContext[], actionFile: string, debugData?: IGrammarDebuggerData) {
         super();
@@ -74,6 +78,8 @@ export class GrammarDebugger extends EventEmitter {
         if (this.contexts.length === 0) {
             return;
         }
+
+        this.debugModel = GrammarDebugModelBuilder.build(this.contexts);
 
         let predicateFunction;
 
@@ -140,7 +146,7 @@ export class GrammarDebugger extends EventEmitter {
 
             if (this.parserData) {
                 this.parser = new GrammarParserInterpreter(eventSink, predicateFunction, this.contexts[0],
-                    this.parserData, this.tokenStream, parserPredicates);
+                    this.parserData, this.tokenStream, parserPredicates, this.debugModel);
                 this.parser.buildParseTrees = true;
                 this.parser.removeErrorListeners();
                 this.parser.addErrorListener(new InterpreterParserErrorListener(eventSink, (line, column, msg) => {
@@ -183,7 +189,6 @@ export class GrammarDebugger extends EventEmitter {
         this.parseTree = undefined;
         this.syntaxErrors = [];
         this.errorNodeIndex = 0;
-        this.parser.breakPoints.clear();
 
         if (noDebug) {
             /*this.parser.setProfile(false).then(() => {
@@ -201,6 +206,7 @@ export class GrammarDebugger extends EventEmitter {
             this.breakPoints.forEach((breakPoint) => {
                 this.validateBreakPoint(breakPoint);
             });
+            this.updateParserBreakPoints();
 
             this.parseTree = this.parser.start(startRuleIndex);
             this.continue();
@@ -239,9 +245,7 @@ export class GrammarDebugger extends EventEmitter {
 
     public clearBreakPoints(): void {
         this.breakPoints.clear();
-        if (this.parser) {
-            this.parser.breakPoints.clear();
-        }
+        this.updateParserBreakPoints();
     }
 
     public clearBreakPointsForSource(source: string): void {
@@ -254,11 +258,10 @@ export class GrammarDebugger extends EventEmitter {
         }
 
         if (removed) {
-            this.parser?.breakPoints.clear();
             for (const breakPoint of this.breakPoints.values()) {
-                breakPoint.validated = false;
                 this.validateBreakPoint(breakPoint, false);
             }
+            this.updateParserBreakPoints();
         }
     }
 
@@ -268,10 +271,12 @@ export class GrammarDebugger extends EventEmitter {
             validated: false,
             line,
             id: this.nextBreakPointId++,
+            nodeIds: [],
         };
         this.breakPoints.set(breakPoint.id, breakPoint);
 
         this.validateBreakPoint(breakPoint);
+        this.updateParserBreakPoints();
 
         return breakPoint;
     }
@@ -325,12 +330,13 @@ export class GrammarDebugger extends EventEmitter {
     }
 
     public get currentParseTree(): IParseTreeNode | undefined {
-        if (!this.parseTree) {
+        const root = this.parser?.activeParseRoot ?? this.parseTree;
+        if (!root) {
             return undefined;
         }
 
         this.errorNodeIndex = 0;
-        const aa = this.parseContextToNode(this.parseTree);
+        const aa = this.parseContextToNode(root);
 
         return aa;
     }
@@ -339,32 +345,25 @@ export class GrammarDebugger extends EventEmitter {
         const result: IGrammarStackFrame[] = [];
         if (this.parser) {
             for (const frame of this.parser.callStack) {
+                const marker = frame.markerNodeId !== undefined
+                    ? this.debugModel?.node(frame.markerNodeId)
+                    : undefined;
                 const externalFrame: IGrammarStackFrame = {
                     name: frame.name,
-                    source: frame.source ?? "",
+                    source: frame.source ?? marker?.source ?? "",
                     next: [],
                 };
                 if (frame.context) {
                     externalFrame.nodeId = this.computeHash(frame.context);
                 }
 
-                for (const next of frame.next) {
-                    if (next.context instanceof ParserRuleContext) {
-                        const start = next.context.start!;
-                        const stop = next.context.stop;
-                        externalFrame.next.push({
-                            start: { column: start.column, row: start.line },
-                            end: { column: stop ? stop.column : 0, row: stop ? stop.line : start.line },
-                        });
-                    } else {
-                        const terminal = (next.context as TerminalNode).symbol;
-                        const length = terminal.stop - terminal.start + 1;
-                        externalFrame.next.push({
-                            start: { column: terminal.column, row: terminal.line },
-                            end: { column: terminal.column + length, row: terminal.line },
-                        });
-                    }
+                if (marker) {
+                    externalFrame.next.push({
+                        start: { column: marker.range.column, row: marker.range.row },
+                        end: { column: marker.range.endColumn, row: marker.range.endRow },
+                    });
                 }
+
                 result.push(externalFrame);
             }
         }
@@ -514,43 +513,48 @@ export class GrammarDebugger extends EventEmitter {
     }
 
     /**
-     * Validates a breakpoint's position.
-     * Breakpoints are aligned either to the first or the last rule line, hence the debugger
-     * can only break on enter or on exit of the rule.
+     * Validates a breakpoint's position. Breakpoints are placed on marker nodes, so the debugger can stop on rule
+     * starts/ends, individual alternatives and other grammar elements.
      *
      * @param breakPoint The breakpoint to validate.
      * @param notify Whether to emit a breakpointValidated event.
      */
     private validateBreakPoint(breakPoint: IGrammarBreakPoint, notify = true): void {
+        breakPoint.validated = false;
+        breakPoint.nodeIds = [];
+
         const context = this.contexts.find((entry) => {
             return GrammarDebugger.samePath(entry.fileName, breakPoint.source);
         });
 
-        if (!context || !this.parserData) {
+        if (!context || !this.parserData || !this.debugModel) {
             return;
         }
 
-        // Assuming here a rule always starts in column 0.
-        const rule = context.enclosingSymbolAtPosition(0, breakPoint.line, true);
-        if (rule) {
-            breakPoint.validated = true;
+        const nodeIds = this.debugModel.nodesForLine(breakPoint.source, breakPoint.line);
+        if (nodeIds.length === 0) {
+            return;
+        }
 
-            // Main and sub grammars are combined in the ATN (and interpreter data), which means
-            // the rule index must be looked up in the main context, regardless of the source file.
-            const index = this.ruleIndexFromName(rule.name);
-            if (breakPoint.line === rule.definition!.range.end.row) {
-                // If the breakpoint's line is on the rule's end (the semicolon) then
-                // use the rule's end state for break.
-                const stop = this.parserData.atn.ruleToStopState[index]!;
-                this.parser?.breakPoints.add(stop);
-            } else {
-                const start = this.parserData.atn.ruleToStartState[index]!;
-                this.parser?.breakPoints.add(start);
-                breakPoint.line = rule.definition!.range.start.row;
-            }
+        breakPoint.validated = true;
+        breakPoint.nodeIds = nodeIds;
 
-            if (notify) {
-                this.sendEvent("breakpointValidated", breakPoint);
+        if (notify) {
+            this.sendEvent("breakpointValidated", breakPoint);
+        }
+    }
+
+    private updateParserBreakPoints(): void {
+        if (!this.parser) {
+            return;
+        }
+
+        this.parser.breakPointNodes.clear();
+        for (const breakPoint of this.breakPoints.values()) {
+            if (breakPoint.validated) {
+                for (const nodeId of breakPoint.nodeIds) {
+                    this.parser.breakPointNodes.add(nodeId);
+                }
             }
         }
     }

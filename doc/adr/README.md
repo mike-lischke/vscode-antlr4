@@ -27,6 +27,7 @@ of the outcome.
 | [0019](0019-parse-tree-clustered-layout.md) | Parse trees use vertical clustered and unclustered layouts |
 | [0020](0020-railroad-diagrams-expand-rule-references-in-place.md) | Railroad diagrams expand rule references in place |
 | [0021](0021-parse-tree-auto-updates.md) | Parse tree auto updates from grammar saves and input changes |
+| [0022](0022-debugger-stepping-node-graph.md) | Debugger stepping follows a grammar node graph |
 
 The operational rules for agents and contributors are in [../../AGENTS.md](../../AGENTS.md) and
 [../../.github/copilot-instructions.md](../../.github/copilot-instructions.md); the ADRs explain *why* those rules

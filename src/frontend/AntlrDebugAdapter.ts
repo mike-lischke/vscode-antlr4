@@ -9,7 +9,9 @@ import {
 } from "@vscode/debugadapter";
 import { DebugProtocol } from "@vscode/debugprotocol";
 
-import { window, Uri, workspace, WorkspaceFolder } from "vscode";
+import {
+    Uri, window, workspace, WorkspaceFolder,
+} from "vscode";
 import * as fs from "fs-extra";
 import * as path from "path";
 

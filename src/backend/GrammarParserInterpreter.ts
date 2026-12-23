@@ -3,28 +3,16 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
-import { BaseSymbol, VariableSymbol, ScopedSymbol, BlockSymbol } from "antlr4-c3";
 import {
-    ATNState, Lexer, ParserInterpreter, ParserRuleContext, RecognitionException,
-    TerminalNode, TokenStream, Transition,
+    ATNState, ParserInterpreter, ParserRuleContext, RecognitionException,
+    TokenStream, Transition,
 } from "antlr4ng";
 import type { IInterpreterData } from "antlr4ng";
 
-import { grammarRules, grammarTokens } from "../language-service/syntax/GrammarSyntaxParser.js";
-import { BackendUtils } from "./BackendUtils.js";
-import {
-    ContextSymbolTable,
-} from "./ContextSymbolTable.js";
-import { LexerPredicateSymbol } from "./parser-symbols/LexerPredicateSymbol.js";
 import { ParserPredicateSymbol } from "./parser-symbols/ParserPredicateSymbol.js";
-import { LexerActionSymbol } from "./parser-symbols/LexerActionSymbol.js";
-import { ParserActionSymbol } from "./parser-symbols/ParserActionSymbol.js";
-import { EbnfSuffixSymbol } from "./parser-symbols/EbnfSuffixSymbol.js";
-import { RuleReferenceSymbol } from "./parser-symbols/RuleReferenceSymbol.js";
-import { RuleSymbol } from "./parser-symbols/RuleSymbol.js";
-
 import { SourceContext } from "./SourceContext.js";
-import { PredicateFunction } from "../types.js";
+import type { PredicateFunction } from "../types.js";
+import type { IGrammarDebugNode, GrammarDebugModel } from "./GrammarDebugModel.js";
 
 export enum RunMode {
     Normal,
@@ -36,18 +24,19 @@ export enum RunMode {
 export interface IInternalStackFrame {
     name: string;
     source?: string;
+    ruleIndex: number;
     context?: ParserRuleContext;
-    current: BaseSymbol[];
-    next: BaseSymbol[];
+    markerNodeId?: number;
 }
 
 export class GrammarParserInterpreter extends ParserInterpreter {
-    public breakPoints = new Set<ATNState>();
+    public breakPointNodes = new Set<number>();
     public callStack: IInternalStackFrame[] = [];
     public pauseRequested = false;
 
     private startIsLeftRecursiveRule = false;
     private predicates: string[] = [];
+    private pendingPath: number[] = [];
 
     public constructor(
         private eventSink: (event: string | symbol, ...args: unknown[]) => void,
@@ -55,7 +44,8 @@ export class GrammarParserInterpreter extends ParserInterpreter {
         private mainContext: SourceContext | undefined,
         parserData: IInterpreterData,
         input: TokenStream,
-        predicates?: string[]) {
+        predicates?: string[],
+        private debugModel?: GrammarDebugModel) {
 
         super(mainContext?.fileName ?? "<grammar>", parserData.vocabulary, parserData.ruleNames, parserData.atn,
             input);
@@ -70,9 +60,23 @@ export class GrammarParserInterpreter extends ParserInterpreter {
         }
     }
 
+    /**
+     * @returns The root context of the currently active parse tree, including an active left-recursive
+     *          recursion context which isn't reachable from the initial root context yet.
+     */
+    public get activeParseRoot(): ParserRuleContext | undefined {
+        let context = this.context;
+        while (context?.parent) {
+            context = context.parent;
+        }
+
+        return context ?? undefined;
+    }
+
     public start(startRuleIndex: number): ParserRuleContext {
         this.pauseRequested = false;
         this.callStack = [];
+        this.pendingPath = [];
         const startRuleStartState = this.atn.ruleToStartState[startRuleIndex];
         if (startRuleStartState) {
             this.rootContext = this.createInterpreterRuleContext(null, ATNState.INVALID_STATE_NUMBER, startRuleIndex);
@@ -95,6 +99,26 @@ export class GrammarParserInterpreter extends ParserInterpreter {
      * @returns The context with which we ended the run.
      */
     public continue(runMode: RunMode): ParserRuleContext {
+        if (this.pendingPath.length > 0) {
+            if (runMode === RunMode.StepIn || runMode === RunMode.StepOver) {
+                this.advancePendingMarker();
+
+                return this.rootContext;
+            }
+
+            const frame = this.activeFrame;
+            if (frame) {
+                const breakpointIndex = this.findBreakpointInPath(frame, this.pendingPath);
+                if (breakpointIndex >= 0) {
+                    this.stopAtBreakpoint(frame, this.pendingPath, breakpointIndex);
+
+                    return this.rootContext;
+                }
+                frame.markerNodeId = this.pendingPath[this.pendingPath.length - 1];
+            }
+            this.pendingPath = [];
+        }
+
         // Need the current step depth for step over/out.
         const stackDepth = this.callStack.length;
 
@@ -105,24 +129,24 @@ export class GrammarParserInterpreter extends ParserInterpreter {
             runMode = RunMode.StepIn;
         }
 
-        // We don't stop directly on the break point state but on the next rule/non-epsilon transition.
-        let breakPointPending = false;
         while (true) {
             if (this.pauseRequested) {
                 this.pauseRequested = false;
                 runMode = RunMode.StepIn; // Stop at next possible position.
             }
 
-            if (this.breakPoints.has(p) && (p.constructor as typeof ATNState).stateType !== ATNState.RULE_STOP) {
-                // Don't mark a pending rule end break point here. That has already been handled.
-                breakPointPending = true;
-                runMode = RunMode.StepIn;
-            }
-
             switch ((p.constructor as typeof ATNState).stateType) {
                 case ATNState.RULE_STOP: {
                     if (this.context!.isEmpty()) {
                         // End of start rule.
+                        const frame = this.activeFrame;
+                        if (frame) {
+                            const endNodeId = this.debugModel?.rule(frame.ruleIndex)?.endNodeId;
+                            if (endNodeId !== undefined) {
+                                frame.markerNodeId = endNodeId;
+                            }
+                        }
+
                         if (this.startIsLeftRecursiveRule) {
                             const result = this.context!;
                             const parentContext = this.parentContextStack.pop()!;
@@ -150,33 +174,15 @@ export class GrammarParserInterpreter extends ParserInterpreter {
                 }
 
                 case ATNState.RULE_START: {
-                    const ruleName = this.ruleNameFromIndex(this.atnState.ruleIndex);
+                    const ruleName = this.ruleNameFromIndex(p.ruleIndex);
                     if (ruleName) {
-                        if (!this.mainContext) {
-                            this.callStack.push({
-                                name: ruleName,
-                                current: [],
-                                next: [],
-                                source: undefined,
-                                context: this.context ?? undefined,
-                            });
-                        } else {
-                            const ruleSymbol = this.mainContext.resolveSymbol(ruleName);
-                            if (ruleSymbol) {
-                                // Get the source name from the symbol's symbol table (which doesn't
-                                // necessarily correspond to the one we have set for the debugger).
-                                const st = ruleSymbol.symbolTable as ContextSymbolTable;
-                                this.callStack.push({
-                                    name: ruleName,
-                                    current: [ruleSymbol],
-                                    next: [ruleSymbol],
-                                    source: st.owner ? st.owner.fileName : undefined,
-                                    context: this.context ?? undefined,
-                                });
-                            } else {
-                                throw new Error("Cannot find rule \"" + ruleName + "\" - debugging aborted.");
-                            }
-                        }
+                        const ruleInfo = this.debugModel?.rule(p.ruleIndex);
+                        this.callStack.push({
+                            name: ruleName,
+                            source: ruleInfo?.source ?? this.mainContext?.fileName,
+                            ruleIndex: p.ruleIndex,
+                            context: this.context ?? undefined,
+                        });
                     }
                     // [fall-through]
                 }
@@ -197,7 +203,7 @@ export class GrammarParserInterpreter extends ParserInterpreter {
                 }
             }
 
-            // Update the list of next symbols if there's a label or rule ahead.
+            // Update the marker path if there's a label or rule ahead.
             p = this.atnState;
             if (p.transitions.length === 1) {
                 const transition = p.transitions[0];
@@ -208,33 +214,54 @@ export class GrammarParserInterpreter extends ParserInterpreter {
                     case Transition.RANGE:
                     case Transition.SET:
                     case Transition.WILDCARD: {
-                        const lastStackFrame = this.callStack[this.callStack.length - 1];
-                        lastStackFrame.current = lastStackFrame.next;
-                        this.computeNextSymbols(lastStackFrame, transition);
+                        const frame = this.activeFrame;
+                        const targetNodeId = this.targetNodeForState(p, transition, frame);
                         if (runMode === RunMode.StepIn) {
-                            if (breakPointPending) {
-                                this.eventSink("stopOnBreakpoint");
+                            if (frame) {
+                                this.stopAtPath(frame, targetNodeId);
                             } else {
                                 this.eventSink("stopOnStep");
                             }
 
                             return this.rootContext;
                         }
+
+                        if (frame && targetNodeId !== undefined) {
+                            const path = this.buildPath(frame, targetNodeId);
+                            const breakpointIndex = this.findBreakpointInPath(frame, path);
+                            if (breakpointIndex >= 0) {
+                                this.stopAtBreakpoint(frame, path, breakpointIndex);
+
+                                return this.rootContext;
+                            }
+                            frame.markerNodeId = targetNodeId;
+                        }
                         break;
                     }
 
                     case Transition.EPSILON: { // Stop on the rule's semicolon.
                         if ((transition.target.constructor as typeof ATNState).stateType === ATNState.RULE_STOP) {
-                            const isBreakPoint = this.breakPoints.has(transition.target);
-                            if (runMode === RunMode.StepIn || isBreakPoint) {
-                                const lastStackFrame = this.callStack[this.callStack.length - 1];
-                                lastStackFrame.current = lastStackFrame.next;
-                                this.computeNextSymbols(lastStackFrame, transition);
-                                if (isBreakPoint) {
-                                    this.eventSink("stopOnBreakpoint");
-                                } else {
-                                    this.eventSink("stopOnStep");
+                            const frame = this.activeFrame;
+                            const targetNodeId = this.debugModel?.nodesForState(transition.target.stateNumber)[0]
+                                ?? (frame ? this.debugModel?.rule(frame.ruleIndex)?.endNodeId : undefined);
+
+                            if (frame && targetNodeId !== undefined) {
+                                const path = this.buildPath(frame, targetNodeId);
+                                if (runMode === RunMode.StepIn) {
+                                    this.stopAtPath(frame, targetNodeId);
+
+                                    return this.rootContext;
                                 }
+
+                                const breakpointIndex = this.findBreakpointInPath(frame, path);
+                                if (breakpointIndex >= 0) {
+                                    this.stopAtBreakpoint(frame, path, breakpointIndex);
+
+                                    return this.rootContext;
+                                }
+                                frame.markerNodeId = targetNodeId;
+                            } else if (runMode === RunMode.StepIn) {
+                                this.eventSink("stopOnStep");
 
                                 return this.rootContext;
                             }
@@ -247,6 +274,35 @@ export class GrammarParserInterpreter extends ParserInterpreter {
                 }
             }
         }
+    }
+
+    public override enterRecursionRule(localctx: ParserRuleContext, state: number, ruleIndex: number,
+        precedence: number): void {
+        super.enterRecursionRule(localctx, state, ruleIndex, precedence);
+        if (this.buildParseTrees && localctx.parent) {
+            localctx.parent.addChild(localctx);
+        }
+    }
+
+    public override pushNewRecursionContext(localctx: ParserRuleContext, state: number, ruleIndex: number): void {
+        const previous = this.context;
+        const parent = previous?.parent;
+        const childIndex = parent ? parent.children.indexOf(previous) : -1;
+        super.pushNewRecursionContext(localctx, state, ruleIndex);
+        if (this.buildParseTrees && parent && childIndex >= 0) {
+            parent.children.splice(childIndex, 1, localctx);
+        }
+    }
+
+    public override unrollRecursionContexts(parent: ParserRuleContext | null): void {
+        const context = this.context;
+        if (this.buildParseTrees && parent && context) {
+            const childIndex = parent.children.indexOf(context);
+            if (childIndex >= 0) {
+                parent.children.splice(childIndex, 1);
+            }
+        }
+        super.unrollRecursionContexts(parent);
     }
 
     public override sempred(_localctx: ParserRuleContext | null, ruleIndex: number, predIndex: number): boolean {
@@ -280,225 +336,192 @@ export class GrammarParserInterpreter extends ParserInterpreter {
         return this.ruleNames[ruleIndex];
     }
 
-    /**
-     * Determines which symbols correspond to the target state we reach from the given transition.
-     * Even though the prediction algorithm determines a single path through the ATN we may get
-     * more than one result for ambiguities, since at the moment we only know a part of the path.
-     *
-     * @param frame The frame from which to compute the next symbol list.
-     * @param transition The transition to the next ATN state for which we want the symbol.
-     */
-    private computeNextSymbols(frame: IInternalStackFrame, transition: Transition) {
-        frame.next = [];
-
-        const terminalMatches = (node: TerminalNode): boolean => {
-            const type = this.tokenIndexFromName(node.symbol.text!);
-            const currentType = this.inputStream.LA(1);
-            const tokenSource = this.inputStream.tokenSource;
-            if (type === currentType && tokenSource instanceof Lexer
-                && transition.matches(currentType, tokenSource.options.minCodePoint,
-                    tokenSource.options.maxCodePoint)) {
-                return true;
-            }
-
-            return false;
-        };
-
-        for (const source of frame.current) {
-            const candidates = this.nextCandidates(source);
-            for (const candidate of candidates) {
-                if (candidate instanceof RuleReferenceSymbol) {
-                    frame.next.push(candidate);
-                } else {
-                    if (candidate.name === ";") { // Special case: end of rule.
-                        frame.next.push(candidate);
-                    } else if (candidate.context instanceof ParserRuleContext
-                        && candidate.context.ruleIndex === grammarRules.RULE_terminalDef) {
-                        const token = BackendUtils.terminalNode(candidate.context, grammarTokens.TOKEN_REF);
-                        if (token && terminalMatches(token)) {
-                            frame.next.push(candidate);
-                        }
-                    } else if (candidate.context instanceof TerminalNode) {
-                        if (terminalMatches(candidate.context)) {
-                            frame.next.push(candidate);
-                        }
-                    }
-                }
-            }
-        }
+    private get activeFrame(): IInternalStackFrame | undefined {
+        return this.callStack.at(-1);
     }
 
-    /**
-     * @param start The symbol to start searching from.
-     * @returns A list of reachable leaf symbols from the given symbol.
-     */
-    private nextCandidates(start: BaseSymbol): BaseSymbol[] {
-        const result: BaseSymbol[] = [];
-
-        // We can get a rule symbol as start, which means we want to get the candidates
-        // from the rule's block, instead its sibling (which is another rule).
-        let next: BaseSymbol | undefined;
-        if (start instanceof RuleSymbol) {
-            next = start.children[1]; // 3 children in a rule: the colon, the rule block and the semicolon.
-        } else {
-            // unknown other case. Continue with the next directly following symbol.
-            next = start.nextSibling;
-
-            // Check EBNF suffixes first.
-            if (next instanceof EbnfSuffixSymbol) {
-                switch (next.name[0]) {
-                    case "?": { // The previous symbol was optional. We are done with it.
-                        next = next.nextSibling;
-                        break;
-                    }
-
-                    case "+":
-                    case "*": { // A loop - the previous symbol is again a candidate.
-                        result.push(start);
-                        next = next.nextSibling;
-                        break;
-                    }
-
-                    default: {
-                        break;
-                    }
-                }
-            } else if (next instanceof VariableSymbol) {
-                // Skip over variables (element labels) and their operator.
-                next = next.nextSibling;
-                if (next) {
-                    next = next.nextSibling;
-                }
-            } else if (next instanceof ParserActionSymbol || next instanceof LexerActionSymbol) {
-                // Also skip over action blocks.
-                next = next.nextSibling;
-            } else if (next instanceof ParserPredicateSymbol || next instanceof LexerPredicateSymbol) {
-                // Need 2 skips for predicates.
-                next = next.nextSibling;
-                if (next) {
-                    next = next.nextSibling;
-                }
-            }
-
-            if (!next) {
-                // Nothing more in the current alt. Walk up the parent chain until we find a block with content.
-                let block = start;
-                while (true) {
-                    if (block.parent instanceof RuleSymbol && block.lastSibling) {
-                        result.push(block.lastSibling); // The semicolon.
-
-                        return result;
-                    }
-
-                    block = (block.parent as ScopedSymbol).parent!;
-                    next = block.nextSibling;
-                    if (next) {
-                        if (next instanceof EbnfSuffixSymbol) {
-                            switch (next.name[0]) {
-                                case "?": {
-                                    next = next.nextSibling;
-                                    break;
-                                }
-
-                                case "+":
-                                case "*": {
-                                    // Include the candidates from the previous block again.
-                                    if (block instanceof ScopedSymbol) {
-                                        result.push(...this.candidatesFromBlock(block));
-                                    }
-                                    next = next.nextSibling;
-                                    break;
-                                }
-
-                                default: {
-                                    break;
-                                }
-                            }
-                        }
-
-                        if (next) {
-                            break;
-                        }
-                    }
-                }
-            }
+    private advancePendingMarker(): void {
+        const frame = this.activeFrame;
+        const previousNodeId = frame?.markerNodeId;
+        const nodeId = this.pendingPath.shift()!;
+        if (frame) {
+            frame.markerNodeId = nodeId;
         }
 
-        if (next instanceof BlockSymbol) {
-            result.push(...this.candidatesFromBlock(next));
-        } else {
-            result.push(next);
-        }
-
-        // Check cardinality which allows optional elements.
-        next = next.nextSibling;
-        if (next instanceof EbnfSuffixSymbol) {
-            if (next.name.startsWith("?") || next.name.startsWith("*")) {
-                const subResult = this.nextCandidates(next);
-                result.push(...subResult);
-            }
-        }
-
-        return result;
+        this.eventSink(this.isBreakpointHit(nodeId, previousNodeId) ? "stopOnBreakpoint" : "stopOnStep");
     }
 
-    private candidatesFromBlock(block: ScopedSymbol): BaseSymbol[] {
-        const result: BaseSymbol[] = [];
-        for (const symbol of block.children) {
-            let next = (symbol instanceof ScopedSymbol) ? symbol.firstChild : undefined;
-            if (next instanceof VariableSymbol) { // Jump over variable assignments.
-                next = next.nextSibling;
-                if (next) {
-                    next = next.nextSibling;
-                }
-            } else if (next instanceof ParserActionSymbol || next instanceof LexerActionSymbol) {
-                // Also skip over action blocks.
-                next = next.nextSibling;
-            } else if (next instanceof ParserPredicateSymbol || next instanceof LexerPredicateSymbol) {
-                // Need 2 skips for predicates.
-                next = next.nextSibling;
-                if (next) {
-                    next = next.nextSibling;
-                }
-            }
+    private stopAtPath(frame: IInternalStackFrame, targetNodeId: number | undefined): void {
+        if (targetNodeId === undefined) {
+            this.eventSink("stopOnStep");
 
-            if (next) {
-                if (next instanceof BlockSymbol) {
-                    result.push(...this.candidatesFromBlock(next));
-                } else {
-                    result.push(next);
-                }
-
-                // Check cardinality which allows optional elements.
-                next = next.nextSibling;
-                if (next instanceof EbnfSuffixSymbol) {
-                    if (next.name.startsWith("?") || next.name.startsWith("*")) {
-                        const subResult = this.nextCandidates(next);
-                        result.push(...subResult);
-                    }
-                }
-            }
+            return;
         }
 
-        return result;
+        const path = this.buildPath(frame, targetNodeId);
+        const nodeId = path[0] ?? targetNodeId;
+        const previousNodeId = frame.markerNodeId;
+        frame.markerNodeId = nodeId;
+        this.pendingPath = path.slice(1);
+        this.eventSink(this.isBreakpointHit(nodeId, previousNodeId) ? "stopOnBreakpoint" : "stopOnStep");
     }
 
-    private tokenIndexFromName(tokenName: string): number {
-        const vocab = this.vocabulary;
-        for (let i = 0; i <= vocab.maxTokenType; ++i) {
-            if (vocab.getSymbolicName(i) === tokenName) {
+    private stopAtBreakpoint(frame: IInternalStackFrame, path: number[], index: number): void {
+        frame.markerNodeId = path[index];
+        this.pendingPath = path.slice(index + 1);
+        this.eventSink("stopOnBreakpoint");
+    }
+
+    private findBreakpointInPath(frame: IInternalStackFrame, path: number[]): number {
+        let previousNodeId = frame.markerNodeId;
+        for (let i = 0; i < path.length; ++i) {
+            const nodeId = path[i];
+            if (this.isBreakpointHit(nodeId, previousNodeId)) {
                 return i;
             }
-        }
-
-        // Implicit literals don't have a symbolic name.
-        // Therefore we do another search run here for the literal "name".
-        for (let i = 0; i <= vocab.maxTokenType; ++i) {
-            if (vocab.getLiteralName(i) === tokenName) {
-                return i;
-            }
+            previousNodeId = nodeId;
         }
 
         return -1;
+    }
+
+    private isBreakpointHit(nodeId: number, previousNodeId: number | undefined): boolean {
+        if (!this.breakPointNodes.has(nodeId)) {
+            return false;
+        }
+
+        const model = this.debugModel;
+        if (!model) {
+            return true;
+        }
+
+        const node = model.node(nodeId);
+        const previous = previousNodeId !== undefined ? model.node(previousNodeId) : undefined;
+        if (!node || !previous) {
+            return true;
+        }
+
+        return previous.source !== node.source || previous.range.row !== node.range.row;
+    }
+
+    private buildPath(frame: IInternalStackFrame, targetNodeId: number): number[] {
+        const model = this.debugModel;
+        if (!model) {
+            return [targetNodeId];
+        }
+
+        const target = model.node(targetNodeId);
+        if (!target) {
+            return [targetNodeId];
+        }
+
+        const ruleIndex = target.ruleIndex;
+        const rule = model.rule(ruleIndex);
+        const pathFromRuleStart = (): number[] => {
+            if (!rule) {
+                return [targetNodeId];
+            }
+
+            if (rule.startNodeId === targetNodeId) {
+                return [targetNodeId];
+            }
+
+            const path = model.findPath(ruleIndex, rule.startNodeId, targetNodeId);
+
+            return path ? [rule.startNodeId, ...path] : [rule.startNodeId, targetNodeId];
+        };
+
+        if (frame.markerNodeId === undefined) {
+            return pathFromRuleStart();
+        }
+
+        const marker = model.node(frame.markerNodeId);
+        if (marker?.ruleIndex !== ruleIndex) {
+            return pathFromRuleStart();
+        }
+
+        const path = model.findPath(ruleIndex, frame.markerNodeId, targetNodeId);
+
+        return path && path.length > 0 ? path : [targetNodeId];
+    }
+
+    private targetNodeForState(state: ATNState, transition: Transition,
+        frame: IInternalStackFrame | undefined): number | undefined {
+        const model = this.debugModel;
+        if (!model) {
+            return undefined;
+        }
+
+        const candidates = model.nodesForState(state.stateNumber);
+        if (transition.transitionType === Transition.RULE) {
+            const targetRule = transition.target.ruleIndex;
+            const matchingRule = candidates.find((nodeId) => {
+                const node = model.node(nodeId);
+
+                return node?.kind === "nonTerminal" && node.targetRuleIndex === targetRule;
+            });
+            if (matchingRule !== undefined) {
+                return matchingRule;
+            }
+
+            const nonTerminal = candidates.find((nodeId) => {
+                return model.node(nodeId)?.kind === "nonTerminal";
+            });
+            if (nonTerminal !== undefined) {
+                return nonTerminal;
+            }
+        }
+
+        if (candidates.length > 1) {
+            const matchingToken = candidates.find((nodeId) => {
+                const node = model.node(nodeId);
+
+                return node !== undefined && this.nodeMatchesLookahead(node);
+            });
+            if (matchingToken !== undefined) {
+                return matchingToken;
+            }
+        }
+
+        if (candidates.length > 0) {
+            return candidates[0];
+        }
+
+        const ruleIndex = frame?.ruleIndex ?? state.ruleIndex;
+        const rule = model.rule(ruleIndex);
+
+        return rule?.endNodeId ?? rule?.startNodeId;
+    }
+
+    private nodeMatchesLookahead(node: IGrammarDebugNode): boolean {
+        const currentType = this.inputStream.LA(1);
+        if (currentType <= 0) {
+            return false;
+        }
+
+        const symbolicName = this.vocabulary.getSymbolicName(currentType);
+        if (symbolicName === node.text) {
+            return true;
+        }
+
+        const literalName = this.vocabulary.getLiteralName(currentType);
+        if (literalName === node.text) {
+            return true;
+        }
+
+        const token = this.inputStream.LT(1);
+        const text = token?.text;
+        if (text) {
+            if (node.text === text) {
+                return true;
+            }
+
+            if ((node.text.startsWith("'") && node.text.endsWith("'"))
+                || (node.text.startsWith("\"") && node.text.endsWith("\""))) {
+                return node.text.slice(1, -1) === text;
+            }
+        }
+
+        return false;
     }
 }

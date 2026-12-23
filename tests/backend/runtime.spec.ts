@@ -9,7 +9,7 @@ import * as path from "path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { AntlrFacade } from "../../src/backend/facade.js";
-import type { IRuleMappings } from "../../src/types.js";
+import type { IParseTreeNode, IRuleMappings } from "../../src/types.js";
 import { ParseTreeLayout } from "../../src/webview-scripts/ParseTreeLayout.js";
 
 describe("Runtime interpreters", () => {
@@ -19,6 +19,10 @@ describe("Runtime interpreters", () => {
     const lexerFile = "tests/backend/test-data/TLexer.g4";
     const sentencesFile = "tests/backend/test-data/sentences.g4";
     const debuggerFile = "tests/backend/test-data/debugger.g4";
+    const steppingFile = "tests/backend/test-data/stepping.g4";
+    const stepping2File = "tests/backend/test-data/stepping2.g4";
+    const importedMainFile = "tests/backend/test-data/importedMain.g4";
+    const importedBaseFile = "tests/backend/test-data/importedBase.g4";
     const lexerPredicateFile = "tests/backend/test-data/lexerPredicate.g4";
     const actionFile = "tests/backend/test-data/actions.js";
 
@@ -34,6 +38,9 @@ describe("Runtime interpreters", () => {
         await backend.generate(lexerFile, { outputDir, language: "CSharp" });
         await backend.generate(sentencesFile, { outputDir, language: "CSharp" });
         await backend.generate(debuggerFile, { outputDir, language: "CSharp" });
+        await backend.generate(steppingFile, { outputDir, language: "CSharp" });
+        await backend.generate(stepping2File, { outputDir, language: "CSharp" });
+        await backend.generate(importedMainFile, { outputDir, language: "CSharp" });
         await backend.generate(lexerPredicateFile, { outputDir, language: "CSharp" });
     }, 30000);
 
@@ -42,6 +49,10 @@ describe("Runtime interpreters", () => {
         backend.releaseGrammar(lexerFile);
         backend.releaseGrammar(sentencesFile);
         backend.releaseGrammar(debuggerFile);
+        backend.releaseGrammar(steppingFile);
+        backend.releaseGrammar(stepping2File);
+        backend.releaseGrammar(importedMainFile);
+        backend.releaseGrammar(importedBaseFile);
         backend.releaseGrammar(lexerPredicateFile);
         fs.rmSync(outputDir, { recursive: true, force: true });
     });
@@ -288,7 +299,7 @@ describe("Runtime interpreters", () => {
         const invalidBreakPoint = debuggerInstance.addBreakPoint(debuggerFile, 2);
         expect(invalidBreakPoint).toMatchObject({ validated: false, line: 2 });
 
-        const breakPoint = debuggerInstance.addBreakPoint(debuggerFile, 8);
+        const breakPoint = debuggerInstance.addBreakPoint(debuggerFile, 7);
         expect(breakPoint.validated).toBe(true);
         expect(breakPoint.line).toBe(7);
         await settle();
@@ -328,7 +339,17 @@ describe("Runtime interpreters", () => {
         expect(events).toEqual(["stopOnStep"]);
         expect(debuggerInstance.currentStackTrace.map((frame) => {
             return frame.name;
+        })).toEqual(["value", "value", "start"]);
+        expect(debuggerInstance.currentStackTrace[0].next[0].start).toEqual({ column: 6, row: 8 });
+        events.length = 0;
+
+        debuggerInstance.stepIn();
+        await settle();
+        expect(events).toEqual(["stopOnStep"]);
+        expect(debuggerInstance.currentStackTrace.map((frame) => {
+            return frame.name;
         })).toEqual(["number", "value", "value", "start"]);
+        expect(debuggerInstance.currentStackTrace[0].next[0].start).toEqual({ column: 0, row: 12 });
         events.length = 0;
 
         debuggerInstance.continue();
@@ -358,6 +379,52 @@ describe("Runtime interpreters", () => {
         expect(debuggerInstance.getStackInfo(1)).toBe("Invalid Stack Frame");
     });
 
+    it("Stops at breakpoints on individual alternatives", async () => {
+        const checkBreakpoint = async (file: string, input: string, line: number, expectHit: boolean,
+            expectedTop?: { name: string; row: number; column: number; }) => {
+            const debuggerInstance = backend.createDebugger(file, "", outputDir);
+            expect(debuggerInstance).toBeDefined();
+            if (!debuggerInstance) {
+                return;
+            }
+
+            const events: string[] = [];
+            for (const name of ["stopOnStep", "stopOnBreakpoint", "end"]) {
+                debuggerInstance.on(name, () => {
+                    events.push(name);
+                });
+            }
+
+            const breakPoint = debuggerInstance.addBreakPoint(file, line);
+            expect(breakPoint.validated).toBe(true);
+            expect(breakPoint.line).toBe(line);
+
+            debuggerInstance.start(debuggerInstance.ruleIndexFromName("start"), input, false);
+            await settle();
+            if (!expectHit) {
+                expect(events).toEqual(["end"]);
+
+                return;
+            }
+
+            expect(events).toEqual(["stopOnBreakpoint"]);
+            const top = debuggerInstance.currentStackTrace[0];
+            expect(top.name).toBe(expectedTop?.name);
+            expect(top.next[0].start).toEqual({ row: expectedTop?.row, column: expectedTop?.column });
+
+            events.length = 0;
+            debuggerInstance.continue();
+            await settle();
+            expect(events).toEqual(["end"]);
+        };
+
+        await checkBreakpoint(debuggerFile, "1", 8, true, { name: "value", row: 8, column: 6 });
+        await checkBreakpoint(debuggerFile, "1", 9, false);
+        await checkBreakpoint(debuggerFile, "(1)", 9, true, { name: "value", row: 9, column: 6 });
+        await checkBreakpoint(steppingFile, "a and b", 17, true, { name: "expr", row: 17, column: 6 });
+        await checkBreakpoint(steppingFile, "a, b", 17, false);
+    });
+
     it("Keeps breakpoints from other sources and matches normalized paths", async () => {
         const debuggerInstance = backend.createDebugger(debuggerFile, "", outputDir);
         expect(debuggerInstance).toBeDefined();
@@ -372,7 +439,7 @@ describe("Runtime interpreters", () => {
             });
         }
 
-        const breakPoint = debuggerInstance.addBreakPoint(path.resolve(debuggerFile), 8);
+        const breakPoint = debuggerInstance.addBreakPoint(path.resolve(debuggerFile), 7);
         expect(breakPoint.validated).toBe(true);
         expect(breakPoint.line).toBe(7);
 
@@ -400,6 +467,319 @@ describe("Runtime interpreters", () => {
         clearedDebugger.start(clearedDebugger.ruleIndexFromName("start"), "(1)", false);
         await settle();
         expect(clearedEvents).toEqual(["end"]);
+    });
+
+    it("Finds a valid next position at every step", async () => {
+        for (const input of ["a, b", "a and b", "a or b", "*, a is b"]) {
+            const debuggerInstance = backend.createDebugger(steppingFile, "", outputDir);
+            expect(debuggerInstance).toBeDefined();
+            if (!debuggerInstance) {
+                return;
+            }
+
+            const events: string[] = [];
+            debuggerInstance.on("end", () => {
+                events.push("end");
+            });
+            debuggerInstance.addBreakPoint(steppingFile, 3);
+            debuggerInstance.start(debuggerInstance.ruleIndexFromName("start"), input, false);
+            await settle();
+
+            const stops: Array<{ name: string; row: number; column: number; }> = [];
+            while (!events.includes("end") && stops.length < 100) {
+                const stack = debuggerInstance.currentStackTrace;
+                expect(stack.length).toBeGreaterThan(0);
+                for (const frame of stack) {
+                    expect(frame.next.length, `${input}: frame ${frame.name} has no next position`)
+                        .toBeGreaterThan(0);
+                }
+
+                const next = stack[0].next[0].start;
+                expect(next.row).toBeGreaterThan(0);
+                stops.push({ name: stack[0].name, row: next.row, column: next.column });
+
+                debuggerInstance.stepIn();
+                await settle();
+            }
+
+            expect(events).toEqual(["end"]);
+            expect(debuggerInstance.errorCount).toBe(0);
+            const hasStop = (name: string, row: number, column: number): boolean => {
+                return stops.some((stop) => {
+                    return stop.name === name && stop.row === row && stop.column === column;
+                });
+            };
+
+            if (input === "a, b") {
+                expect(hasStop("start", 3, 0)).toBe(true);
+                expect(hasStop("start", 4, 14)).toBe(true);
+                expect(hasStop("expr", 15, 0)).toBe(true);
+                expect(hasStop("expr", 16, 6)).toBe(true);
+                expect(hasStop("expr", 16, 14)).toBe(true);
+                expect(hasStop("expr", 16, 15)).toBe(false);
+                expect(hasStop("expr", 16, 32)).toBe(false);
+                expect(hasStop("expr", 18, 4)).toBe(true);
+                expect(hasStop("selectItem", 12, 11)).toBe(true);
+                expect(hasStop("selectItemList", 8, 33)).toBe(true);
+                expect(hasStop("selectItemList", 9, 4)).toBe(true);
+            } else if (input === "a and b") {
+                expect(hasStop("expr", 17, 6)).toBe(true);
+                expect(hasStop("expr", 17, 12)).toBe(true);
+                expect(hasStop("expr", 17, 34)).toBe(true);
+                expect(hasStop("expr", 17, 36)).toBe(true);
+            } else if (input === "a or b") {
+                expect(hasStop("expr", 17, 6)).toBe(true);
+                expect(hasStop("expr", 17, 25)).toBe(true);
+                expect(hasStop("expr", 17, 34)).toBe(true);
+                expect(hasStop("expr", 17, 36)).toBe(true);
+            } else {
+                expect(hasStop("selectItemList", 8, 20)).toBe(true);
+                expect(hasStop("selectItemList", 8, 33)).toBe(true);
+            }
+        }
+    });
+
+    it("Walks rule starts, ends, block ends and left recursion loops", async () => {
+        const collectStops = async (startRule: string, input: string, breakpointLine: number) => {
+            const debuggerInstance = backend.createDebugger(stepping2File, "", outputDir);
+            expect(debuggerInstance).toBeDefined();
+            if (!debuggerInstance) {
+                return [];
+            }
+
+            const events: string[] = [];
+            debuggerInstance.on("end", () => {
+                events.push("end");
+            });
+            debuggerInstance.addBreakPoint(stepping2File, breakpointLine);
+            debuggerInstance.start(debuggerInstance.ruleIndexFromName(startRule), input, false);
+            await settle();
+
+            const stops: Array<{ name: string; row: number; column: number; }> = [];
+            while (!events.includes("end") && stops.length < 100) {
+                const stack = debuggerInstance.currentStackTrace;
+                expect(stack.length).toBeGreaterThan(0);
+                for (const frame of stack) {
+                    expect(frame.next.length).toBeGreaterThan(0);
+                }
+
+                const next = stack[0].next[0].start;
+                stops.push({ name: stack[0].name, row: next.row, column: next.column });
+                debuggerInstance.stepIn();
+                await settle();
+            }
+
+            expect(events).toEqual(["end"]);
+            expect(debuggerInstance.errorCount).toBe(0);
+
+            return stops;
+        };
+
+        const hasStop = (stops: Array<{ name: string; row: number; column: number; }>,
+            name: string, row: number, column: number): boolean => {
+            return stops.some((stop) => {
+                return stop.name === name && stop.row === row && stop.column === column;
+            });
+        };
+
+        const repeated = await collectStops("calc", "1 + 2 + 3", 7);
+        expect(hasStop(repeated, "calc", 7, 0)).toBe(true);
+        expect(hasStop(repeated, "calc", 10, 6)).toBe(true);
+        expect(hasStop(repeated, "calc", 8, 6)).toBe(true);
+        expect(hasStop(repeated, "calc", 8, 11)).toBe(true);
+
+        const star = await collectStops("calc", "1 * 2", 7);
+        expect(hasStop(star, "calc", 9, 6)).toBe(true);
+        expect(hasStop(star, "calc", 9, 11)).toBe(true);
+        expect(hasStop(star, "calc", 8, 6)).toBe(false);
+
+        const empty = await collectStops("emptyAlts", "", 17);
+        expect(hasStop(empty, "emptyAlts", 17, 0)).toBe(true);
+        expect(hasStop(empty, "emptyAlts", 20, 4)).toBe(false);
+        expect(hasStop(empty, "emptyAlts", 21, 4)).toBe(true);
+        expect(hasStop(empty, "emptyAlts", 18, 6)).toBe(false);
+
+        const alpha = await collectStops("emptyAlts", "a", 17);
+        expect(hasStop(alpha, "emptyAlts", 18, 6)).toBe(true);
+
+        const beta = await collectStops("emptyAlts", "b", 17);
+        expect(hasStop(beta, "emptyAlts", 19, 6)).toBe(true);
+
+        const separate = await collectStops("separateColon", "a", 23);
+        expect(hasStop(separate, "separateColon", 23, 0)).toBe(true);
+        expect(hasStop(separate, "separateColon", 25, 4)).toBe(true);
+        expect(hasStop(separate, "separateColon", 24, 4)).toBe(false);
+
+        const separateBeta = await collectStops("separateColon", "b", 23);
+        expect(hasStop(separateBeta, "separateColon", 26, 6)).toBe(true);
+
+        const wildcard = await collectStops("wildcardSet", "a b", 32);
+        expect(hasStop(wildcard, "wildcardSet", 32, 0)).toBe(true);
+        expect(hasStop(wildcard, "wildcardSet", 33, 6)).toBe(true);
+        expect(hasStop(wildcard, "wildcardSet", 33, 8)).toBe(true);
+        expect(hasStop(wildcard, "wildcardSet", 34, 4)).toBe(true);
+
+        const positionsOf = (stops: Array<{ name: string; row: number; column: number; }>,
+            name: string): number[][] => {
+            return stops.filter((stop) => {
+                return stop.name === name;
+            }).map((stop) => {
+                return [stop.row, stop.column];
+            });
+        };
+
+        const skippedBlock = await collectStops("optionalBlock", "a b", 36);
+        expect(positionsOf(skippedBlock, "optionalBlock")).toEqual([
+            [36, 0],
+            [37, 6],
+            [37, 12],
+            [37, 26],
+            [38, 4],
+        ]);
+
+        const enteredBlock = await collectStops("optionalBlock", "a b a b", 36);
+        expect(positionsOf(enteredBlock, "optionalBlock")).toEqual([
+            [36, 0],
+            [37, 6],
+            [37, 13],
+            [37, 18],
+            [37, 23],
+            [37, 26],
+            [38, 4],
+        ]);
+
+        const skippedStar = await collectStops("optionalStar", "a b", 40);
+        expect(positionsOf(skippedStar, "optionalStar")).toEqual([
+            [40, 0],
+            [41, 6],
+            [41, 12],
+            [41, 26],
+            [42, 4],
+        ]);
+    });
+
+    it("Maps stepping positions into imported grammars", async () => {
+        const debuggerInstance = backend.createDebugger(importedMainFile, "", outputDir);
+        expect(debuggerInstance).toBeDefined();
+        if (!debuggerInstance) {
+            return;
+        }
+
+        const events: string[] = [];
+        debuggerInstance.on("end", () => {
+            events.push("end");
+        });
+        debuggerInstance.addBreakPoint(importedMainFile, 5);
+        debuggerInstance.start(debuggerInstance.ruleIndexFromName("start"), "a", false);
+        await settle();
+
+        const stops: Array<{ name: string; source: string; row: number; column: number; }> = [];
+        while (!events.includes("end") && stops.length < 50) {
+            const stack = debuggerInstance.currentStackTrace;
+            expect(stack.length).toBeGreaterThan(0);
+            const top = stack[0];
+            expect(top.next.length).toBeGreaterThan(0);
+            stops.push({
+                name: top.name,
+                source: top.source,
+                row: top.next[0].start.row,
+                column: top.next[0].start.column,
+            });
+            debuggerInstance.stepIn();
+            await settle();
+        }
+
+        expect(events).toEqual(["end"]);
+        const hasStop = (name: string, source: string, row: number, column: number): boolean => {
+            return stops.some((stop) => {
+                return stop.name === name && path.resolve(stop.source) === path.resolve(source)
+                    && stop.row === row && stop.column === column;
+            });
+        };
+
+        expect(hasStop("alpha", importedBaseFile, 3, 0)).toBe(true);
+        expect(hasStop("alpha", importedBaseFile, 4, 6)).toBe(true);
+        expect(hasStop("alpha", importedBaseFile, 5, 4)).toBe(true);
+        expect(hasStop("start", importedMainFile, 6, 12)).toBe(true);
+        expect(hasStop("start", importedMainFile, 7, 4)).toBe(true);
+    });
+
+    it("Updates the parse tree while inside a left-recursive rule", async () => {
+        const debuggerInstance = backend.createDebugger(steppingFile, "", outputDir);
+        expect(debuggerInstance).toBeDefined();
+        if (!debuggerInstance) {
+            return;
+        }
+
+        const events: string[] = [];
+        debuggerInstance.on("end", () => {
+            events.push("end");
+        });
+        debuggerInstance.addBreakPoint(steppingFile, 3);
+        debuggerInstance.start(debuggerInstance.ruleIndexFromName("start"), "a and b", false);
+        await settle();
+
+        const findRuleNode = (node: IParseTreeNode | undefined, name: string): IParseTreeNode | undefined => {
+            if (!node) {
+                return undefined;
+            }
+            if (node.type === "rule" && node.name === name) {
+                return node;
+            }
+            for (const child of node.children) {
+                const found = findRuleNode(child, name);
+                if (found) {
+                    return found;
+                }
+            }
+
+            return undefined;
+        };
+
+        const hasNestedExpr = (node: IParseTreeNode | undefined): boolean => {
+            if (!node) {
+                return false;
+            }
+            if (node.name === "expr" && node.children.some((child) => {
+                return child.type === "rule" && child.name === "expr";
+            })) {
+                return true;
+            }
+
+            return node.children.some((child) => {
+                return hasNestedExpr(child);
+            });
+        };
+
+        let sawPartialExpr = false;
+        let sawNestedExpr = false;
+        for (let step = 0; step < 150 && !events.includes("end") && !(sawPartialExpr && sawNestedExpr);
+            ++step) {
+            const stack = debuggerInstance.currentStackTrace;
+            const tree = debuggerInstance.currentParseTree;
+            if (stack[0]?.name === "boolPri" && stack.some((frame) => {
+                return frame.name === "expr";
+            })) {
+                const expr = findRuleNode(tree, "expr");
+                if (findRuleNode(expr, "boolPri")) {
+                    sawPartialExpr = true;
+                }
+            }
+
+            if (stack.some((frame) => {
+                return frame.name === "expr";
+            }) && hasNestedExpr(tree)) {
+                sawNestedExpr = true;
+            }
+
+            if (!(sawPartialExpr && sawNestedExpr)) {
+                debuggerInstance.stepIn();
+                await settle();
+            }
+        }
+
+        expect(sawPartialExpr).toBe(true);
+        expect(sawNestedExpr).toBe(true);
     });
 
     it("Pauses the parser interpreter", async () => {

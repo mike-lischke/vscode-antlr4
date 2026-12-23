@@ -15,8 +15,9 @@ import type { IImprovement, IRange } from "../language-service/api/index.js";
 import { toVSCodeRange } from "./frontend-utilities.js";
 
 /**
- * Marks a navigated range with a bar in the gutter, places the cursor roughly in the middle of the block and keeps
- * the marker until the user navigates again, the improvement disappears or text in the range is edited.
+ * Marks a range navigated to from one of the extension views with a bar in the gutter, places the cursor roughly in
+ * the middle of the block and keeps the marker until the user navigates again from an extension view, the improvement
+ * disappears or text in the range is edited.
  */
 export class NavigationHighlighter implements Disposable {
     private readonly decorationType: TextEditorDecorationType;

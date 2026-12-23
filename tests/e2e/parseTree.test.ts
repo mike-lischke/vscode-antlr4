@@ -420,6 +420,75 @@ describe("antlr-ng parse tree view", () => {
         }
     });
 
+    it("reveals a distant grammar position when stepping", async () => {
+        const wrapperLine = 124;
+        const grammarPath = E2eUtils.createGrammarFile("StepRevealE2e", [
+            "grammar StepRevealE2e;",
+            "",
+            "start",
+            "    :",
+            ...Array.from({ length: 120 }, () => {
+                return "";
+            }),
+            "    wrapper EOF",
+            "    ;",
+            "",
+            "wrapper",
+            "    : ID",
+            "    ;",
+            "ID: [a-z]+;",
+            "WS: [ \\t\\r\\n]+ -> skip;",
+            "",
+        ]);
+        const document = await E2eUtils.openResource(vscode.Uri.file(grammarPath));
+        assert.strictEqual(document.languageId, "antlr");
+
+        const breakpoint = new vscode.SourceBreakpoint(new vscode.Location(document.uri, new vscode.Position(2, 0)));
+        vscode.debug.addBreakpoints([breakpoint]);
+        try {
+            api().setDebugInput("a", false);
+            const started = await vscode.debug.startDebugging(undefined, {
+                type: "antlr-debug",
+                request: "launch",
+                name: sessionName,
+                grammar: grammarPath,
+                startRule: "start",
+                printParseTree: false,
+                visualParseTree: true,
+            });
+            assert.strictEqual(started, true);
+
+            await E2eUtils.waitFor("debug stop at start", () => {
+                return vscode.debug.activeStackItem;
+            }, (item) => {
+                return "frameId" in item;
+            });
+
+            await vscode.commands.executeCommand("workbench.action.debug.stepInto");
+            const editor = await E2eUtils.waitFor("editor reveals distant rule", () => {
+                const candidate = vscode.window.visibleTextEditors.find((visible) => {
+                    return visible.document.uri.fsPath === grammarPath;
+                });
+
+                return candidate;
+            }, (visible) => {
+                return visible.visibleRanges.some((range) => {
+                    return range.start.line <= wrapperLine && range.end.line >= wrapperLine;
+                });
+            });
+            assert.strictEqual(editor.selection.active.line, wrapperLine);
+            assert.strictEqual(editor.selection.active.character, 4);
+        } finally {
+            vscode.debug.removeBreakpoints([breakpoint]);
+            const session = vscode.debug.activeDebugSession;
+            if (session) {
+                await vscode.debug.stopDebugging(session);
+            }
+
+            await E2eUtils.closeDocument(document);
+        }
+    });
+
     it("updates the existing parse tree webview when debugging again", async () => {
         const { grammarPath, document } = await openParseTreeGrammar();
         try {

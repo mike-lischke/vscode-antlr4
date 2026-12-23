@@ -9,7 +9,7 @@ import * as fs from "fs-extra";
 import {
     window, DiagnosticSeverity, ExtensionContext, workspace, languages, commands, debug, Diagnostic, TextDocument,
     TextDocumentChangeEvent, TextEditor, TextEditorEdit, TextEditorSelectionChangeEvent,
-    TextEditorSelectionChangeKind, TreeItem, ViewColumn, ConfigurationChangeEvent, Uri,
+    TreeItem, ViewColumn, ConfigurationChangeEvent, Uri,
 } from "vscode";
 import type { DebugConfiguration, WorkspaceFolder } from "vscode";
 
@@ -593,9 +593,6 @@ export class ExtensionHost {
                 this.atnGraphProvider.update(event.textEditor, false);
                 this.actionsProvider.update(event.textEditor);
                 this.precedenceAssistantProvider.updateForEditor(event.textEditor);
-                if (event.kind === TextEditorSelectionChangeKind.Command) {
-                    void this.highlightOutlineSelection(event);
-                }
             }
         }));
 
@@ -890,43 +887,6 @@ export class ExtensionHost {
         const improvements = this.dismissedImprovements.filter(Uri.parse(uri),
             await this.service.getImprovements(uri));
         this.navigationHighlighter.clearIfImprovementMissing(improvements);
-    }
-
-    /**
-     * Applies the navigation marker when the selection change was caused by activating an entry in the Outline view.
-     * The Outline view is a built-in view without a command hook, but it selects the range of the activated symbol.
-     *
-     * @param event The selection change event.
-     */
-    private async highlightOutlineSelection(event: TextEditorSelectionChangeEvent): Promise<void> {
-        if (event.selections.length !== 1) {
-            return;
-        }
-
-        const selection = event.selections[0];
-        const symbols = await this.service.getDocumentSymbols(event.textEditor.document.uri.toString());
-        const matchesSymbol = symbols.some((symbol) => {
-            if (!symbol.definition) {
-                return false;
-            }
-
-            const range = symbol.definition.range;
-            if (selection.start.line !== range.start.line
-                || selection.start.character !== range.start.character) {
-                return false;
-            }
-
-            return selection.isEmpty
-                || (selection.end.line === range.end.line && selection.end.character === range.end.character);
-        });
-        if (!matchesSymbol || !event.textEditor.selection.isEqual(selection)) {
-            return;
-        }
-
-        await this.navigationHighlighter.highlight(event.textEditor, {
-            start: { line: selection.start.line, character: selection.start.character },
-            end: { line: selection.end.line, character: selection.end.character },
-        });
     }
 
     private updateTreeProviders(document: TextDocument | undefined): void {
