@@ -138,11 +138,17 @@ export interface IDiagnosticEntry {
  * Contains a number of values for a lexer token. Used when constructing a token list and parse trees in the debugger.
  */
 export interface ILexerToken {
-    [key: string]: string | number | object;
+    [key: string]: string | number | boolean | object;
 
     text: string;
     type: number;
     name: string;
+
+    /** Literal name from the token vocabulary (empty when the token has no literal name). */
+    literalName: string;
+
+    /** True for tokens without a symbolic name, such as implicit literal tokens in parser rules. */
+    implicit: boolean;
     line: number;
 
     /** Offset in the line. */
@@ -183,6 +189,9 @@ export interface IParseTreeNode {
 
     /** Only valid for non-rule nodes. */
     symbol?: ILexerToken;
+
+    /** Only valid for terminal nodes: the node displays an implicit literal token with its literal text. */
+    implicit?: boolean;
 
     /** Only valid for error nodes: the message reported by the interpreter. */
     error?: string;

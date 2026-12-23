@@ -441,7 +441,7 @@ export class GrammarDebugger extends EventEmitter {
                 type: "error",
                 symbol,
                 id: this.computeHash(tree.symbol),
-                name: symbol ? symbol.name : "<no name>",
+                name: symbol ? this.tokenDisplayName(symbol) : "<no name>",
                 error: syntaxError?.msg,
                 children: [],
             };
@@ -453,7 +453,8 @@ export class GrammarDebugger extends EventEmitter {
                 type: "terminal",
                 symbol,
                 id: this.computeHash(token),
-                name: symbol ? symbol.name : "<no name>",
+                name: symbol ? this.tokenDisplayName(symbol) : "<no name>",
+                implicit: symbol?.implicit ?? false,
                 children: [],
             };
         }
@@ -494,15 +495,36 @@ export class GrammarDebugger extends EventEmitter {
         return hash;
     }
 
+    private tokenDisplayName(symbol: ILexerToken): string {
+        if (symbol.implicit && symbol.literalName.length > 0) {
+            const literal = symbol.literalName;
+            const first = literal[0];
+            const last = literal[literal.length - 1];
+            if (literal.length >= 2
+                && ((first === "'" && last === "'") || (first === "\"" && last === "\""))) {
+                return literal.slice(1, -1);
+            }
+
+            return literal;
+        }
+
+        return symbol.name;
+    }
+
     private convertToken(token: Token | null | undefined): ILexerToken | undefined {
         if (!token) {
             return;
         }
 
+        const symbolicName = this.lexer.vocabulary.getSymbolicName(token.type);
+        const literalName = this.lexer.vocabulary.getLiteralName(token.type) ?? "";
+
         return {
             text: token.text ?? "",
             type: token.type,
-            name: this.tokenTypeName(token),
+            name: symbolicName ?? `T__${token.type}`,
+            literalName,
+            implicit: symbolicName === null || symbolicName.length === 0,
             line: token.line,
             offset: token.column,
             channel: token.channel,

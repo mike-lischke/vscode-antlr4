@@ -12,6 +12,7 @@ import { ParseTreeLayout } from "./ParseTreeLayout.js";
 export interface IParseTreeRendererData {
     parseTreeData?: IParseTreeNode | null;
     selectedNodeId?: number | null;
+    hiddenTokenNames?: string;
 }
 
 export interface IParseTreeBounds {
@@ -46,6 +47,7 @@ export class ParseTreeRenderer {
     private visibleRoot?: IVisibleParseTreeNode;
     private layout?: IParseTreeLayoutResult;
     private errorNodes: IParseTreeErrorNode[] = [];
+    private hiddenTokenPattern?: RegExp;
     private readonly collapsedIds = new Set<number>();
     private selectedKey?: string;
     private clustered = true;
@@ -136,6 +138,18 @@ export class ParseTreeRenderer {
         return connectorY !== undefined ? `${curve} L ${x2} ${y2}` : curve;
     }
 
+    private static compileHiddenTokenPattern(pattern: string): RegExp | undefined {
+        if (pattern.length === 0) {
+            return undefined;
+        }
+
+        try {
+            return new RegExp(pattern);
+        } catch {
+            return undefined;
+        }
+    }
+
     /**
      * Loads a new parse tree and updates the header, sidebar and canvas.
      *
@@ -144,6 +158,9 @@ export class ParseTreeRenderer {
     public loadNewTree(data: IParseTreeRendererData): void {
         const hadTree = this.treeRoot !== undefined;
         this.treeRoot = data.parseTreeData ?? undefined;
+        if (data.hiddenTokenNames !== undefined) {
+            this.hiddenTokenPattern = ParseTreeRenderer.compileHiddenTokenPattern(data.hiddenTokenNames);
+        }
         const ruleName = this.treeRoot?.name ?? "";
         const ruleLabel = document.getElementById("headerRuleLabel");
         if (ruleLabel) {
@@ -221,6 +238,7 @@ export class ParseTreeRenderer {
         document.getElementById("clusteredButton")?.addEventListener("click", () => {
             this.setClustered(true);
         });
+
         document.getElementById("unclusteredButton")?.addEventListener("click", () => {
             this.setClustered(false);
         });
@@ -264,7 +282,7 @@ export class ParseTreeRenderer {
     }
 
     private get allNodesCollapsed(): boolean {
-        const collapsibleIds = ParseTreeLayout.collectCollapsibleIds(this.treeRoot);
+        const collapsibleIds = ParseTreeLayout.collectCollapsibleIds(this.treeRoot, this.hiddenTokenPattern);
 
         return collapsibleIds.length > 0 && collapsibleIds.every((id) => {
             return this.collapsedIds.has(id);
@@ -303,7 +321,7 @@ export class ParseTreeRenderer {
 
     private collapseAll(): void {
         this.collapsedIds.clear();
-        for (const id of ParseTreeLayout.collectCollapsibleIds(this.treeRoot)) {
+        for (const id of ParseTreeLayout.collectCollapsibleIds(this.treeRoot, this.hiddenTokenPattern)) {
             this.collapsedIds.add(id);
         }
 
@@ -350,7 +368,8 @@ export class ParseTreeRenderer {
     }
 
     private renderTree(fit: boolean): void {
-        this.visibleRoot = ParseTreeLayout.buildVisibleTree(this.treeRoot, this.collapsedIds, this.chainsCollapsed);
+        this.visibleRoot = ParseTreeLayout.buildVisibleTree(this.treeRoot, this.collapsedIds, this.chainsCollapsed,
+            this.hiddenTokenPattern);
         this.updateToggleAllButton();
         this.nodeMap.clear();
 
@@ -680,7 +699,7 @@ export class ParseTreeRenderer {
         cursor += name.getComputedTextLength();
 
         const symbol = node.source.symbol;
-        if (!isError && symbol && symbol.tokenIndex >= 0) {
+        if (!isError && node.source.implicit !== true && symbol && symbol.tokenIndex >= 0) {
             cursor += 5;
             const index = this.createSvgElement("text");
             index.setAttribute("class", "parse-tree-index");
@@ -1072,12 +1091,27 @@ export class ParseTreeRenderer {
             this.renderTree(false);
         }
 
-        const node = this.nodeMap.get(key);
+        let selectedKey = key;
+        let node = this.nodeMap.get(selectedKey);
+        if (!node && this.treeRoot) {
+            const path = this.findPath(this.treeRoot, key);
+            if (path) {
+                for (let i = path.length - 2; i >= 0; --i) {
+                    const ancestorKey = String(path[i].id);
+                    const ancestor = this.nodeMap.get(ancestorKey);
+                    if (ancestor) {
+                        selectedKey = ancestorKey;
+                        node = ancestor;
+                        break;
+                    }
+                }
+            }
+        }
         if (!node) {
             return;
         }
 
-        this.selectedKey = key;
+        this.selectedKey = selectedKey;
         this.updateSelection();
         this.updateInspector();
         this.centerNode(node);

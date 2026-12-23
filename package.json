@@ -150,6 +150,11 @@
                     "default": "",
                     "description": "Default export target folder for parse tree SVG files"
                 },
+                "antlr4.parse-tree.hiddenTokenNames": {
+                    "type": "string",
+                    "default": "",
+                    "description": "Regular expression matched against token names, literal names and token text to hide matching terminal nodes in the parse tree"
+                },
                 "antlr4.format": {
                     "type": "object",
                     "default": {

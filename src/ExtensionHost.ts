@@ -623,6 +623,13 @@ export class ExtensionHost {
                 || event.affectsConfiguration("antlr4.leftRecursionPredicatesCodeLens")) {
                 this.codeLensProvider.refresh();
             }
+
+            if (event.affectsConfiguration("antlr4.parse-tree.hiddenTokenNames")) {
+                const uri = this.parseTreeProvider.sessionGrammar;
+                if (uri && this.parseTreeProvider.hasOpenParseTree) {
+                    this.parseTreeProvider.refresh(uri);
+                }
+            }
         }));
     }
 

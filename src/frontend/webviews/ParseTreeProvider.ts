@@ -155,6 +155,7 @@ export class ParseTreeProvider extends WebviewProvider implements IDebuggerConsu
             webview);
         const graphLibPath = FrontendUtils.getNodeModulesPath(webview, "d3/dist/d3.js", this.context);
         const nonce = this.generateNonce();
+        const hiddenTokenNames = this.hiddenTokenNames();
 
         const html = this.fillHtmlTemplate(parseTreeTemplate, {
             contentSecurityPolicy: this.generateContentSecurityPolicy(webview, nonce),
@@ -167,6 +168,7 @@ export class ParseTreeProvider extends WebviewProvider implements IDebuggerConsu
             grammarName: this.escapeHtml(baseName),
             ruleName: this.escapeHtml(ruleName),
             baseName: this.escapeHtml(baseName),
+            hiddenTokenNames: this.serializeForScript(hiddenTokenNames),
             parseTreeData: this.serializeForScript(graph),
             selectedNodeId: this.serializeForScript(this.selectedNodeId),
         });
@@ -192,6 +194,7 @@ export class ParseTreeProvider extends WebviewProvider implements IDebuggerConsu
             command: "updateParseTreeData",
             treeData: graph,
             selectedNodeId: this.selectedNodeId,
+            hiddenTokenNames: this.hiddenTokenNames(),
         });
 
         return true;
@@ -226,6 +229,10 @@ export class ParseTreeProvider extends WebviewProvider implements IDebuggerConsu
                 nodeId: this.selectedNodeId,
             });
         }
+    }
+
+    private hiddenTokenNames(): string {
+        return workspace.getConfiguration("antlr4.parse-tree").get<string>("hiddenTokenNames") ?? "";
     }
 
     private findRuleForNode(nodeId: number): IParseTreeNode | undefined {

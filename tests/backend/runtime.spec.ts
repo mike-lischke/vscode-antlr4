@@ -23,6 +23,7 @@ describe("Runtime interpreters", () => {
     const stepping2File = "tests/backend/test-data/stepping2.g4";
     const importedMainFile = "tests/backend/test-data/importedMain.g4";
     const importedBaseFile = "tests/backend/test-data/importedBase.g4";
+    const implicitTokensFile = "tests/backend/test-data/implicitTokens.g4";
     const lexerPredicateFile = "tests/backend/test-data/lexerPredicate.g4";
     const actionFile = "tests/backend/test-data/actions.js";
 
@@ -41,6 +42,7 @@ describe("Runtime interpreters", () => {
         await backend.generate(steppingFile, { outputDir, language: "CSharp" });
         await backend.generate(stepping2File, { outputDir, language: "CSharp" });
         await backend.generate(importedMainFile, { outputDir, language: "CSharp" });
+        await backend.generate(implicitTokensFile, { outputDir, language: "CSharp" });
         await backend.generate(lexerPredicateFile, { outputDir, language: "CSharp" });
     }, 30000);
 
@@ -53,6 +55,7 @@ describe("Runtime interpreters", () => {
         backend.releaseGrammar(stepping2File);
         backend.releaseGrammar(importedMainFile);
         backend.releaseGrammar(importedBaseFile);
+        backend.releaseGrammar(implicitTokensFile);
         backend.releaseGrammar(lexerPredicateFile);
         fs.rmSync(outputDir, { recursive: true, force: true });
     });
@@ -859,6 +862,39 @@ describe("Runtime interpreters", () => {
         expect(errors[0].ruleName).toBe("plusLoop");
         expect(errors[0].node.symbol?.text).toBe("<missing DIGITS>");
         expect(errors[0].node.error).toBe("missing DIGITS at '<EOF>'");
+    });
+
+    it("Displays implicit literal tokens with their literal text", async () => {
+        const debuggerInstance = backend.createDebugger(implicitTokensFile, "", outputDir);
+        expect(debuggerInstance).toBeDefined();
+        if (!debuggerInstance) {
+            return;
+        }
+
+        debuggerInstance.start(debuggerInstance.ruleIndexFromName("start"), "(a)", false);
+        await settle();
+        const tree = debuggerInstance.currentParseTree;
+        expect(tree).toBeDefined();
+        if (!tree) {
+            return;
+        }
+
+        const openToken = tree.children[0];
+        expect(openToken.type).toBe("terminal");
+        expect(openToken.name).toBe("(");
+        expect(openToken.implicit).toBe(true);
+        expect(openToken.symbol?.name).toMatch(/^T__\d+$/);
+        expect(openToken.symbol?.literalName).toBe("'('");
+        expect(openToken.symbol?.implicit).toBe(true);
+
+        const visible = ParseTreeLayout.buildVisibleTree(tree, new Set(), false);
+        expect(visible?.children[0].label).toBe("(");
+        expect(visible?.children[0].value).toBe("");
+
+        const filtered = ParseTreeLayout.buildVisibleTree(tree, new Set(), false, /^T__\d+$/);
+        expect(filtered?.children.map((child) => {
+            return child.label;
+        })).toEqual(["value"]);
     });
 
     it("Creates a debugger for a lexer grammar", async () => {

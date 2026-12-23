@@ -26,7 +26,8 @@ const makeRule = (id: number, name: string, children: IParseTreeNode[], start = 
     };
 };
 
-const makeTerminal = (id: number, name: string, text: string, tokenIndex: number): IParseTreeNode => {
+const makeTerminal = (id: number, name: string, text: string, tokenIndex: number, literalName = "",
+    implicit = false, symbolName = name): IParseTreeNode => {
     return {
         type: "terminal",
         id,
@@ -34,7 +35,9 @@ const makeTerminal = (id: number, name: string, text: string, tokenIndex: number
         symbol: {
             text,
             type: 1,
-            name,
+            name: symbolName,
+            literalName,
+            implicit,
             line: 1,
             offset: 0,
             channel: 0,
@@ -42,6 +45,7 @@ const makeTerminal = (id: number, name: string, text: string, tokenIndex: number
             startIndex: tokenIndex,
             stopIndex: tokenIndex,
         },
+        implicit,
         children: [],
     };
 };
@@ -55,6 +59,8 @@ const makeError = (id: number, name: string, text: string, message: string): IPa
             text,
             type: 1,
             name,
+            literalName: "",
+            implicit: false,
             line: 1,
             offset: 0,
             channel: 0,
@@ -404,5 +410,45 @@ describe("ParseTreeLayout", () => {
         expect(errors[0].ruleName).toBe("query");
         expect(errors[0].node.name).toBe("SEMICOLON_SYMBOL");
         expect(errors[0].node.error).toBe("missing SEMICOLON_SYMBOL at '<EOF>'");
+    });
+
+    it("hides terminal nodes matched by the token filter while keeping error nodes", () => {
+        const tree = buildSampleTree();
+        const visible = ParseTreeLayout.buildVisibleTree(tree, new Set(), false, /^SELECT_SYMBOL$/);
+        expect(ParseTreeLayout.collectNodes(visible!).map((node) => {
+            return node.label;
+        })).toEqual([
+            "queries", "query", "simpleStatement", "selectStatement", "querySpecification", "FROM_SYMBOL",
+            "SEMICOLON_SYMBOL",
+        ]);
+
+        const allHidden = ParseTreeLayout.buildVisibleTree(tree, new Set(), false, /.*/);
+        expect(ParseTreeLayout.collectNodes(allHidden!).map((node) => {
+            return node.label;
+        })).toEqual([
+            "queries", "query", "simpleStatement", "selectStatement", "querySpecification", "SEMICOLON_SYMBOL",
+        ]);
+    });
+
+    it("matches token filters against symbolic names, literal names and token text", () => {
+        const tree = makeRule(1, "root", [
+            makeTerminal(2, "(", "(", 0, "'('", true, "T__0"),
+        ], 0, 0);
+
+        for (const pattern of [/^T__0$/, /^'\('$/, /^\($/]) {
+            const visible = ParseTreeLayout.buildVisibleTree(tree, new Set(), false, pattern)!;
+            expect(visible.children).toEqual([]);
+            expect(visible.hasChildren).toBe(false);
+            expect(visible.collapsible).toBe(false);
+        }
+    });
+
+    it("uses literal text for implicit terminals without a duplicate value line", () => {
+        const tree = makeRule(1, "root", [
+            makeTerminal(2, "(", "(", 0, "'('", true, "T__0"),
+        ], 0, 0);
+        const visible = ParseTreeLayout.buildVisibleTree(tree, new Set(), false)!;
+        expect(visible.children[0].label).toBe("(");
+        expect(visible.children[0].value).toBe("");
     });
 });

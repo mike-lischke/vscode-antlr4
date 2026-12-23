@@ -40,11 +40,13 @@ export interface IDefinition {
  * Contains a number of values for a lexer token. Used when constructing a token list and parse trees in the debugger.
  */
 export interface ILexerToken {
-    [key: string]: string | number | object;
+    [key: string]: string | number | boolean | object;
 
     text: string;
     type: number;
     name: string;
+    literalName: string;
+    implicit: boolean;
     line: number;
     offset: number; // Offset in the line.
     channel: number;
@@ -78,6 +80,7 @@ export interface IParseTreeNode {
     range?: IIndexRange; // ditto
 
     symbol?: ILexerToken; // Only valid for non-rule nodes.
+    implicit?: boolean; // Only valid for terminal nodes: displays an implicit literal token.
     error?: string; // Only valid for error nodes: the message reported by the interpreter.
 
     children: IParseTreeNode[]; // Available for all node types, but empty for non-rule types.

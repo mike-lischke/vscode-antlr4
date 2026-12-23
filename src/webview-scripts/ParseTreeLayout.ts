@@ -84,37 +84,40 @@ export class ParseTreeLayout {
      * @param root The parse tree root.
      * @param collapsedIds Ids of the parse tree nodes whose children are hidden.
      * @param collapseChains Whether unary rule chains should be collapsed.
+     * @param hiddenTokenPattern Pattern for terminal nodes which are omitted from the visible tree.
      *
      * @returns The root of the visible tree, or undefined when no parse tree is available.
      */
     public static buildVisibleTree(root: IParseTreeNode | undefined, collapsedIds: ReadonlySet<number>,
-        collapseChains: boolean): IVisibleParseTreeNode | undefined {
+        collapseChains: boolean, hiddenTokenPattern?: RegExp): IVisibleParseTreeNode | undefined {
         if (!root) {
             return undefined;
         }
 
-        return ParseTreeLayout.buildNode(root, undefined, collapsedIds, collapseChains);
+        return ParseTreeLayout.buildNode(root, undefined, collapsedIds, collapseChains, hiddenTokenPattern);
     }
 
     /**
      * Collects the ids of all rule nodes that have children and can therefore be collapsed.
      *
      * @param root The parse tree root.
+     * @param hiddenTokenPattern Pattern for terminal nodes which are omitted from the visible tree.
      *
      * @returns The ids of all collapsible rule nodes in pre-order.
      */
-    public static collectCollapsibleIds(root: IParseTreeNode | undefined): number[] {
+    public static collectCollapsibleIds(root: IParseTreeNode | undefined, hiddenTokenPattern?: RegExp): number[] {
         if (!root) {
             return [];
         }
 
         const result: number[] = [];
         const visit = (node: IParseTreeNode): void => {
-            if (node.type === "rule" && node.children.length > 0) {
+            const children = ParseTreeLayout.filteredChildren(node, hiddenTokenPattern);
+            if (node.type === "rule" && children.length > 0) {
                 result.push(node.id);
             }
 
-            for (const child of node.children) {
+            for (const child of children) {
                 visit(child);
             }
         };
@@ -296,14 +299,39 @@ export class ParseTreeLayout {
         return result;
     }
 
+    private static filteredChildren(node: IParseTreeNode, hiddenTokenPattern?: RegExp): IParseTreeNode[] {
+        if (!hiddenTokenPattern || node.type !== "rule") {
+            return node.children;
+        }
+
+        return node.children.filter((child) => {
+            if (child.type !== "terminal") {
+                return true;
+            }
+
+            const candidates = [child.name];
+            if (child.symbol) {
+                candidates.push(child.symbol.name, child.symbol.literalName, child.symbol.text);
+            }
+
+            return !candidates.some((candidate) => {
+                return candidate.length > 0 && hiddenTokenPattern.test(candidate);
+            });
+        });
+    }
+
     private static buildNode(node: IParseTreeNode, parent: IVisibleParseTreeNode | undefined,
-        collapsedIds: ReadonlySet<number>, collapseChains: boolean): IVisibleParseTreeNode {
-        if (collapseChains && node.type === "rule" && !collapsedIds.has(node.id) && node.children.length === 1) {
+        collapsedIds: ReadonlySet<number>, collapseChains: boolean,
+        hiddenTokenPattern?: RegExp): IVisibleParseTreeNode {
+        const children = ParseTreeLayout.filteredChildren(node, hiddenTokenPattern);
+        if (collapseChains && node.type === "rule" && !collapsedIds.has(node.id) && children.length === 1) {
             const chain: IParseTreeNode[] = [];
             let current = node;
-            while (current.type === "rule" && !collapsedIds.has(current.id) && current.children.length === 1) {
+            let currentChildren = children;
+            while (current.type === "rule" && !collapsedIds.has(current.id) && currentChildren.length === 1) {
                 chain.push(current);
-                current = current.children[0];
+                current = currentChildren[0];
+                currentChildren = ParseTreeLayout.filteredChildren(current, hiddenTokenPattern);
             }
 
             if (chain.length >= 2) {
@@ -335,22 +363,24 @@ export class ParseTreeLayout {
                     footprintWidth: 0,
                     bottomOverflow: 0,
                 };
-                visible.children.push(ParseTreeLayout.buildNode(current, visible, collapsedIds, collapseChains));
+                visible.children.push(ParseTreeLayout.buildNode(current, visible, collapsedIds, collapseChains,
+                    hiddenTokenPattern));
 
                 return visible;
             }
         }
 
         const isRule = node.type === "rule";
-        const hasChildren = isRule && node.children.length > 0;
+        const hasChildren = isRule && children.length > 0;
         const collapsed = hasChildren && collapsedIds.has(node.id);
+        const isImplicitTerminal = node.type === "terminal" && node.implicit === true;
         const visible: IVisibleParseTreeNode = {
             key: String(node.id),
             kind: node.type,
             source: node,
             label: node.name,
             range: ParseTreeLayout.formatRange(node),
-            value: isRule ? "" : node.symbol?.text ?? "",
+            value: isRule || isImplicitTerminal ? "" : node.symbol?.text ?? "",
             connectorY: undefined,
             errorMessage: node.type === "error" ? node.error ?? node.symbol?.text ?? "" : undefined,
             collapsed,
@@ -370,8 +400,9 @@ export class ParseTreeLayout {
         };
 
         if (isRule && !collapsed) {
-            for (const child of node.children) {
-                visible.children.push(ParseTreeLayout.buildNode(child, visible, collapsedIds, collapseChains));
+            for (const child of children) {
+                visible.children.push(ParseTreeLayout.buildNode(child, visible, collapsedIds, collapseChains,
+                    hiddenTokenPattern));
             }
         }
 

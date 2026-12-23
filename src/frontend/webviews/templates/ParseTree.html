@@ -151,6 +151,7 @@
                     parseTreeRenderer.loadNewTree({
                         parseTreeData: event.data.treeData,
                         selectedNodeId: event.data.selectedNodeId,
+                        hiddenTokenNames: event.data.hiddenTokenNames,
                     });
                     break;
                 }
@@ -175,6 +176,7 @@
             parseTreeRenderer.loadNewTree({
                 parseTreeData: __parseTreeData__,
                 selectedNodeId: __selectedNodeId__,
+                hiddenTokenNames: __hiddenTokenNames__,
             });
             vscode.postMessage({ command: "parseTreeReady" });
         };
