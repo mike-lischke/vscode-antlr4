@@ -172,11 +172,15 @@ describe("antlr-ng parse tree view", () => {
             }).length, 0);
 
             const html = await waitForParseTreeHtml();
-            assert.ok(html.includes(`>${grammarName}.g4<`));
+            assert.ok(!html.includes("headerRulePill"));
+            assert.ok(!html.includes(`>${grammarName}.g4<`));
             assert.ok(html.includes(`id="clusteredButton"`));
             assert.ok(html.includes(`id="unclusteredButton"`));
             assert.ok(html.includes(`id="toggleChainsButton"`));
             assert.ok(html.includes(`id="toggleAllButton"`));
+            assert.ok(html.includes(`id="zoomOutButton"`));
+            assert.ok(html.includes(`id="zoomInButton"`));
+            assert.ok(html.includes(`id="zoomLevelLabel"`));
             assert.ok(html.includes(`id="parseTreeLoading"`));
             assert.ok(html.includes(`id="jumpErrorButton"`));
             assert.ok(html.includes(`id="parseTreeErrorSection"`));

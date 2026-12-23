@@ -829,6 +829,56 @@ body.graphExport .workspace {
     background: #93000A;
 }
 
+.parseTreeZoomControls {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex: 0 0 auto;
+    height: 28px;
+    box-sizing: border-box;
+    padding: 2px;
+    border: 1px solid var(--vscode-panel-border, #555);
+    border-radius: 4px;
+    background: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
+}
+
+.parseTreeZoomControls button {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    background: transparent;
+    color: var(--vscode-foreground);
+    font: inherit;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.parseTreeZoomControls button:hover:not(:disabled) {
+    border-color: var(--vscode-panel-border, #555);
+    background: var(--vscode-toolbar-hoverBackground, #3f3f3f);
+}
+
+.parseTreeZoomControls button:focus-visible {
+    outline: 1px solid var(--vscode-focusBorder, #007ACC);
+    outline-offset: 1px;
+}
+
+.parseTreeZoomControls button:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.parseTreeZoomValue {
+    min-width: 38px;
+    color: var(--vscode-foreground);
+    font-family: var(--vscode-editor-font-family, monospace);
+    font-size: 11px;
+    text-align: center;
+}
+
 .parseTreeLayoutSwitch {
     display: inline-flex;
     align-items: center;

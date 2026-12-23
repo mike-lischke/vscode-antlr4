@@ -24,8 +24,12 @@
                 <span class="headerStatusDot" aria-hidden="true"></span>
                 <span>PARSE TREE</span>
             </span>
-            <span class="headerGrammar">__grammarName__</span>
             <span class="headerDivider" aria-hidden="true"></span>
+            <div class="parseTreeZoomControls" role="group" aria-label="Zoom">
+                <button id="zoomOutButton" type="button" title="Zoom out" aria-label="Zoom out">−</button>
+                <span id="zoomLevelLabel" class="parseTreeZoomValue" aria-live="polite">100%</span>
+                <button id="zoomInButton" type="button" title="Zoom in" aria-label="Zoom in">+</button>
+            </div>
             <button class="headerButton" type="button" data-name="__baseName__"
                 onClick="graphExport.exportToSVG('parse-tree', this.dataset.name, parseTreeRenderer.createExportSVG());"
                 title="Save this diagram to an SVG file">
@@ -72,12 +76,6 @@
                 </svg>
                 <span id="jumpErrorLabel">0 Errors</span>
             </button>
-            <div class="headerRulePill">
-                <svg class="headerRuleIcon" viewBox="0 0 16 16" aria-hidden="true">
-                    <path d="M2.5 3.5h4m3 0h4M4.5 3.5v4m0 0h-2m2 0h2m4-4v4m0 0h-2m2 0h2M4.5 11.5h7" />
-                </svg>
-                <label id="headerRuleLabel" class="ruleLabel">__ruleName__</label>
-            </div>
             <button id="toggleInspectorButton" class="inspectorToggleButton" type="button"
                 aria-label="Toggle inspector panel" aria-expanded="true" title="Toggle inspector panel">
                 <span class="panelIcon" aria-hidden="true"></span>

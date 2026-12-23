@@ -147,7 +147,6 @@ export class ParseTreeProvider extends WebviewProvider implements IDebuggerConsu
     public override generateContent(webview: Webview, uri: Uri, _options: IWebviewShowOptions): string {
         const graph = this.debugger.currentParseTree;
         const baseName = basename(uri.fsPath);
-        const ruleName = graph?.name ?? "";
         const basePath = FrontendUtils.getOutPath("", this.context, webview) + "/";
 
         const rendererScriptPath = FrontendUtils.getOutPath("webview-scripts/ParseTreeRenderer.mjs", this.context,
@@ -166,8 +165,6 @@ export class ParseTreeProvider extends WebviewProvider implements IDebuggerConsu
             graphLibPath,
             rendererScriptPath,
             exportScriptPath,
-            grammarName: this.escapeHtml(baseName),
-            ruleName: this.escapeHtml(ruleName),
             baseName: this.escapeHtml(baseName),
             hiddenTokenNames: this.serializeForScript(hiddenTokenNames),
             layout: this.serializeForScript(this.layoutMode()),

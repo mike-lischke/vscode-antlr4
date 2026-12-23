@@ -34,6 +34,8 @@ export interface IParseTreeTransform {
 export class ParseTreeRenderer {
     private static readonly parseTreePadding = 40;
     private static readonly minParseTreeScale = 0.01;
+    private static readonly maxParseTreeScale = 3;
+    private static readonly zoomFactor = 1.25;
     private static readonly svgNamespace = "http://www.w3.org/2000/svg";
 
     private width = 1000;
@@ -81,9 +83,10 @@ export class ParseTreeRenderer {
         this.nodesGroup = this.topGroup.append<SVGGElement>("g").classed("parse-tree-nodes", true);
 
         this.zoom = d3.zoom<SVGSVGElement, unknown>()
-            .scaleExtent([ParseTreeRenderer.minParseTreeScale, 3])
+            .scaleExtent([ParseTreeRenderer.minParseTreeScale, ParseTreeRenderer.maxParseTreeScale])
             .on("zoom", (event: d3.D3ZoomEvent<SVGSVGElement, unknown>) => {
                 this.topGroup.attr("transform", event.transform.toString());
+                this.updateZoomStatus(event.transform.k);
             });
         this.svg.call(this.zoom).on("dblclick.zoom", null);
 
@@ -112,6 +115,33 @@ export class ParseTreeRenderer {
         return {
             x: (viewWidth - width * scale) / 2 - bounds.minX * scale,
             y: (viewHeight - height * scale) / 2 - bounds.minY * scale,
+            k: scale,
+        };
+    }
+
+    /**
+     * Computes a zoomed transform that keeps the given viewport center fixed.
+     *
+     * @param transform The current transform.
+     * @param factor The scale multiplier.
+     * @param centerX The viewport center X coordinate.
+     * @param centerY The viewport center Y coordinate.
+     *
+     * @returns The zoomed transform.
+     */
+    public static computeZoomTransform(transform: IParseTreeTransform, factor: number,
+        centerX: number, centerY: number): IParseTreeTransform {
+        const scale = Math.max(ParseTreeRenderer.minParseTreeScale,
+            Math.min(ParseTreeRenderer.maxParseTreeScale, transform.k * factor));
+        if (scale === transform.k) {
+            return transform;
+        }
+
+        const ratio = scale / transform.k;
+
+        return {
+            x: centerX - (centerX - transform.x) * ratio,
+            y: centerY - (centerY - transform.y) * ratio,
             k: scale,
         };
     }
@@ -167,12 +197,6 @@ export class ParseTreeRenderer {
             this.clustered = data.layout === ParseTreeLayoutMode.Clustered;
             this.updateLayoutSwitch();
         }
-        const ruleName = this.treeRoot?.name ?? "";
-        const ruleLabel = document.getElementById("headerRuleLabel");
-        if (ruleLabel) {
-            ruleLabel.textContent = ruleName.length > 0 ? ruleName : "—";
-        }
-
         this.errorNodes = ParseTreeLayout.findErrorNodes(this.treeRoot);
         this.updateErrorSummary();
         this.renderTree(!hadTree);
@@ -269,6 +293,14 @@ export class ParseTreeRenderer {
             this.resetTransformation();
         });
 
+        document.getElementById("zoomOutButton")?.addEventListener("click", () => {
+            this.zoomBy(1 / ParseTreeRenderer.zoomFactor);
+        });
+        document.getElementById("zoomInButton")?.addEventListener("click", () => {
+            this.zoomBy(ParseTreeRenderer.zoomFactor);
+        });
+        this.updateZoomStatus(1);
+
         document.getElementById("toggleAllButton")?.addEventListener("click", () => {
             this.toggleAllNodes();
         });
@@ -285,6 +317,40 @@ export class ParseTreeRenderer {
             toggleButton.classList.toggle("collapsed", collapsed);
             toggleButton.setAttribute("aria-expanded", String(!collapsed));
         });
+    }
+
+    private zoomBy(factor: number): void {
+        const svgElement = this.svg.node();
+        if (!svgElement) {
+            return;
+        }
+
+        const transform = d3.zoomTransform(svgElement);
+        const width = svgElement.clientWidth > 0 ? svgElement.clientWidth : this.width;
+        const height = svgElement.clientHeight > 0 ? svgElement.clientHeight : this.height;
+        const next = ParseTreeRenderer.computeZoomTransform(transform, factor, width / 2, height / 2);
+        if (next.k === transform.k) {
+            return;
+        }
+
+        this.zoom.transform(this.svg, d3.zoomIdentity.translate(next.x, next.y).scale(next.k));
+    }
+
+    private updateZoomStatus(scale: number): void {
+        const zoomLabel = document.getElementById("zoomLevelLabel");
+        if (zoomLabel) {
+            zoomLabel.textContent = `${Math.round(scale * 100)}%`;
+        }
+
+        const zoomOutButton = document.getElementById("zoomOutButton");
+        if (zoomOutButton instanceof HTMLButtonElement) {
+            zoomOutButton.disabled = scale <= ParseTreeRenderer.minParseTreeScale;
+        }
+
+        const zoomInButton = document.getElementById("zoomInButton");
+        if (zoomInButton instanceof HTMLButtonElement) {
+            zoomInButton.disabled = scale >= ParseTreeRenderer.maxParseTreeScale;
+        }
     }
 
     private get allNodesCollapsed(): boolean {

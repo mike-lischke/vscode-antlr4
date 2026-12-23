@@ -110,6 +110,24 @@ describe("ParseTreeRenderer", () => {
         expect(transform.x).toBeCloseTo((800 - 75) / 2);
         expect(transform.y).toBeCloseTo((600 - 75) / 2);
     });
+
+    it("zooms around the viewport center and clamps the scale", () => {
+        const current = { x: 100, y: 50, k: 1 };
+        const zoomed = ParseTreeRenderer.computeZoomTransform(current, 1.25, 400, 300);
+        expect(zoomed.k).toBeCloseTo(1.25);
+        expect(zoomed.x).toBeCloseTo(25);
+        expect(zoomed.y).toBeCloseTo(-12.5);
+
+        const maxed = ParseTreeRenderer.computeZoomTransform({ x: 0, y: 0, k: 2.5 }, 2, 400, 300);
+        expect(maxed.k).toBe(3);
+        const aboveMax = ParseTreeRenderer.computeZoomTransform({ x: 0, y: 0, k: 3 }, 1.25, 400, 300);
+        expect(aboveMax).toEqual({ x: 0, y: 0, k: 3 });
+
+        const minned = ParseTreeRenderer.computeZoomTransform({ x: 0, y: 0, k: 0.02 }, 0.1, 400, 300);
+        expect(minned.k).toBe(0.01);
+        const belowMin = ParseTreeRenderer.computeZoomTransform({ x: 0, y: 0, k: 0.01 }, 0.5, 400, 300);
+        expect(belowMin).toEqual({ x: 0, y: 0, k: 0.01 });
+    });
 });
 
 describe("ParseTreeLayout", () => {
