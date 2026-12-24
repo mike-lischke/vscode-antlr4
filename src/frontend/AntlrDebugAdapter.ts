@@ -781,9 +781,10 @@ export class AntlrDebugAdapter extends DebugSession {
 
         const grammarUri = Uri.file(grammar);
         if (!this.parseTreeProvider.hasOpenParseTreeFor(grammarUri)) {
+            // Keep focus on the debug view, otherwise the active stack frame is lost when the parse tree opens.
             this.parseTreeProvider.showWebview(grammarUri, {
                 title: "Parse Tree: " + path.basename(grammar),
-            });
+            }, true);
         }
     }
 
