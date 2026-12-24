@@ -249,7 +249,9 @@ svg.railroad-diagram g[data-rrd-node]:focus {
 }
 
 svg.railroad-diagram g.non-terminal[data-rrd-node]:hover rect,
-svg.railroad-diagram g.non-terminal[data-rrd-node]:focus-visible rect {
+svg.railroad-diagram g.non-terminal[data-rrd-node]:focus-visible rect,
+svg.railroad-diagram g.terminal[data-rrd-node]:hover rect,
+svg.railroad-diagram g.terminal[data-rrd-node]:focus-visible rect {
     stroke: var(--vscode-focusBorder, #FFE59D);
     stroke-width: 1;
 }

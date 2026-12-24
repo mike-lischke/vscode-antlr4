@@ -702,6 +702,27 @@ export class SourceContext implements ISourceContext {
     }
 
     /**
+     * Finds the railroad diagram model for the given rule in this context.
+     *
+     * @param ruleName The name of the rule for which to return the model.
+     * @param strip A string representing a regular expression to strip parts of rule names in the diagram.
+     * @param wrapAfter The number of characters after sequences are wrapped (if > 0).
+     *
+     * @returns the railroad diagram model and a flag indicating if the diagram contains wrapped content, or
+     *          undefined when the rule is not defined in this context.
+     */
+    public findRRDScript(ruleName: string, strip: RegExp, wrapAfter: number):
+    [IRRDDiagramNode, boolean] | undefined {
+        if (!this.tree) {
+            return undefined;
+        }
+
+        const [diagram, wrapped, found] = this.svgGenerator.generate(this.tree, ruleName, strip, wrapAfter);
+
+        return found ? [diagram, wrapped] : undefined;
+    }
+
+    /**
      * @returns the railroad diagram model and a flag indicating if the diagram contains wrapped content.
      *
      * @param ruleName The name of the rule for which to return the model.
@@ -709,12 +730,7 @@ export class SourceContext implements ISourceContext {
      * @param wrapAfter The number of characters after sequences are wrapped (if > 0).
      */
     public getRRDScript(ruleName: string, strip: RegExp, wrapAfter: number): [IRRDDiagramNode, boolean] {
-        let result: [IRRDDiagramNode, boolean] | undefined;
-        if (this.tree) {
-            result = this.svgGenerator.generate(this.tree, ruleName, strip, wrapAfter);
-        }
-
-        return result ?? [{
+        return this.findRRDScript(ruleName, strip, wrapAfter) ?? [{
             kind: "diagram",
             complex: true,
             item: { kind: "comment", text: "<empty alt>", cls: "rrd-warning" },

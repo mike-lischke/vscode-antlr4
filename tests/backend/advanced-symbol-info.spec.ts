@@ -15,8 +15,12 @@ import type { IRRDDiagramNode, IRRDNode } from "../../src/webview-scripts/types.
 describe("Advanced Symbol Information", () => {
     const backend = new AntlrFacade(".", process.cwd()); // Search path is cwd for this test.
 
-    const terminal = (text: string): IRRDNode => {
-        return { kind: "terminal", text };
+    const terminal = (text: string, ruleName?: string): IRRDNode => {
+        return ruleName ? { kind: "terminal", text, ruleName } : { kind: "terminal", text };
+    };
+
+    const token = (name: string): IRRDNode => {
+        return terminal(name, name);
     };
 
     const nonTerminal = (text: string, ruleName?: string): IRRDNode => {
@@ -47,40 +51,70 @@ describe("Advanced Symbol Information", () => {
         const dummy = new RegExp("");
         let result = backend.getRRDScript("tests/backend/test-data/TLexer.g4", "Any", dummy, 0);
         expect(result).toEqual([diagram(false, choice(stack(sequence(
-            terminal("Foo"),
-            terminal("Dot"),
-            { kind: "optional", item: terminal("Bar") },
-            terminal("DotDot"),
-            terminal("Baz"),
-            terminal("Bar"),
+            token("Foo"),
+            token("Dot"),
+            { kind: "optional", item: token("Bar") },
+            token("DotDot"),
+            token("Baz"),
+            token("Bar"),
         )))), false]);
 
         const loop = {
             kind: "zeroOrMore" as const,
-            item: choice(stack(sequence(terminal("Comma"), nonTerminal("id", "id")))),
+            item: choice(stack(sequence(token("Comma"), nonTerminal("id", "id")))),
         };
         result = backend.getRRDScript("tests/backend/test-data/TParser.g4", "idarray", dummy, 0);
         expect(result).toEqual([diagram(true, choice(stack(sequence(
-            terminal("OpenCurly"),
+            token("OpenCurly"),
             nonTerminal("id", "id"),
             loop,
-            terminal("CloseCurly"),
+            token("CloseCurly"),
         )))), false]);
 
         result = backend.getRRDScript("tests/backend/test-data/TParser.g4", "expr", dummy, 0);
         expect(result).toEqual([diagram(true, choice(
-            stack(sequence(nonTerminal("expr", "expr"), terminal("Star"), nonTerminal("expr", "expr"))),
-            stack(sequence(nonTerminal("expr", "expr"), terminal("Plus"), nonTerminal("expr", "expr"))),
-            stack(sequence(terminal("OpenPar"), nonTerminal("expr", "expr"), terminal("ClosePar"))),
-            stack(sequence(comment("<assoc=right>"), nonTerminal("expr", "expr"), terminal("QuestionMark"),
-                nonTerminal("expr", "expr"), terminal("Colon"), nonTerminal("expr", "expr"))),
-            stack(sequence(comment("<assoc=right>"), nonTerminal("expr", "expr"), terminal("Equal"),
+            stack(sequence(nonTerminal("expr", "expr"), token("Star"), nonTerminal("expr", "expr"))),
+            stack(sequence(nonTerminal("expr", "expr"), token("Plus"), nonTerminal("expr", "expr"))),
+            stack(sequence(token("OpenPar"), nonTerminal("expr", "expr"), token("ClosePar"))),
+            stack(sequence(comment("<assoc=right>"), nonTerminal("expr", "expr"), token("QuestionMark"),
+                nonTerminal("expr", "expr"), token("Colon"), nonTerminal("expr", "expr"))),
+            stack(sequence(comment("<assoc=right>"), nonTerminal("expr", "expr"), token("Equal"),
                 nonTerminal("expr", "expr"))),
             stack(sequence(nonTerminal("id", "id"))),
             stack(sequence(nonTerminal("flowControl", "flowControl"))),
-            stack(sequence(terminal("INT"))),
-            stack(sequence(terminal("String"))),
+            stack(sequence(token("INT"))),
+            stack(sequence(token("String"))),
         )), false]);
+    });
+
+    it("finds lexer rule RRDs through a token vocabulary", () => {
+        const [result] = backend.getRRDScript("tests/backend/test-data/TParser.g4", "INT", new RegExp("$^"), 0);
+        expect(result).toEqual(diagram(false, choice(stack(sequence({
+            kind: "oneOrMore",
+            item: token("Digit"),
+        })))));
+    });
+
+    it("renders lexer token references as expandable RRD nodes", () => {
+        const strip = new RegExp("$^");
+        const [parserDiagram] = backend.getRRDScript("tests/backend/test-data/TParser.g4", "idarray", strip, 0);
+        const [lexerDiagram] = backend.getRRDScript("tests/backend/test-data/TParser.g4", "OpenCurly", strip, 0);
+
+        const collapsed = JSON.stringify(
+            RailroadDiagramLayout.layoutRailroadDiagram(parserDiagram, "center").primitives,
+        );
+        expect(collapsed).toContain('"data-rrd-rule":"OpenCurly"');
+        expect(collapsed).toContain('"data-rrd-expanded":"false"');
+
+        const expanded = JSON.stringify(
+            RailroadDiagramLayout.layoutRailroadDiagram(
+                parserDiagram,
+                "center",
+                new Map([["item/0/0/0", lexerDiagram]]),
+            ).primitives,
+        );
+        expect(expanded).toContain('"data-rrd-rule":"OpenCurly"');
+        expect(expanded).toContain('"data-rrd-expanded":"true"');
     });
 
     it("wraps long RRD alternatives and reports the wrapped flag", () => {
@@ -98,7 +132,7 @@ describe("Advanced Symbol Information", () => {
         }
 
         expect(firstAlternative.items).toHaveLength(2);
-        expect(firstAlternative.items[0]).toEqual(sequence(nonTerminal("expr", "expr"), terminal("Star")));
+        expect(firstAlternative.items[0]).toEqual(sequence(nonTerminal("expr", "expr"), token("Star")));
         expect(firstAlternative.items[1]).toEqual(sequence(nonTerminal("expr", "expr")));
     });
 
@@ -137,9 +171,9 @@ describe("Advanced Symbol Information", () => {
             const [result] = backend.getRRDScript(file, "alterTablespace", new RegExp("$^"), 0);
             const layout = RailroadDiagramLayout.layoutRailroadDiagram(result, "center");
             const host = computeInlineDiagramLayout(1000, layout.width, layout.height);
-            expect(layout.width).toBe(1306.5);
+            expect(layout.width).toBe(1366.5);
             expect(layout.height).toBe(192);
-            expect(host.height).toBeCloseTo(194.958, 3);
+            expect(host.height).toBeCloseTo(188.505, 3);
         } finally {
             backend.releaseGrammar(file);
         }

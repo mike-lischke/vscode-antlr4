@@ -7,7 +7,7 @@ export interface IRRDTextNode {
     kind: "terminal" | "nonTerminal" | "comment";
     text: string;
     cls?: string;
-    /** The referenced grammar rule, when this node is a non-terminal rule reference. */
+    /** The referenced grammar rule, when this node references a parser rule or lexer token rule. */
     ruleName?: string;
 }
 

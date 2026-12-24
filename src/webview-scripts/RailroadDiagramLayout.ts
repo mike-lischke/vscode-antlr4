@@ -555,6 +555,18 @@ export class RailroadDiagramLayout {
         expansions: ReadonlyMap<string, IRRDDiagramNode>): IRRDLayoutNode {
         switch (node.kind) {
             case "terminal": {
+                if (node.ruleName) {
+                    const expanded = expansions.get(path);
+                    if (expanded) {
+                        return RailroadDiagramLayout.createExpandedNode(node, expanded, path, expansions);
+                    }
+
+                    return RailroadDiagramLayout.createTextNode("terminal", node.text, node.cls, {
+                        path,
+                        ruleName: node.ruleName,
+                    });
+                }
+
                 return RailroadDiagramLayout.createTextNode("terminal", node.text, node.cls);
             }
 

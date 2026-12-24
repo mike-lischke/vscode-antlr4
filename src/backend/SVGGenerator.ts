@@ -41,21 +41,23 @@ export class SVGGenerator {
      * @param strip A pattern to strip from names before using them in the diagram.
      * @param wrapAfter The number of characters after sequences are wrapped (if > 0).
      *
-     * @returns The generated diagram model and a flag telling whether one of the rules had to be wrapped.
+     * @returns The generated diagram model, a flag telling whether one of the rules had to be wrapped and a flag
+     * telling whether the requested rule was found.
      */
     public generate(tree: ParserRuleContext, name: string, strip: RegExp, wrapAfter: number):
-    [IRRDDiagramNode, boolean] {
+    [IRRDDiagramNode, boolean, boolean] {
         this.#requestedRuleName = name;
         this.#isWrapped = false;
         this.#stripPattern = strip;
         this.#wrapAfter = wrapAfter;
 
         const result = this.visitContext(tree);
-        const diagram: IRRDDiagramNode = result.kind === "diagram"
+        const found = result.kind === "diagram";
+        const diagram: IRRDDiagramNode = found
             ? result
             : { kind: "diagram", complex: true, item: this.emptyAlternative() };
 
-        return [diagram, this.#isWrapped];
+        return [diagram, this.#isWrapped, found];
     }
 
     private visitContext(context: ParserRuleContext): IRRDNode {
@@ -504,21 +506,26 @@ export class SVGGenerator {
     private visitTerminalDef(context: ParserRuleContext): IRRDNode {
         const token = BackendUtils.terminalNode(context, grammarTokens.TOKEN_REF);
         if (token) {
-            return this.visitTerminal(token);
+            return this.visitTerminal(token, true);
         }
 
         return this.visitTerminal(BackendUtils.terminalNode(context, grammarTokens.STRING_LITERAL)!);
     }
 
-    private visitTerminal(node: TerminalNode): IRRDNode {
+    private visitTerminal(node: TerminalNode, expandable = false): IRRDNode {
         const content = node.getText().replace(this.#stripPattern, "");
         this.#nestedCharLength = content.length;
 
         switch (node.symbol.type) {
             case grammarTokens.STRING_LITERAL:
-            case grammarTokens.LEXER_CHAR_SET:
-            case grammarTokens.TOKEN_REF: {
+            case grammarTokens.LEXER_CHAR_SET: {
                 return { kind: "terminal", text: content };
+            }
+
+            case grammarTokens.TOKEN_REF: {
+                return expandable
+                    ? { kind: "terminal", text: content, ruleName: node.getText() }
+                    : { kind: "terminal", text: content };
             }
 
             case grammarTokens.RULE_REF: {

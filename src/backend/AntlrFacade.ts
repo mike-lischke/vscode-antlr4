@@ -294,6 +294,18 @@ export class AntlrFacade {
     public getRRDScript(fileName: string, rule: string, strip: RegExp, wrapAfter: number): [IRRDDiagramNode,
         boolean] {
         const context = this.getContext(fileName);
+        const contexts = new Set<SourceContext>([context]);
+        const entry = this.sourceContexts.get(fileName);
+        if (entry) {
+            this.pushDependencyFiles(entry, contexts);
+        }
+
+        for (const candidate of contexts) {
+            const result = candidate.findRRDScript(rule, strip, wrapAfter);
+            if (result) {
+                return result;
+            }
+        }
 
         return context.getRRDScript(rule, strip, wrapAfter);
     }
