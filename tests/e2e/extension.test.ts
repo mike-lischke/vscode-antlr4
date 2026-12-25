@@ -67,6 +67,24 @@ describe("antlr-ng extension integration", () => {
         E2eUtils.removeFixturePath(".e2e-tmp");
     });
 
+    it("Associates legacy grammar and interpreter data files with separate languages", async () => {
+        const directory = E2eUtils.fixturePath(".e2e-tmp");
+        fs.mkdirSync(directory, { recursive: true });
+        const legacyPath = path.join(directory, "Legacy.g");
+        const interpPath = path.join(directory, "Legacy.interp");
+        fs.writeFileSync(legacyPath, "grammar Legacy;\nstart: ID;\nID: [a-z]+;\n", "utf8");
+        fs.writeFileSync(interpPath, "token literal names:\nnull\n", "utf8");
+
+        try {
+            const legacy = await vscode.workspace.openTextDocument(vscode.Uri.file(legacyPath));
+            assert.strictEqual(legacy.languageId, "antlr-legacy");
+            const interp = await vscode.workspace.openTextDocument(vscode.Uri.file(interpPath));
+            assert.strictEqual(interp.languageId, "antlr-interp");
+        } finally {
+            E2eUtils.removeFixturePath(".e2e-tmp");
+        }
+    });
+
     it("Activates the extension and registers its commands", async () => {
         assert.strictEqual(extension.isActive, true);
 

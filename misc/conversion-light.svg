@@ -1,7 +1,8 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg version="1.1" xmlns="http://www.w3.org/2000/svg" x="0" y="0" width="64" height="64" viewBox="0 0 64 64">
-  <g id="Conversion" fill="none" stroke="#328DF4" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M8 22h40M36 10l12 12-12 12" />
-    <path d="M56 42H16M28 30 16 42l12 12" />
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none">
+  <!-- Report document frame (open bottom-right for conversion arrow) -->
+  <path d="M11.4 7.6V3.2C11.4 2.4 10.8 1.8 10.0 1.8H3.4C2.6 1.8 2.0 2.4 2.0 3.2V12.8C2.0 13.6 2.6 14.2 3.4 14.2H6.6" stroke="#1F8A7D" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Report lines -->
+  <path d="M4.4 5.0H9.0M4.4 7.8H8.2M4.4 10.6H6.6" stroke="#1F8A7D" stroke-width="1.6" stroke-linecap="round"/>
+  <!-- Conversion arrow in open corner -->
+  <path d="M8.4 11.8H14.0M11.8 9.6L14.2 11.8L11.8 14.0" stroke="#E0823D" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

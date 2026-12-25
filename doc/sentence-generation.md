@@ -6,24 +6,25 @@ For testing, validation or other tasks it is often useful to create random sente
 
 ## Usage
 
-Open an antlr-ng grammar in VS Code and wait until internal parser generation is done (which takes usually just a second or two). Once the interpreter data was generated (which is also required for debugging) you can right click in a rule and select the `Generate Sentences for Rule` menu entry. The extension opens the sentence generation webview with the rule under the caret preselected. You can choose any parser, lexer or fragment rule from the rule list, configure the generator and click `Generate` to see the generated sentences in the view. The view also offers buttons to restore the default settings and to clear the generated results.
+Open an antlr-ng `.g4` grammar in VS Code and wait until the in-process analysis has finished (usually just a moment after opening or editing). Right-click in a rule and choose **Generate Sentences for Rule** from the `antlr-ng` submenu. The extension opens the sentence generation webview in an editor tab with the rule under the caret preselected. Select any parser, lexer or fragment rule from the rule list, adjust the options, and click **Generate** (or press Ctrl/Cmd + Enter). **Defaults** restores the default settings and **Clear** removes the generated results.
 
-A generated sentence is a single line with no formatting (as whitespaces are usually put on a hidden channel), and a single space character between every token. Such a string must be parsable with the grammar it was created from, but not necessarily using the same rules that have been used to create it, because often multiple rules can match the same (partial) input.
+A generated sentence is a single line with no formatting (whitespace is usually on a hidden channel), with a single space character between tokens. Such a string should be parsable with the grammar it was created from, though it may be accepted through different rules because multiple rules can match the same input.
 
 ## Configuring Generation
 
-All sentence generation settings are configured directly in the sentence generation webview. No separate configuration file is needed and no settings are added to the extension settings. The last used settings are remembered per grammar in the workspace, so reopening the view restores them. The following options are available:
+All sentence generation settings are configured directly in the webview. No separate configuration file is needed and no workspace settings are added. The last used settings are remembered per grammar in the workspace state, so reopening the view restores them. The **Defaults** button resets them to the built-in defaults. The following options are available:
 
-- **Number of sentences** (default: 1): The number of sentences to generate in one run.
-- **Convergence factor** (default: 0.25): Determines how quick the weight for a decision converges towards 0 (between 0 and 1).
-- **Min parser iterations** (default: 0): The minimum number of iterations used for `+` and `*` loops in the parser (default: 1 for `+`, 0 for `*`). Must be a non-negative integer smaller than `Max parser iterations`. If set to 0 then for `+` loops 1 is used, automatically.
+- **Rule**: The parser, lexer or fragment rule to generate input for.
+- **Number of sentences** (default: 1, valid range 1–1000): The number of sentences to generate in one run.
+- **Convergence factor** (default: 0.25, greater than 0 and at most 1): Determines how quickly the weight for a decision converges toward 0.
+- **Min parser iterations** (default: 0): The minimum number of iterations used for `+` and `*` loops in the parser (0 means 1 iteration for `+` is used automatically). Must be a non-negative integer smaller than `Max parser iterations`.
 - **Max parser iterations** (default: 1): The maximum number of iterations in the parser. Must be an integer greater than `Min parser iterations`.
-- **Min lexer iterations** (default: 0): The minimum number of iterations in the lexer (default: 1 for `+`, 0 for `*`). Must be a non-negative integer smaller than `Max lexer iterations`. If set to 0 then for `+` loops 1 is used, automatically.
+- **Min lexer iterations** (default: 0): The minimum number of iterations in the lexer (0 means 1 iteration for `+` is used automatically). Must be a non-negative integer smaller than `Max lexer iterations`.
 - **Max lexer iterations** (default: 10): The maximum number of iterations in the lexer. Must be an integer greater than `Min lexer iterations`.
-- **Max recursions** (default: 3): The maximum number of recursions (rules calling themselves directly or indirectly).
-- **Max recursion label** (default: `⨱`): The string to use when the maximum recursion level was reached.
-- **Rule mappings (JSON)** (default: empty object): A mapping of rule names to string literals or array of strings, which should be used instead of running the generation for that rule. For more details see below.
-- **Action file** (default: none): The path to a file which contains code to evaluate grammar actions and predicates. Use `Browse…` to pick a file or enter a path relative to the grammar file.
+- **Max recursions** (default: 3): The maximum number of recursions (rules calling themselves directly or indirectly). Must be an integer greater than or equal to 1.
+- **Max recursion label** (default: `⨱`): The string used when the maximum recursion level is reached.
+- **Rule mappings (JSON)** (default: empty object): A mapping of rule names to string literals or arrays of strings used instead of generating that rule. Invalid JSON, non-string values or non-string array entries are rejected with an error message. See below for details.
+- **Action file** (default: none): The path to a JavaScript file containing code to evaluate grammar actions and predicates. Use **Browse…** to pick a file or enter a path relative to the grammar file. A missing file is reported before generation starts.
 
 ### Loops
 
@@ -89,5 +90,7 @@ The weight is computed by raising a convergence factor to the power of the trans
 where the convergence factor is configured in the sentence generation webview. Its default is 0.25 and the smaller it is, the quicker the weight approaches zero:
 
 ![Generation Convergence](../images/generation-convergence.png)
+
+![Sentence generation view](../images/sentence-generation.png)
 
 However, this is a rarely needed fine tuning value, but might nonetheless give you additional control over the process.

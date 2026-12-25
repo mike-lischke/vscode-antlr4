@@ -7,12 +7,6 @@ on:
   pull_request:
     branches: [ main ]
 
-# Unreleased dependencies, used for branches and pull requests only. Tags "v*" use the npm packages.
-# Update the SHAs via .github/skills/update-ci-refs/SKILL.md; remove once published to npm.
-env:
-  ANTLR_NG_REF: f52016eb591c3b699b97351d6c67506359f0a67c
-  GENERATORS_REF: 9b345603f25fe7ef4bba71c32d00d349990c2e3f
-
 jobs:
   build:
 
@@ -25,30 +19,8 @@ jobs:
       matrix:
         node-version: [24.x, 26.x]
 
-    defaults:
-      run:
-        working-directory: vscode-antlr4
-
     steps:
-      - name: Configure Git default branch
-        working-directory: .
-        run: git config --global init.defaultBranch main
-
       - uses: actions/checkout@v7
-        with:
-          path: vscode-antlr4
-      - uses: actions/checkout@v7
-        if: env.RELEASE != 'true'
-        with:
-          repository: antlr-ng/antlr-ng
-          ref: ${{ env.ANTLR_NG_REF }}
-          path: antlr-ng
-      - uses: actions/checkout@v7
-        if: env.RELEASE != 'true'
-        with:
-          repository: antlr-ng/antlr-ng-default-generators
-          ref: ${{ env.GENERATORS_REF }}
-          path: antlr-ng-default-generators
 
       - name: Use Node.js ${{ matrix.node-version }}
         uses: actions/setup-node@v7
@@ -56,16 +28,6 @@ jobs:
           node-version: ${{ matrix.node-version }}
           # Both matrix jobs share one npm cache key; only one job should save it.
           cache: ${{ matrix.node-version == '24.x' && 'npm' || '' }}
-          cache-dependency-path: "*/package-lock.json"
-
-      - name: Build and pack unreleased dependencies
-        if: env.RELEASE != 'true'
-        working-directory: .
-        run: |
-          mkdir packs
-          (cd antlr-ng-default-generators && npm ci)
-          (cd antlr-ng && npm ci && npm run build && npm pack --ignore-scripts --pack-destination ../packs)
-          (cd antlr-ng-default-generators && npm run build && npm pack --ignore-scripts --pack-destination ../packs)
 
       - name: Verify release
         if: env.RELEASE == 'true'
@@ -83,9 +45,6 @@ jobs:
           '
 
       - run: npm ci
-      - name: Install unreleased dependencies
-        if: env.RELEASE != 'true'
-        run: npm install --no-save ../packs/*.tgz
       - run: npm run check
       - run: npm test
       - name: Install xvfb
@@ -104,4 +63,4 @@ jobs:
         if: env.RELEASE == 'true' && matrix.node-version == '24.x'
         with:
           name: vsix
-          path: "vscode-antlr4/*.vsix"
+          path: "*.vsix"

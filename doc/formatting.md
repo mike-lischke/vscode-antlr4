@@ -1,10 +1,12 @@
 # Grammar Formatting
 
-The extension is able to format grammar source code, considering a [large set of options](extension-settings.md#grammar-formatting). The [clang-format](http://clang.llvm.org/docs/ClangFormatStyleOptions.html) tool acted as a model for option naming and some settings that have been taken over. Beside the usual things like block formatting, empty lines and comment formatting, there's a powerful alignment implementation. It allows to align certain grammar elements (trailing comments, lexer commands, alt labels, predicates and others) between consecutive lines that contain this grammar element (when grouped alignment is on) or for the entire file. There can even be multiple alignments on a line:
+The extension formats grammar source code with [antlr-format](https://github.com/mike-lischke/antlr-format), using the options in the **antlr4.format** settings object (see [Extension Settings](extension-settings.md#formatting)). The [clang-format](http://clang.llvm.org/docs/ClangFormatStyleOptions.html) tool served as a model for option naming and some settings. Beyond usual block, empty-line and comment formatting, the formatter offers alignments for trailing comments, lexer commands, alternative labels, predicates and other elements. Alignments apply to consecutive lines containing the element when `groupedAlignments` is on, or to the whole file; multiple alignments can be active on the same line.
 
->![](https://raw.githubusercontent.com/mike-lischke/vscode-antlr4/master/images/antlr4-9.png)
+![Grammar formatting](../images/formatting.png)
 
-The formatting feature can be controlled dynamically by special comments in the grammar source, which allow to switch a setting on the fly. You can even completely switch off formatting for a file or a part of it. Below are some examples for such a formatting comment. You can use boolean values (on, off, true, false), numbers and identifiers (for word options). They are not case-sensitive.
+Format the current document or selection with VS Code's **Format Document** / **Format Selection** (`Shift+Alt+F` / `Shift+Option+F` on macOS) while an antlr-ng grammar is active. To disable formatting globally set `antlr4.format.disabled` to `true`; formatting can also be switched on and off in source with formatting comments.
+
+The formatting feature can be controlled dynamically by special comments in the grammar source, which allow changing a setting on the fly. You can even completely switch off formatting for a file or a part of it. Below are some examples. Boolean values may be written as `on`, `off`, `true` or `false`; numbers and identifiers are accepted for numeric and word options. Names are not case-sensitive.
 
 ```
 // $antlr-format on
@@ -13,8 +15,8 @@ The formatting feature can be controlled dynamically by special comments in the 
 // $antlr-format allowShortBlocksOnASingleLine true, indentWidth 8
 ```
 
-Don't put anything else in a comment with formatting settings. All comment types are allowed, but single line comments are read line by line and hence require each line to start with the `$antlr-format` introducer.
+Don't put anything else in a comment with formatting settings. All comment types are allowed, but single-line comments are read line by line and therefore each line must start with the `$antlr-format` introducer.
 
-In order to set all settings to their default values use: `// $antlr-format reset`. This can also be used in conjunction with other options.
+To set all settings back to their default values use `// $antlr-format reset`. It can also be combined with other options on a line. A formatting comment can turn formatting off for the following region and turn it back on later.
 
 

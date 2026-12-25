@@ -411,11 +411,6 @@ body.graphExport .workspace {
     cursor: grabbing;
 }
 
-#rrdIcon {
-    transform: scale(1.5) translate(15px, 0);
-    margin-right: 30px;
-}
-
 .badge {
     color: var(--vscode-inputOption-activeForeground);
     background-color: var(--vscode-inputOption-activeBackground);
@@ -1456,7 +1451,7 @@ body.parserGenerationBody {
 
 .parserGenerationHeaderMain {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 8px;
     min-width: 0;
 }
@@ -1466,7 +1461,6 @@ body.parserGenerationBody {
     flex: 0 0 auto;
     width: 18px;
     height: 18px;
-    margin-top: 1px;
     color: var(--vscode-textLink-foreground, var(--vscode-focusBorder, #3b93f1));
 }
 
@@ -1483,7 +1477,7 @@ body.parserGenerationBody {
 .parserGenerationHeaderText {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
+    align-items: center;
     gap: 4px 8px;
     min-width: 0;
 }
@@ -1635,12 +1629,13 @@ body.parserGenerationBody {
 
 .parserGenerationFooter {
     display: flex;
+    flex: 0 0 auto;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
     flex-wrap: wrap;
     min-width: 0;
-    padding: 14px 20px;
+    padding: 8px 20px;
     border-top: 1px solid var(--vscode-panel-border, #454545);
     background: var(--vscode-sideBarSectionHeader-background, var(--vscode-editorWidget-background, transparent));
 }
@@ -1651,7 +1646,6 @@ body.parserGenerationBody {
     align-items: center;
     gap: 4px;
     min-width: 0;
-    min-height: 20px;
 }
 
 .parserGenerationStatusIcon {

@@ -338,6 +338,7 @@ export class ParserGenerationRenderer {
     private showMessage(message: string, kind: "success" | "error" | "info"): void {
         this.statusText.textContent = message;
         this.statusMessage.className = `parserGenerationStatus ${kind}`;
+        this.statusMessage.hidden = false;
         this.statusSuccessIcon.hidden = kind !== "success";
         this.statusErrorIcon.hidden = kind !== "error";
     }
@@ -345,6 +346,7 @@ export class ParserGenerationRenderer {
     private clearMessage(): void {
         this.statusText.textContent = "";
         this.statusMessage.className = "parserGenerationStatus";
+        this.statusMessage.hidden = true;
         this.statusSuccessIcon.hidden = true;
         this.statusErrorIcon.hidden = true;
     }

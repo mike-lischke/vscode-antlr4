@@ -1,4 +1,7 @@
-# Two-phase debounced grammar analysis
+# 0018 — Two-phase debounced grammar analysis
+
+- **Status:** Accepted
+- **Date:** 2026-12-20
 
 ## Context
 

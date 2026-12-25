@@ -13,7 +13,7 @@ repository, and antlr-ng 2.0 provides a TypeScript API with target generators fo
 
 ## Decision
 
-- The extension depends on `@antlr-ng/antlr-ng` 2.0.0 and `@antlr-ng/antlr-ng-default-generators` 1.0.0 and runs
+- The extension depends on `@antlr-ng/antlr-ng` 2.1.0 and `@antlr-ng/antlr-ng-default-generators` 2.0.0 and runs
   `Tool.generate()` directly in the extension host. `antlr4ng-cli` and the Java process spawning code are gone.
 - `SourceContext.generate` maps the extension's generation options to an antlr-ng `IToolConfiguration`:
   `outputDirectory`, listener/visitor generation, base listeners/visitors, interpreter data, declaration files for

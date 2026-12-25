@@ -570,33 +570,6 @@ svg.railroad-diagram {
     pointer-events: none;
 }
 
-.saveHTMLButton {
-    background-image: url(./save-html-light.svg);
-    width: 32px;
-    height: 32px;
-
-    background-position: center;
-    background-repeat: no-repeat;
-}
-
-.headerIcon {
-    width: 90px;
-    height: 90px;
-    margin-top: 20px;
-
-    background-position: center;
-    background-repeat: no-repeat;
-    background-size: contain;
-}
-
-.rrdIcon {
-    background-image: url(./rrd-light.svg);
-}
-
-.atnIcon {
-    background-image: url(./atn-light.png);
-}
-
 g .rrd-warning {
     stroke: orange;
 }

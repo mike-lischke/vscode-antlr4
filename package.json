@@ -2,12 +2,12 @@
     "name": "vscode-antlr4",
     "displayName": "antlr-ng grammar syntax support",
     "description": "Language support for antlr-ng grammar files",
-    "icon": "misc/ANTLRng2.png",
+    "icon": "misc/antlr-ng-logo.png",
     "galleryBanner": {
         "color": "#2789e1",
         "theme": "dark"
     },
-    "version": "2.4.7",
+    "version": "3.0.0",
     "publisher": "mike-lischke",
     "license": "SEE LICENSE IN License.txt",
     "repository": {
@@ -40,11 +40,43 @@
                     "antlr"
                 ],
                 "extensions": [
-                    ".g",
                     ".g4"
                 ],
                 "firstLine": "^(lexer|parser)?\\s*grammar\\s*\\w+\\s*;",
-                "configuration": "./antlr.configuration.json"
+                "configuration": "./antlr.configuration.json",
+                "icon": {
+                    "light": "./misc/file-icons/grammar-light.svg",
+                    "dark": "./misc/file-icons/grammar-dark.svg"
+                }
+            },
+            {
+                "id": "antlr-legacy",
+                "aliases": [
+                    "ANTLR legacy",
+                    "antlr-legacy"
+                ],
+                "extensions": [
+                    ".g"
+                ],
+                "configuration": "./antlr.configuration.json",
+                "icon": {
+                    "light": "./misc/file-icons/legacy-grammar-light.svg",
+                    "dark": "./misc/file-icons/legacy-grammar-dark.svg"
+                }
+            },
+            {
+                "id": "antlr-interp",
+                "aliases": [
+                    "ANTLR Interpreter Data",
+                    "antlr-interp"
+                ],
+                "extensions": [
+                    ".interp"
+                ],
+                "icon": {
+                    "light": "./misc/file-icons/interp-light.svg",
+                    "dark": "./misc/file-icons/interp-dark.svg"
+                }
             },
             {
                 "id": "antlr-injection"
@@ -55,6 +87,11 @@
                 "language": "antlr",
                 "scopeName": "source.antlr",
                 "path": "./syntaxes/antlr.json"
+            },
+            {
+                "language": "antlr-legacy",
+                "scopeName": "source.antlr.legacy",
+                "path": "./syntaxes/antlr-legacy.json"
             },
             {
                 "language": "antlr-injection",
@@ -480,7 +517,7 @@
             "explorer/context": [
                 {
                     "submenu": "antlr-explorer",
-                    "when": "resourceLangId == antlr",
+                    "when": "resourceLangId == antlr || resourceLangId == antlr-legacy",
                     "group": "antlr@1"
                 },
                 {
@@ -491,14 +528,14 @@
             ],
             "editor/title/context": [
                 {
-                    "when": "resourceLangId == antlr",
+                    "when": "resourceLangId == antlr || resourceLangId == antlr-legacy",
                     "command": "antlr.rrd.allRules",
                     "group": "antlr@1"
                 }
             ],
             "editor/title": [
                 {
-                    "when": "resourceLangId == antlr",
+                    "when": "resourceLangId == antlr || resourceLangId == antlr-legacy",
                     "command": "antlr.rrd.allRules",
                     "group": "antlr@1"
                 }
@@ -506,7 +543,7 @@
             "editor/context": [
                 {
                     "submenu": "antlr",
-                    "when": "resourceLangId == antlr",
+                    "when": "resourceLangId == antlr || resourceLangId == antlr-legacy",
                     "group": "antlr@1"
                 },
                 {
@@ -518,52 +555,52 @@
             "antlr": [
                 {
                     "command": "antlr.rrd.singleRule",
-                    "when": "resourceLangId == antlr",
+                    "when": "resourceLangId == antlr || resourceLangId == antlr-legacy",
                     "group": "1_visualize@1"
                 },
                 {
                     "command": "antlr.rrd.allRules",
-                    "when": "resourceLangId == antlr",
+                    "when": "resourceLangId == antlr || resourceLangId == antlr-legacy",
                     "group": "1_visualize@2"
                 },
                 {
                     "command": "antlr.atn.singleRule",
-                    "when": "resourceLangId == antlr",
+                    "when": "resourceLangId == antlr || resourceLangId == antlr-legacy",
                     "group": "1_visualize@3"
                 },
                 {
                     "command": "antlr.tools.generateSentences",
-                    "when": "resourceLangId == antlr",
+                    "when": "resourceLangId == antlr || resourceLangId == antlr-legacy",
                     "group": "2_tools@1"
                 },
                 {
                     "command": "antlr.generate",
-                    "when": "resourceLangId == antlr",
+                    "when": "resourceLangId == antlr || resourceLangId == antlr-legacy",
                     "group": "3_generate@1"
                 },
                 {
                     "command": "antlr.refactor.showPrecedenceAssistant",
-                    "when": "resourceLangId == antlr",
+                    "when": "resourceLangId == antlr || resourceLangId == antlr-legacy",
                     "group": "4_refactor@1"
                 },
                 {
                     "command": "antlr.refactor.extractRulesToGrammar",
-                    "when": "resourceLangId == antlr",
+                    "when": "resourceLangId == antlr || resourceLangId == antlr-legacy",
                     "group": "4_refactor@2"
                 },
                 {
                     "command": "antlr.refactor.splitGrammar",
-                    "when": "resourceLangId == antlr",
+                    "when": "resourceLangId == antlr || resourceLangId == antlr-legacy",
                     "group": "4_refactor@3"
                 },
                 {
                     "command": "antlr.refactor.combineGrammar",
-                    "when": "resourceLangId == antlr",
+                    "when": "resourceLangId == antlr || resourceLangId == antlr-legacy",
                     "group": "4_refactor@4"
                 },
                 {
                     "command": "antlr.refactor.inlineImports",
-                    "when": "resourceLangId == antlr",
+                    "when": "resourceLangId == antlr || resourceLangId == antlr-legacy",
                     "group": "4_refactor@5"
                 },
                 {
@@ -575,7 +612,7 @@
             "antlr-explorer": [
                 {
                     "command": "antlr.generate",
-                    "when": "resourceLangId == antlr",
+                    "when": "resourceLangId == antlr || resourceLangId == antlr-legacy",
                     "group": "1_generate@1"
                 },
                 {
@@ -590,19 +627,19 @@
                 {
                     "id": "antlr4-view",
                     "title": "antlr-ng View",
-                    "icon": "misc/antlr-logo.svg"
+                    "icon": "misc/antlr-ng-logo.svg"
                 }
             ],
             "panel": [
                 {
                     "id": "antlr4-generation",
                     "title": "Parser Generation",
-                    "icon": "misc/antlr-logo.svg"
+                    "icon": "misc/antlr-ng-logo.svg"
                 },
                 {
                     "id": "antlr4-assistant",
                     "title": "antlr-ng Assistant",
-                    "icon": "misc/antlr-logo.svg"
+                    "icon": "misc/antlr-ng-logo.svg"
                 }
             ]
         },
@@ -650,15 +687,15 @@
                     "id": "antlr4.debugParsing",
                     "name": "Parsing",
                     "type": "webview",
-                    "icon": "misc/rule-light.svg",
-                    "visibility": "visible"
+                    "visibility": "visible",
+                    "icon": "misc/antlr-ng-logo.svg"
                 },
                 {
                     "id": "antlr4.debugInput",
                     "name": "Input",
                     "type": "webview",
-                    "icon": "misc/rule-light.svg",
-                    "visibility": "visible"
+                    "visibility": "visible",
+                    "icon": "misc/antlr-ng-logo.svg"
                 }
             ],
             "antlr4-generation": [
@@ -666,7 +703,7 @@
                     "id": "antlr4.parserGeneration",
                     "name": "Parser Generation",
                     "type": "webview",
-                    "icon": "misc/rule-light.svg"
+                    "icon": "misc/antlr-ng-logo.svg"
                 }
             ],
             "antlr4-assistant": [
@@ -674,13 +711,16 @@
                     "id": "antlr4.precedenceAssistant",
                     "name": "Precedence Assistant",
                     "type": "webview",
-                    "icon": "misc/rule-light.svg"
+                    "icon": "misc/antlr-ng-logo.svg"
                 }
             ]
         },
         "breakpoints": [
             {
                 "language": "antlr"
+            },
+            {
+                "language": "antlr-legacy"
             }
         ],
         "debuggers": [
@@ -688,7 +728,8 @@
                 "type": "antlr-debug",
                 "label": "antlr-ng Debug",
                 "languages": [
-                    "antlr"
+                    "antlr",
+                    "antlr-legacy"
                 ],
                 "configurationAttributes": {
                     "launch": {
@@ -765,8 +806,8 @@
         "build:package": "npm run bundle:package"
     },
     "dependencies": {
-        "@antlr-ng/antlr-ng": "file:../antlr-ng",
-        "@antlr-ng/antlr-ng-default-generators": "1.0.0",
+        "@antlr-ng/antlr-ng": "2.1.0",
+        "@antlr-ng/antlr-ng-default-generators": "2.0.0",
         "@unicode/unicode-18.0.0": "2.1.1",
         "@vscode/debugadapter": "1.68.0",
         "@vscode/debugprotocol": "1.68.0",

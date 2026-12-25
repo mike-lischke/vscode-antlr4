@@ -73,7 +73,10 @@ export class ExtensionHost {
         [ServiceDiagnosticSeverity.Error, DiagnosticSeverity.Error],
     ]);
 
-    private static readonly antlrSelector = { language: "antlr", scheme: "file" };
+    private static readonly antlrSelector = [
+        { language: "antlr", scheme: "file" },
+        { language: "antlr-legacy", scheme: "file" },
+    ];
 
     private readonly service: LocalAntlrLanguageService;
     private readonly debugService: DebugService;

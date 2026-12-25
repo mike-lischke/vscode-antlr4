@@ -7,7 +7,8 @@ description: Project-wide engineering guidelines for the vscode-antlr4 VS Code e
 `vscode-antlr4` is the VS Code extension for antlr-ng grammar files (`.g`, `.g4`). It targets VS Code `^1.150.0` and is
 written in TypeScript as an ESM package (`"type": "module"`) whose extension entry point is bundled by Vite into the
 ES module `out/main.mjs`. It builds on `antlr4ng` (antlr-ng runtime), `@antlr-ng/antlr-ng` and its default target
-generators (in-process grammar processing and target parser generation), `antlr4-c3` (symbol tables and code
+generators (in-process grammar processing and target parser generation, currently `@antlr-ng/antlr-ng` 2.1.0 and
+`@antlr-ng/antlr-ng-default-generators` 2.0.0), `antlr4-c3` (symbol tables and code
 completion), `antlr-format` (grammar formatting), `@unicode/unicode-18.0.0` (character sets for sentence generation),
 `d3` (visualizations) and the VS Code debug adapter packages.
 
@@ -87,7 +88,7 @@ Follow `eslint.config.mjs` and `tsconfig.json`; the rules below capture what the
 ## Testing
 
 - Framework: Vitest (`npm run test`, config `vitest.config.ts`, `environment: "node"`, `isolate: false`, pool threads).
-  `npm run local-test` runs the same suite with coverage thresholds. `npm run test` runs
+  `npm run test-coverage` runs the same suite with coverage thresholds. `npm run test` runs
   `vitest run --no-watch --no-coverage`.
 - Specs live in `tests/backend/*.spec.ts` and import the test API from `"vitest"` (`describe`, `it`, `expect`,
   `beforeAll`, `afterEach`, …) like the existing specs.
@@ -146,10 +147,11 @@ VS Code 1.100 or newer, and `engines.vscode` is currently `^1.150.0` to match `@
 [doc/adr/0008](../doc/adr/0008-esm-extension-entry-point.md)). The code uses `import.meta.dirname` instead of
 `__dirname`. The `typescript` 6.0.3 package remains installed because `typescript-eslint` uses its API.
 
-CI (`.github/workflows/nodejs.yml`) runs on push/pull request to `main` with Node 24.x and 26.x: `npm ci`,
-`npm run check`, `npm test` and `npm run test:e2e` via `xvfb-run`. `vscode:prepublish` runs `npm run check`,
-`npm test`, `npm run test:e2e` and `npm run bundle:package` before `vsce package`/`publish`. Neither the build nor
-the tests need a JDK.
+CI (`.github/workflows/nodejs.yml`) runs on push/pull request to `main` and on `v*` tags with Node 24.x and 26.x:
+`npm ci`, `npm run check`, `npm test` and `npm run test:e2e` via `xvfb-run`. Tags additionally verify that the tag
+matches `package.json` and that the lockfile only references the npm registry, then package the VSIX from the Node
+24.x job. `vscode:prepublish` runs `npm run check`, `npm test`, `npm run test:e2e` and `npm run bundle:package` before
+`vsce package`/`publish`. Neither the build nor the tests need a JDK.
 
 ---
 
@@ -165,9 +167,10 @@ the tests need a JDK.
 
 - User documentation (`readme.md`, `release-notes.md` and the user-facing `doc/*.md` files such as
   `doc/extension-settings.md`, `doc/parser-generation.md`, `doc/grammar-debugging.md`,
-  `doc/graphical-visualizations.md`, `doc/formatting.md`, `doc/sentence-generation.md`, `doc/antlr4-view.md`,
-  `doc/contribute.md`) is updated only directly before a release. Do not update it while features are still in
-  development; collect the changes for release preparation.
+  `doc/graphical-visualizations.md`, `doc/grammar-refactorings.md`, `doc/legacy-grammar-conversion.md`,
+  `doc/formatting.md`, `doc/sentence-generation.md`, `doc/antlr4-view.md`, `doc/contribute.md`) is updated only
+  directly before a release. Do not update it while features are still in development; collect the changes for release
+  preparation.
 - Architecture decisions remain documented in `doc/adr/` when a structural decision is made.
 - The `contributes` entries in `package.json` are part of the implementation and change together with the feature.
 - Release notes are grouped by version (`## 2.4.7`) with short bullets in the style of the existing entries.

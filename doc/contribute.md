@@ -1,49 +1,70 @@
 # How to Contribute
 
-This document describes the necessary steps to build the extension and run the unit and integration tests as well as how to debug both.
+This document describes how to build the extension, run its test suites and debug both the extension and the tests.
+
+## Requirements
+
+* Node.js 24.x or 26.x (the CI matrix tests both).
+* VS Code 1.150 or newer for the extension host E2E tests.
+* No Java/JDK installation is required. Grammar analysis, parser generation, formatting and debugging run in Node.js using the bundled npm packages.
 
 ## Getting Started
 
-Clone the repository to your local disk:
+Clone the repository and install the locked dependencies:
 
 ```bash
-git clone --branch master https://github.com/mike-lischke/vscode-antlr4.git
-```
-
-Switch to the generated project folder and run the node package installation:
-
-```bash
+git clone --branch main https://github.com/mike-lischke/vscode-antlr4.git
 cd vscode-antlr4
-vscode-antlr4> npm i
-...
-added 552 packages, and audited 553 packages in 4s
-
+npm ci
 ```
 
-With this in place you can already run the tests:
+Run the unit tests and quality checks:
 
 ```bash
 npm run test
+npm run check
 ```
 
-Note: the sentence generation tests are based on random input, so they sometimes fail. Don't worry about that. Repeat the tests and likely they will succeed the next time.
+The unit suite lives in `tests/backend/*.spec.ts` and runs with Vitest. Sentence generation is random by design; tests assert properties and filtering rather than fixed random output. The backend is independent of VS Code, while the language service under `src/language-service/` is transport-neutral and the VS Code providers live under `src/frontend/` and `src/ExtensionHost.ts`.
 
-Now it's time to start hacking on the extension. Launch VS Code and open the project folder. If you have VS Code setup to allow using the terminal, then you can open the project using:
-
-```bash
-vscode-antlr4> code .
-```
+Open the project folder in VS Code (`code .`) to start developing.
 
 ## Building and Running
 
-The package.json file contains a number of scripts (you just used one of them, for testing). There are few others, which allow generating the parser + lexer files for the antlr-ng language or to run eslint or to package and publish the extension.
+The extension entry point is `src/extension.ts`, bundled by Vite into the ESM file `out/main.mjs`; browser-side webview scripts are bundled separately into `out/webview-scripts/*.mjs`. Vite only transpiles. The TypeScript check uses the native TypeScript 7 CLI (`npm run tsc:native -- -b`), and ESLint uses the flat config in `eslint.config.mjs`.
 
-The generated parser files are ignored build output. The `generate` NPM script creates them with antlr-ng and the configuration in `scripts/generate.ts`, without requiring Java; `npm run build` and `npm run check` run it automatically. On a clean checkout run `npm run build` or `npm run check` before type checking or testing.
+Grammar syntax parsing uses the grammar syntax data from `@antlr-ng/antlr-ng` and interpreters from `antlr4ng`. There is no generated ANTLR parser in this repository and no `generate` script; the `src/generated/` folder is a gitignored leftover and is not used by the build or tests.
 
-To build the extension you can run `npm run build` (regenerates the ignored parser files, then transpiles with Vite), `npm run check` (ESLint, type check and build) or the `vscode:prepublish` script, which also checks the types before packaging. A debug session starts the Vite watch build automatically; run `npm run check` or start the separate `tsc` task when you want type checking while developing. For debugging, switch to the debug view and select `Launch Extension` from the configuration dropdown, then start the session with the green triangle or your configured hot key. After a few seconds you should see a new VS Code window, titled `[Extension Development Host]`.
+Useful npm scripts:
 
-Now open a grammar file and you will see the extension icon in the activity bar. Click on that to switch to the antlr-ng view. Now you are ready for debugging the extension. Close the extension host window to end the debug session.
+| Script | Purpose |
+|--------|---------|
+| `npm run lint` | Run ESLint over `src/**/*.ts` and `tests/**/*.ts`. |
+| `npm run tsc:native -- -b` | Type-check the root project (including webview scripts) without emitting files. |
+| `npm run check` | Lint, type-check and bundle the extension. |
+| `npm run build` | Bundle the extension and webview scripts with Vite (transpile only). |
+| `npm run test` | Run the Vitest backend suite. |
+| `npm run test-coverage` | Run Vitest with coverage thresholds and an HTML/text report in `coverage/`. |
+| `npm run test:e2e` | Build, compile and run the extension-host E2E tests. |
+| `npm run bundle:package` | Build the production bundle. |
+| `npm run package` | Package the extension as a `.vsix` with VSCE. |
+| `npm run publish` | Publish the extension to the Marketplace. |
+| `npm run vscode:prepublish` | Runs `check`, `test`, `test:e2e` and the production bundle before packaging. |
+
+To run the extension, open the Run and Debug view and start the **Launch Extension** configuration (its `build` pre-launch task bundles the extension). A new VS Code window titled `[Extension Development Host]` opens with the extension loaded from your checkout. Open a `.g4` grammar, click the antlr-ng logo in the activity bar and use the views and commands. For type checking while developing, start the `tsc` task or re-run `npm run check`. Close the Extension Development Host window to stop the debug session.
+
+![The extension in the Extension Development Host](../images/feature-overview.png)
 
 ## Debugging Tests
 
-There's another launch configuration to debug the current tests. This requires to have a spec file open in the editor when invoking this command. For example: open the test/backend/base.spec.ts file, switch to the debug view and select the `Debug Current Test File` configuration. Then start the debug session. If you have set a break point in the base spec then the execution should stop at that.
+Open a spec file such as `tests/backend/base.spec.ts`, select the **Debug Current Test File** launch configuration in the Run and Debug view and start it. The configuration runs the current file with `vitest run`; breakpoints in the spec or the source code stop the test run.
+
+The extension-host tests live in `tests/e2e/`. `npm run test:e2e` builds the extension, compiles the tests into `.vscode-test-out/`, downloads a stable VS Code build into `.vscode-test/` (if needed) and runs them with `@vscode/test-cli` against the fixture workspace `tests/e2e/workspace`. The tests create temporary output in `.e2e-tmp/` and clean it up after each test. On Linux without a display run `xvfb-run -a npm run test:e2e`.
+
+## Quality Gates and Conventions
+
+`npm run check` must stay clean: ESLint, TypeScript with strict settings, and the Vite build are all checked. Never suppress diagnostics without prior approval (no `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `@ts-nocheck`, relaxed compiler options or `any` just to silence an error).
+
+Code style and architecture rules are documented in [.github/copilot-instructions.md](../.github/copilot-instructions.md) and [AGENTS.md](../AGENTS.md); structural decisions are recorded in [doc/adr/](adr/README.md).
+
+CI runs on pushes and pull requests to `main` with Node 24.x and 26.x: `npm ci`, `npm run check`, `npm test` and the E2E suite under `xvfb-run`. On tags matching `v<version>`, CI verifies the tag against `package.json` and that the lockfile uses registry packages, then packages and uploads the `.vsix`.

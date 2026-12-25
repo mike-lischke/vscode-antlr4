@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none">
+  <defs>
+    <linearGradient id="g4ArcDark" x1="2.5" y1="11" x2="13.5" y2="11" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#34B3A3"/>
+      <stop offset="0.33" stop-color="#F2CE74"/>
+      <stop offset="0.67" stop-color="#F7AE74"/>
+      <stop offset="1" stop-color="#EE8164"/>
+    </linearGradient>
+  </defs>
+  <!-- 4 radiating petals inspired by antlr-ng-logo1.svg -->
+  <path d="M7.1 8.3C5.1 8.6 2.6 8.2 1.2 6.8C2.6 5.6 5.2 5.9 7.1 8.3Z" fill="#34B3A3"/>
+  <path d="M7.6 7.8C6.0 6.2 4.7 3.7 5.0 1.6C6.7 2.4 7.7 4.9 7.6 7.8Z" fill="#F2CE74"/>
+  <path d="M8.4 7.8C8.3 4.9 9.3 2.4 11.0 1.6C11.3 3.7 10.0 6.2 8.4 7.8Z" fill="#F7AE74"/>
+  <path d="M8.9 8.3C10.8 5.9 13.4 5.6 14.8 6.8C13.4 8.2 10.9 8.6 8.9 8.3Z" fill="#EE8164"/>
+  <!-- Curved cradle arc -->
+  <path d="M3.7 11.5C4.7 13.6 6.2 14.5 8 14.5C9.8 14.5 11.3 13.6 12.3 11.5" stroke="url(#g4ArcDark)" stroke-width="2" stroke-linecap="round"/>
+</svg>

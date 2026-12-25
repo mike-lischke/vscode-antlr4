@@ -1,0 +1,12 @@
+{
+    "name": "ANTLR legacy",
+    "scopeName": "source.antlr.legacy",
+    "fileTypes": [
+        "g"
+    ],
+    "patterns": [
+        {
+            "include": "source.antlr"
+        }
+    ]
+}

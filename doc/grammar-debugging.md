@@ -2,18 +2,21 @@
 
 ## Introduction
 
-Debugging a grammar requires only a few things, since most of the prerequisites are included already. Only a valid Java installation is required to allow generating the interpreter data. Both, combined and separate grammars can be debugged, though only the parser rules can be stepped through. In either case you must have created interpreter data at least once, by saving the grammar in Visual Studio Code. See also [Parser Generation](parser-generation.md) for more details about generating a lexer/parser from your grammar.
+Grammar debugging runs entirely inside the extension and uses the interpreter data produced by the in-process antlr-ng analysis. No Java installation, antlr-ng jar or manually generated interpreter files are required. Both combined and separate `.g4` grammars can be debugged. Legacy `.g`, `.g2` and `.g3` grammars must first be converted with [Convert To antlr-ng](legacy-grammar-conversion.md). The grammar must analyze without errors before a debug session can start.
+
+The debugger steps through grammar elements in source order (rule starts and ends, terminals, rule references, alternatives and optional blocks), not just parser rule calls. See [Parser Generation](parser-generation.md) for details about analysis.
 
 ## Feature Overview
 
 ### Operations
 
 * The following debug operations are supported:
-	* **Run w/o debugging** - just run the parser interpreter (no profiling yet, though it's planned)
-	* **Run with debugging** - run the interpreter and stop on breakpoints
-	* **Step into parser rules** - available while stopped at a breakpoint
-	* **Step over lexer tokens and parser rules** - ditto
-	* **Step out of the current parser rule** - ditto
+	* **Run without debugging** - parse the test input and update the parse tree without stopping at breakpoints.
+	* **Start debugging** - run the interpreter and stop at breakpoints.
+	* **Step Into** - advance to the next grammar marker node, entering called rules.
+	* **Step Over** - advance to the next marker node in the current rule without stopping inside called rules.
+	* **Step Out** - finish the current rule and stop at the caller's next marker node.
+	* **Continue** and **Pause** - resume to the next breakpoint or request a pause.
 
 ### Textual Parse Tree
 
@@ -21,13 +24,26 @@ Once a parse run finished a textual parse tree will be printed to the `DEBUG CON
 
 ### Live Graphical Parse Tree
 
-When enabled in the launch task setup, a graphical parse tree is shown in an own editor tab, which updates on each debugging step:
+When `visualParseTree` is enabled in the launch configuration, a live graphical parse tree opens in an own editor tab and updates while you step through the parse:
 
-![](https://raw.githubusercontent.com/mike-lischke/vscode-antlr4/master/images/live-parse-tree.gif)
+![Parse tree](../images/parse-tree.png)
 
-This graphical parse tree is interactive. You can collapse/expand parser rule nodes to hide/show tree parts. Two possible layouts exist (horizontal and vertical) and you can switch between the standard (compact) tree layout or the cluster layout, where all terminals are aligned at the bottom or on the right hand side (depending on the layout).
+The parse tree is always vertical and offers two layouts, switchable in the header:
 
-As with all graphs in this extension, you can export it to an SVG file, along with custom or built-in CSS code to style the parse tree. There are 2 user settings that determine the initial orientation and the layout of the tree. You can read details in [Extension Settings](extension-settings.md#debugging).
+* **Clustered**: align all terminal nodes on the deepest row and connect shifted leaves to their natural depth with a connector.
+* **Unclustered**: keep every node at its natural depth.
+
+The initial layout is controlled by `antlr4.parse-tree.layout`. Unary rule chains of two or more single-child rules can be collapsed into one pill node with the **Collapse Chains** button. Individual rule nodes can be collapsed or expanded by clicking their toggle, double-clicking the node or pressing Left/Right; **Collapse All** / **Expand All** toggles every branch. Collapsed branches that contain errors show a "Contains errors" note and highlight the branch in the parent node.
+
+Header controls:
+
+* **− / +** zoom buttons (also mouse wheel/trackpad zoom) and **Reset View** to fit the tree into the view.
+* **Save SVG** exports the current tree, including expanded/collapsed state, with built-in and custom CSS.
+* **Clustered / Unclustered** switches the layout.
+* An error chip shows the error count (when errors exist) and jumps to the first error.
+* The inspector toggle shows/hides the sidebar with error cards, the selected node inspector and the Rule/Terminal/Error legend.
+
+Errors found by the interpreter are shown as error nodes and listed as error cards. Error cards can reveal the node in the tree. Selecting a node shows its kind, token range, rule/chain details and error information; selecting a node also selects the matching debug stack frame and reveals the rule definition in the editor, and selecting a stack frame highlights the matching node. `antlr4.parse-tree.hiddenTokenNames` hides matching terminal nodes (for example whitespace tokens). While an automatic update is running, the existing tree stays visible under an **Updating parse tree…** overlay instead of being blanked.
 
 ### Actions and Semantic Predicates
 
@@ -44,20 +60,24 @@ const version = 2;
 const doesItBlend = () => true;
 ```
 
-Errors during execution are reported back to get a chance of fixing any problem. With that action JS file in place you can then use semantic predicates as shown in this animation:
-
-![](https://raw.githubusercontent.com/mike-lischke/vscode-antlr4/master/images/predicate-debugging.gif)
+Errors during execution are reported back to get a chance of fixing any problem. With that action JS file in place you can then use semantic predicates and actions during debugging. Action files are only evaluated when the workspace is trusted.
 
 ## Setup
 
 What is needed to debug a grammar?
 
-* The grammar obviously, either as combined grammar (with parser and lexer rules in a single file) or separate grammars. Note: grammars which require a special setup (e.g. a different base class than the standard `Lexer` and `Parser` classes) could be a problem. It depends on what code is used from such base classes. Maybe you can emulate that also using the mentioned action/predicate JS file.
-* Code generation must be enabled in the vscode-antlr4 settings or no interpreter data is generated. In the user preferences set ['antlr4.generation']['mode'] to either 'internal' or 'external' (default is 'internal').
-* The interpreter data must be generated and current. Editing or saving your grammar in vscode refreshes it automatically after a short delay.
-* Test input entered in the **Input** view in the Run and Debug sidebar. If no input is available when a debug session starts, the view opens and waits for the test input before parsing begins. The input is saved per workspace. The view is always shown in the Run and Debug sidebar and can be moved to the desired position by dragging it.
-* Optionally an action file for semantic predicates. Action files are only evaluated when the workspace is trusted.
-* A launch config in vscode to configure your debug sessions.
+* A valid `.g4` grammar, either combined or as separate lexer/parser grammars, which analyzes without errors. Grammars that require a custom base lexer/parser class may need the corresponding support code in the action/predicate JS file.
+* The antlr-ng analysis must be able to produce interpreter data for the grammar. This happens automatically in-process while you edit; there is no settings flag to enable it.
+* Test input entered in the **Input** view in the Run and Debug sidebar. The input is saved per workspace. If the input is empty when a debug session starts, the view opens and waits for input; **Start Debugging** (or Ctrl/Cmd + Enter) submits it, and **Cancel** stops the launch.
+* Optionally an action file for semantic predicates and actions. It is only evaluated in a trusted workspace.
+* A launch configuration in VS Code to configure your debug sessions.
+
+The **Parsing** view in the same sidebar sits above the **Input** view and contains two switches:
+
+* **Update on grammar save** (default on): saving the grammar (or a grammar it depends on) reparses the open parse tree automatically.
+* **Update on input change** (default on): changing the persisted debug input reparses the open parse tree automatically.
+
+Both switches are stored per workspace. Automatic reparses reuse the last debug configuration and only run when a parse tree is open for the active grammar, no debug session is currently active and the input is not empty. They run without taking focus away from the sidebar and without showing the debug toolbar or status bar; the temporary debug session becomes the remembered configuration for subsequent updates.
 
 A typical launch config looks like this:
 
@@ -79,7 +99,7 @@ A typical launch config looks like this:
 }
 ```
 
-The value for `type` must be "antlr-debug" to denote a debug configuration for antlr-ng grammars. For `request` "launch" must be set (attach is not supported and doesn't make sense, since we have no process to attach to). A name for the config is also mandatory. The test input is entered in the **Input** view instead of a launch configuration property. The grammar file can be omitted to debug the antlr-ng grammar in the active editor. The rest of the options is optional. The `actionFile` parameter refers to a file that must be structured as described in the [Actions and Semantic Predicates](#actions-and-semantic-predicates) section. All file entries can [use variables](https://code.visualstudio.com/docs/editor/variables-reference) to specify the file loaded in the current editor or specific folders etc.
+The value for `type` must be `"antlr-debug"` to denote a debug configuration for antlr-ng grammars. For `request`, `"launch"` must be set (attach is not supported). A name for the configuration is also mandatory. The test input is entered in the **Input** view instead of a launch configuration property. If `grammar` is omitted, the extension uses the active grammar editor, then the grammar of the active grammar webview, then a visible grammar editor, or the only open grammar document. The `actionFile` parameter refers to a file structured as described in [Actions and Semantic Predicates](#actions-and-semantic-predicates). `startRule` selects the entry rule; if omitted, the first parser rule is used. `trace` logs internal debugger messages to the debug console. `printParseTree` (default `true`) prints a textual parse tree to the debug console. `visualParseTree` opens the graphical parse tree; it is enabled in the suggested configuration and snippets, and can be set to `false` to suppress the webview. All file entries can [use variables](https://code.visualstudio.com/docs/editor/variables-reference) such as `${file}` or `${workspaceFolder}`.
 If the variables provided by visual studio are not sufficient, the project [Command Variable](https://marketplace.visualstudio.com/items?itemName=rioj7.command-variable) can help.
 
 Example:
@@ -129,29 +149,39 @@ Example of the use of Command Variable:
 }
 ```
 
-To tell the interpreter where to start parsing we need a start rule. You can omit that, in which case the interpreter starts with the first parser rule in the grammar. However, specifying it allows to parse only a sub language (say, only expressions) or other subrules, instead of the entire possible language. A great possibility to focus only on those parts of your grammar that need fixing.
+To tell the interpreter where to start parsing we need a start rule. You can omit it, in which case the interpreter starts with the first parser rule in the grammar. Specifying a rule allows you to parse only a sublanguage (say, only expressions) or another subrule instead of the entire possible language, which is useful when focusing on the grammar parts that need fixing.
 
-The 2 boolean parameters determine visualizations. The entry `printParseTree` causes the debugger to print a textual parse tree to the `DEBUG CONSOLE` window, after a debug session has finished. The `visualParseTree` parameter however lets it generate a graphical parse tree that will grow on each debug step.
+The boolean parameters control the visual output. `printParseTree` causes the debugger to print a textual parse tree to the **Debug Console** after a parse run (or on completion of a breakpoint run). `visualParseTree` creates or shows the graphical parse tree webview and updates it on each step. Running without debugging still updates the graphical parse tree when it is open, but does not stop at breakpoints.
 
 ## Debugging
+
 #### Breakpoints
 
-Breakpoints can be set for parser rule enter and exit. Currently no intermediate lines are supported. Breakpoints set within a rule are moved automatically to the rule name line and act as rule enter breakpoints. If rule enter and exit are on the same source line exit takes precedence.
+Breakpoints are line-based and are resolved to all grammar marker nodes on that source line. They can be set on rule starts and ends, individual terminals, rule references, alternative markers and block elements. The marker represents the user-visible grammar element that the debugger is currently executing; a breakpoint on an imported grammar file is supported as well. Lines without any marker node are reported as invalid (unverified) by VS Code. When a marker enters a line with a breakpoint, execution stops; repeated markers on the same line do not retrigger the breakpoint until the marker leaves and re-enters that line.
+
+#### Debugger Stepping
+
+The debugger does not expose raw ATN states. A graph of grammar nodes is built from the syntax tree and the antlr-ng analysis, and each user step walks one node of that graph. Paths include skipped optional or loop elements, choose the alternative that is actually taken, and show rule starts and ends around calls and returns. For a rule call, the call node marks the referenced rule, and after the return the next node in the caller is marked. Left-recursive rules are mapped through the transformed left recursion so steps still point at the source grammar.
+
+The call stack contains one frame per active rule with the marker node's source file and range. Selecting a frame in the debug view moves the grammar editor to that position; selecting a parse tree node selects the corresponding stack frame and reveals the rule definition.
 
 #### Debug Information
-During debugging the following parsing details are shown:
 
-* Variables - a few global values like the used test input and its size, the current error count and the lexed input tokens.
-* Call stack - the parser rule invocation stack.
-* Breakpoints - rule enter + exit breakpoints.
+During debugging the following information is shown:
+
+* **Globals**: the test input, input size, current error count and the remaining input tokens. Expanding a token shows its text, type, line, offset, channel, token index and source range.
+* **Call stack**: the active grammar rules with their source positions, including rules from imported grammars.
+* **Breakpoints**: validated and unverified breakpoints on grammar lines and imported files.
+* **Parse tree**: textual output in the Debug Console and/or the live graphical parse tree.
 
 #### Limitations
-1. The debugger uses the lexer and parser interpreters found in the antlr-ng runtime. These interpreters use the same prediction engine as the standard classes, but cannot execute any target runtime code (except for action/predicate code as described above).
 
-2. The interpreters are implemented in Typescript and transpiled to Javascript, hence you should not expect high performance parsing from the debugger. However, it should be good enough for normal error search.
+1. The debugger uses the lexer and parser interpreters from antlr-ng. They use the same prediction engine as the generated parser but cannot execute target runtime code, except for action/predicate code evaluated in the JS context described above.
 
-3. Left recursive rules are pretty special and influence the way incremental visual parse tree are created. Recursive rules cache generated parser rule contexts until they are done. Only on exit they unroll and actually update the generated parse tree. Because of that no change can be displayed in the graphical parse tree before a recursive rule is left.
+2. The interpreters are implemented in TypeScript and run in the extension host, so parsing is slower than a generated parser. It is intended for error search and grammar exploration, not production parsing.
 
-4. Parser rule context variables, parameters and return values cannot be inspected, as they don't exist in the interpreter generated parse tree.
+3. Left-recursive rules cache and unroll parser rule contexts on exit. Incremental parse-tree updates therefore may not show a recursive rule's final shape until that recursive invocation has been left.
 
-5. The debugger implements a simple look ahead for upcoming symbols to guess what the next debugging step might end at (for stack trace generation, which also influences the caret position and debug marker in the editor). This is independent of the internal prediction process for ATN states (which is used for parsing). This approach often returns more than a single candidate for the next debugger step, because the actual path which is taken depends on the following input (which the debugger does not know yet). Because VS Code only can have one entry per stack frame, always the first candidate is used, which might lead to unexpected debug marker positions. This effect is most prominent in left recursive rules, but can also be seen in situations where optional rule invocations are used. Maybe at a later point also for debugger symbol look up more lookahead will be used to avoid this problem.
+4. Parser rule context variables, parameters and return values are not available in the interpreter parse tree and cannot be inspected.
+
+5. The debugger maps analysis results to grammar source markers rather than stepping through predictions lookahead. The editor and stack trace point at the grammar element being executed, not at an intermediate ATN state.

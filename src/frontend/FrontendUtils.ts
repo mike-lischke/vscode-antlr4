@@ -240,7 +240,10 @@ export class FrontendUtils {
      * @returns True if this is indeed a grammar file.
      */
     public static isGrammarFile(document?: TextDocument): boolean {
-        return document ? (document.languageId === "antlr" && document.uri.scheme === "file") : false;
+        return document
+            ? ((document.languageId === "antlr" || document.languageId === "antlr-legacy")
+                && document.uri.scheme === "file")
+            : false;
     }
 
     /**

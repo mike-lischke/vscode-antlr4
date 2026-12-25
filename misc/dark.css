@@ -40,10 +40,6 @@ body.vscode-dark .linkLabel > .predicate {
 
 /* Railroad diagrams */
 
-body.vscode-dark .atn-graph-save-image {
-    background: rgba(206, 11, 70, 1) url('../misc/save-dark.png');
-}
-
 body.vscode-dark svg.railroad-diagram text.diagram-text {
     /* Multiple choice text, not working atm. */
     font-size: 12px Hack, "Source Code Pro", monospace;
@@ -93,16 +89,4 @@ body.vscode-dark svg.railroad-diagram {
     --parse-tree-icon: #F4E1B2;
     --parse-tree-error-icon: #FFB4AB;
     --parse-tree-chevron: #CFC6B2;
-}
-
-body.vscode-dark .saveHTMLButton {
-    background-image: url(./save-html-dark.svg);
-}
-
-body.vscode-dark .rrdIcon {
-    background-image: url(./rrd-dark.svg);
-}
-
-body.vscode-dark .atnIcon {
-    background-image: url(./atn-dark.png);
 }

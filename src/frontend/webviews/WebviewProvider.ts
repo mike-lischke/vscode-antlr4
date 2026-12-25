@@ -4,7 +4,7 @@
  */
 
 import { randomBytes } from "node:crypto";
-import { basename, dirname, join } from "path";
+import { basename, dirname, extname, join } from "path";
 
 import { ExtensionContext, TextEditor, Uri, ViewColumn, Webview, WebviewPanel, window, workspace } from "vscode";
 
@@ -27,6 +27,12 @@ export type IWebviewMessage = Record<string, unknown>;
  */
 export class WebviewProvider {
     private static readonly graphTypes = new Set(["rrd", "atn", "parse-tree"]);
+    private static readonly grammarIcons = new Map<string, { light: string; dark: string }>([
+        [".g4", { light: "file-icons/grammar-light.svg", dark: "file-icons/grammar-dark.svg" }],
+        [".g", { light: "file-icons/legacy-grammar-light.svg", dark: "file-icons/legacy-grammar-dark.svg" }],
+        [".g2", { light: "file-icons/legacy-grammar-light.svg", dark: "file-icons/legacy-grammar-dark.svg" }],
+        [".g3", { light: "file-icons/legacy-grammar-light.svg", dark: "file-icons/legacy-grammar-dark.svg" }],
+    ]);
     private static readonly webviewSources = new Map<WebviewPanel, Uri>();
     private static activeWebviewPanel: WebviewPanel | undefined;
     private static shuttingDown = false;
@@ -77,6 +83,18 @@ export class WebviewProvider {
         return undefined;
     }
 
+    private static grammarIconPath(uri: Uri, context: ExtensionContext): { light: Uri; dark: Uri } | undefined {
+        const icon = WebviewProvider.grammarIcons.get(extname(uri.fsPath).toLowerCase());
+        if (!icon) {
+            return undefined;
+        }
+
+        return {
+            light: Uri.file(FrontendUtils.getMiscPath(icon.light, context)),
+            dark: Uri.file(FrontendUtils.getMiscPath(icon.dark, context)),
+        };
+    }
+
     /**
      * Shows the webview for the given grammar document, creating it if necessary.
      *
@@ -86,11 +104,13 @@ export class WebviewProvider {
      */
     public showWebview(uri: Uri, options: IWebviewShowOptions, preserveFocus = false): void {
         const uriString = uri.toString();
+        const iconPath = WebviewProvider.grammarIconPath(uri, this.context);
         this.storeRestoreState(uri, options);
 
         if (this.webViewMap.has(uriString)) {
             const [existingPanel] = this.webViewMap.get(uriString)!;
             existingPanel.title = options.title;
+            existingPanel.iconPath = iconPath;
             this.webViewMap.set(uriString, [existingPanel, options]);
             existingPanel.reveal(undefined, preserveFocus);
             void this.refreshPanel(existingPanel, uri, options);
@@ -105,6 +125,7 @@ export class WebviewProvider {
             enableScripts: true,
             retainContextWhenHidden: true,
         });
+        panel.iconPath = iconPath;
         this.webViewMap.set(uriString, [panel, options]);
         WebviewProvider.webviewSources.set(panel, uri);
         if (panel.active) {

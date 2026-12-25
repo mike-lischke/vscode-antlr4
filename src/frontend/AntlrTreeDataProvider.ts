@@ -6,6 +6,7 @@
 import { TreeDataProvider, TreeItem, EventEmitter, TextDocument, ProviderResult, Event } from "vscode";
 
 import type { IAntlrLanguageService } from "../language-service/api/index.js";
+import { FrontendUtils } from "./FrontendUtils.js";
 
 export class AntlrTreeDataProvider<T extends TreeItem> implements TreeDataProvider<T> {
     protected currentUri: string | undefined;
@@ -19,7 +20,7 @@ export class AntlrTreeDataProvider<T extends TreeItem> implements TreeDataProvid
     }
 
     public refresh(document: TextDocument | undefined): void {
-        if (document?.languageId === "antlr" && document.uri.scheme === "file") {
+        if (document && FrontendUtils.isGrammarFile(document)) {
             this.currentUri = document.uri.toString();
         } else {
             this.currentUri = undefined;

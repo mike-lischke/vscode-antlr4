@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none">
+  <!-- Report document frame (open bottom-right for conversion arrow) -->
+  <path d="M11.4 7.6V3.2C11.4 2.4 10.8 1.8 10.0 1.8H3.4C2.6 1.8 2.0 2.4 2.0 3.2V12.8C2.0 13.6 2.6 14.2 3.4 14.2H6.6" stroke="#34B3A3" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Report lines -->
+  <path d="M4.4 5.0H9.0M4.4 7.8H8.2M4.4 10.6H6.6" stroke="#34B3A3" stroke-width="1.6" stroke-linecap="round"/>
+  <!-- Conversion arrow in open corner -->
+  <path d="M8.4 11.8H14.0M11.8 9.6L14.2 11.8L11.8 14.0" stroke="#F7AE74" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

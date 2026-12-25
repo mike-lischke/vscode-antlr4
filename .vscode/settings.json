@@ -13,7 +13,6 @@
         "npx vitest": true,
         "npx vite": true,
         "npm run test": true,
-        "npm run local-test": true,
         "npm run lint": true,
         "npm run build": true,
         "npm run check": true,
