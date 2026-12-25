@@ -12,6 +12,12 @@ node_modules/
 tests/
 src/
 images/
+!images/debugging.png
+!images/legacy-conversion.png
+!images/parser-generation.png
+!images/railroad-diagrams.png
+!images/sentence-generation.png
+!images/sidebar-improvements.png
 grammars/
 doc/
 coverage/

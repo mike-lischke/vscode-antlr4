@@ -86,6 +86,18 @@ export interface IExtensionTestApi {
      * @param nodeId The parse tree node id to select.
      */
     selectParseTreeNode(nodeId: number): void;
+
+    /**
+     * Opens the What's New page when it has not been shown for the current extension version yet.
+     *
+     * @returns True when the page was opened.
+     */
+    showWhatsNewIfNeeded(): Promise<boolean>;
+
+    /**
+     * Forgets the version for which the What's New page was shown.
+     */
+    resetWhatsNewState(): Promise<void>;
 }
 
 /** Multiple symbol kinds can be involved in a symbol lookup. */

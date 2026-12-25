@@ -7,9 +7,9 @@ import * as path from "path";
 import * as fs from "fs-extra";
 
 import {
-    window, DiagnosticSeverity, ExtensionContext, workspace, languages, commands, debug, Diagnostic, TextDocument,
-    TextDocumentChangeEvent, TextEditor, TextEditorEdit, TextEditorSelectionChangeEvent,
-    TreeItem, ViewColumn, ConfigurationChangeEvent, Uri,
+    window, DiagnosticSeverity, ExtensionContext, ExtensionMode, workspace, languages, commands, debug, Diagnostic,
+    TextDocument, TextDocumentChangeEvent, TextEditor, TextEditorEdit, TextEditorSelectionChangeEvent, TreeItem,
+    ViewColumn, ConfigurationChangeEvent, Uri,
 } from "vscode";
 import type { DebugConfiguration, WorkspaceFolder } from "vscode";
 
@@ -39,6 +39,7 @@ import { ParseTreeProvider } from "./frontend/webviews/ParseTreeProvider.js";
 import { DebugInputProvider } from "./frontend/webviews/DebugInputProvider.js";
 import { DebugParsingProvider } from "./frontend/webviews/DebugParsingProvider.js";
 import { ParserGenerationProvider } from "./frontend/webviews/ParserGenerationProvider.js";
+import { WhatsNewProvider } from "./frontend/webviews/WhatsNewProvider.js";
 import { GrammarConversionActions } from "./frontend/GrammarConversionActions.js";
 import { GrammarConversionReportProvider } from "./frontend/GrammarConversionReportProvider.js";
 
@@ -106,6 +107,7 @@ export class ExtensionHost {
     private precedenceAssistantProvider: PrecedenceAssistantProvider;
     private grammarConversionProvider: GrammarConversionReportProvider;
     private grammarConversionActions: GrammarConversionActions;
+    private whatsNewProvider: WhatsNewProvider;
 
     public constructor(context: ExtensionContext) {
         Log.setChannel(outputChannel);
@@ -170,6 +172,8 @@ export class ExtensionHost {
         this.grammarConversionProvider.attachTreeView(conversionTree);
         context.subscriptions.push(conversionTree, this.grammarConversionProvider);
 
+        this.whatsNewProvider = new WhatsNewProvider(context);
+
         this.registerEventHandlers(context);
         this.addProvidersAndCommands(context);
 
@@ -196,6 +200,10 @@ export class ExtensionHost {
                 ATNGraphProvider.addStatesForGrammar(antlrPath, document.fileName);
                 this.restoreWebviews(document.uri);
             }
+        }
+
+        if (context.extensionMode !== ExtensionMode.Test) {
+            void this.whatsNewProvider.showIfNeeded();
         }
     }
 
@@ -262,6 +270,24 @@ export class ExtensionHost {
      */
     public getGrammarConversionState(): IGrammarConversionSnapshot | undefined {
         return this.grammarConversionProvider.current;
+    }
+
+    /**
+     * Opens the What's New page when it has not been shown for the current extension version yet.
+     *
+     * @returns True when the page was opened.
+     */
+    public showWhatsNewIfNeeded(): Promise<boolean> {
+        return this.whatsNewProvider.showIfNeeded();
+    }
+
+    /**
+     * Forgets the version for which the What's New page was shown. Used by integration tests.
+     *
+     * @returns A promise that resolves when the remembered version was cleared.
+     */
+    public resetWhatsNewState(): Promise<void> {
+        return this.whatsNewProvider.resetLastShownVersion();
     }
 
     /**
@@ -485,6 +511,10 @@ export class ExtensionHost {
             void workspace.openTextDocument(Uri.parse(grammar)).then((document) => {
                 return window.showTextDocument(document, ViewColumn.Active, false);
             });
+        }));
+
+        context.subscriptions.push(commands.registerCommand("antlr.showWhatsNew", () => {
+            this.whatsNewProvider.show();
         }));
 
         context.subscriptions.push(commands.registerCommand("antlr.revealGrammarRange",

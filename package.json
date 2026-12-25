@@ -7,7 +7,7 @@
         "color": "#2789e1",
         "theme": "dark"
     },
-    "version": "3.0.0",
+    "version": "3.0.1",
     "publisher": "mike-lischke",
     "license": "SEE LICENSE IN License.txt",
     "repository": {
@@ -29,7 +29,8 @@
     "type": "module",
     "activationEvents": [
         "onDebugResolve:antlr-debug",
-        "onLanguage:antlr-injection"
+        "onLanguage:antlr-injection",
+        "onStartupFinished"
     ],
     "contributes": {
         "languages": [
@@ -479,6 +480,11 @@
                 "title": "Clear Conversion Report",
                 "category": "antlr-ng",
                 "icon": "$(discard)"
+            },
+            {
+                "command": "antlr.showWhatsNew",
+                "title": "Show What's New",
+                "category": "antlr-ng"
             }
         ],
         "submenus": [

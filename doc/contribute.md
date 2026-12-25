@@ -48,7 +48,7 @@ Useful npm scripts:
 | `npm run test:e2e` | Build, compile and run the extension-host E2E tests. |
 | `npm run bundle:package` | Build the production bundle. |
 | `npm run package` | Package the extension as a `.vsix` with VSCE. |
-| `npm run publish` | Publish the extension to the Marketplace. |
+| `npm run publish` | Publish the extension locally with a stored Marketplace Personal Access Token. CI uses Trusted Publishing instead. |
 | `npm run vscode:prepublish` | Runs `check`, `test`, `test:e2e` and the production bundle before packaging. |
 
 To run the extension, open the Run and Debug view and start the **Launch Extension** configuration (its `build` pre-launch task bundles the extension). A new VS Code window titled `[Extension Development Host]` opens with the extension loaded from your checkout. Open a `.g4` grammar, click the antlr-ng logo in the activity bar and use the views and commands. For type checking while developing, start the `tsc` task or re-run `npm run check`. Close the Extension Development Host window to stop the debug session.
@@ -67,4 +67,6 @@ The extension-host tests live in `tests/e2e/`. `npm run test:e2e` builds the ext
 
 Code style and architecture rules are documented in [.github/copilot-instructions.md](../.github/copilot-instructions.md) and [AGENTS.md](../AGENTS.md); structural decisions are recorded in [doc/adr/](adr/README.md).
 
-CI runs on pushes and pull requests to `main` with Node 24.x and 26.x: `npm ci`, `npm run check`, `npm test` and the E2E suite under `xvfb-run`. On tags matching `v<version>`, CI verifies the tag against `package.json` and that the lockfile uses registry packages, then packages and uploads the `.vsix`.
+CI runs on pushes and pull requests to `main` with Node 24.x and 26.x: `npm ci`, `npm run check`, `npm test` and the E2E suite under `xvfb-run`. On tags matching `v<version>`, CI verifies the tag against `package.json` and that the lockfile uses registry packages, then packages the `.vsix` and publishes it to the Visual Studio Marketplace through Trusted Publishing (GitHub OIDC). No Personal Access Token is stored in the repository. The Marketplace publisher must have a Trusted Publishing policy for this repository and the workflow file `nodejs.yml`.
+
+To publish a release, update the version in `package.json` and `package-lock.json`, add the release notes, commit the changes and push a matching `v<version>` tag. The tag workflow publishes the extension automatically.

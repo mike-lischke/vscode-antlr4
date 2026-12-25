@@ -150,7 +150,7 @@ VS Code 1.100 or newer, and `engines.vscode` is currently `^1.150.0` to match `@
 CI (`.github/workflows/nodejs.yml`) runs on push/pull request to `main` and on `v*` tags with Node 24.x and 26.x:
 `npm ci`, `npm run check`, `npm test` and `npm run test:e2e` via `xvfb-run`. Tags additionally verify that the tag
 matches `package.json` and that the lockfile only references the npm registry, then package the VSIX from the Node
-24.x job. `vscode:prepublish` runs `npm run check`, `npm test`, `npm run test:e2e` and `npm run bundle:package` before
+24.x job and publish it through Marketplace Trusted Publishing (OIDC). `vscode:prepublish` runs `npm run check`, `npm test`, `npm run test:e2e` and `npm run bundle:package` before
 `vsce package`/`publish`. Neither the build nor the tests need a JDK.
 
 ---

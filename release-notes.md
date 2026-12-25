@@ -1,6 +1,12 @@
-<img src="misc/antlr-ng-logo.svg" title="ANTLR Next Generation" alt="antlr-ng" width="96" height="96"/><label style="font-size: 70%">Part of the Next Generation ANTLR Project</label>
+<img src="misc/antlr-ng-logo.png" title="ANTLR Next Generation" alt="antlr-ng" width="96" height="96"/><label style="font-size: 70%">Part of the Next Generation ANTLR Project</label>
 
 # Release Notes
+
+## 3.0.1
+
+- Added a **What's New** page that opens once after installing or updating to a new version. Reopen it at any time with **Show What's New** from the Command Palette.
+- Fixed the Marketplace README logo to use a PNG image instead of an SVG.
+- Releases are now published to the Visual Studio Marketplace from GitHub Actions using Trusted Publishing (OpenID Connect) without a stored Personal Access Token.
 
 ## 3.0.0
 

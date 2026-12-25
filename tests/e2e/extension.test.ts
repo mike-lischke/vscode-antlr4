@@ -23,6 +23,8 @@ interface IExtensionTestApi {
         directlyLeftRecursive: boolean;
         reason?: string;
     };
+    showWhatsNewIfNeeded(): Promise<boolean>;
+    resetWhatsNewState(): Promise<void>;
 }
 
 describe("antlr-ng extension integration", () => {
@@ -100,8 +102,34 @@ describe("antlr-ng extension integration", () => {
             "antlr.refactor.combineGrammar",
             "antlr.refactor.inlineImports",
             "antlr.refactor.extractRulesToGrammar",
+            "antlr.showWhatsNew",
         ]) {
             assert.ok(commands.includes(command), `Expected command ${command} to be registered`);
+        }
+    });
+
+    it("Shows the What's New page once per extension version", async () => {
+        const api = testApi;
+        assert.ok(api, "Expected the extension test API");
+        await api.resetWhatsNewState();
+        try {
+            assert.strictEqual(await api.showWhatsNewIfNeeded(), true);
+            await E2eUtils.waitForWebviewTab("What's New");
+            await E2eUtils.closeWebviewTabs();
+
+            assert.strictEqual(await api.showWhatsNewIfNeeded(), false);
+            const tabs = vscode.window.tabGroups.all.flatMap((group) => {
+                return group.tabs;
+            });
+            assert.ok(!tabs.some((tab) => {
+                return tab.label === "What's New" && tab.input instanceof vscode.TabInputWebview;
+            }));
+
+            await vscode.commands.executeCommand("antlr.showWhatsNew");
+            await E2eUtils.waitForWebviewTab("What's New");
+        } finally {
+            await E2eUtils.closeWebviewTabs();
+            await api.resetWhatsNewState();
         }
     });
 

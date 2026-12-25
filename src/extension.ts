@@ -49,6 +49,12 @@ export const activate = (context: ExtensionContext): IExtensionTestApi | undefin
             selectParseTreeNode: (nodeId) => {
                 extensionHost.selectParseTreeNode(nodeId);
             },
+            showWhatsNewIfNeeded: () => {
+                return extensionHost.showWhatsNewIfNeeded();
+            },
+            resetWhatsNewState: () => {
+                return extensionHost.resetWhatsNewState();
+            },
         };
     }
 

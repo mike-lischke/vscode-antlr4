@@ -1,7 +1,7 @@
 [![Build & Test](https://img.shields.io/github/actions/workflow/status/mike-lischke/vscode-antlr4/nodejs.yml?branch=main&style=for-the-badge&color=green&logo=github)](https://github.com/mike-lischke/vscode-antlr4/actions/workflows/nodejs.yml) ![License](https://img.shields.io/github/license/mike-lischke/vscode-antlr4?style=for-the-badge&color=lightgreen) [![Downloads](https://vsmarketplacebadges.dev/downloads-short/mike-lischke.vscode-antlr4.svg?style=for-the-badge&color=blue&label=Downloads)](https://marketplace.visualstudio.com/items?itemName=mike-lischke.vscode-antlr4) [![Rating](https://vsmarketplacebadges.dev/rating-short/mike-lischke.vscode-antlr4.svg?style=for-the-badge&color=yellow&label=Rating)](https://marketplace.visualstudio.com/items?itemName=mike-lischke.vscode-antlr4)
 
 <p align="center">
-<img src="misc/antlr-ng-logo.svg" title="ANTLR Next Generation" alt="antlr-ng the parser generator" height="200"/><br/>
+<img src="misc/antlr-ng-logo.png" title="ANTLR Next Generation" alt="antlr-ng the parser generator" height="200"/><br/>
 <label style="font-size: 90%">Part of the Next Generation ANTLR Project</label>
 </p>
 <hr />
@@ -19,6 +19,7 @@
 * **Refactorings and improvements**: extract/inline rules, left factoring, left-recursion conversions, split/combine grammars, inline imports, extract rules to imported grammars, improvement Code Lenses and the Precedence Assistant.
 * **Legacy grammar conversion**: convert ANTLR v2/v3 `.g`, `.g2` and `.g3` grammars to antlr-ng syntax with a diff view and conversion report.
 * **Sentence generation view**: configure and run sentence generation directly in an editor webview.
+* **What's New page**: opens once after installing or updating to a new version; reopen it with **Show What's New** from the Command Palette.
 
 ## Features
 
