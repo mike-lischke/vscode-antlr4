@@ -4,7 +4,7 @@
     "description": "Language support for antlr-ng grammar files",
     "icon": "misc/antlr-ng-logo.png",
     "galleryBanner": {
-        "color": "#2789e1",
+        "color": "#1f1f1f",
         "theme": "dark"
     },
     "version": "3.0.1",
