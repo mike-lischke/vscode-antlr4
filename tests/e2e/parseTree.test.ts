@@ -530,8 +530,8 @@ describe("antlr-ng parse tree view", () => {
             });
             assert.strictEqual(editor.document.uri.fsPath, grammarPath);
             assert.strictEqual(api().getParseTreeSelection(), expression.id);
-            console.log("PARSE TREE DEBUG LOG\n" + debugLog.join("\n"));
         } finally {
+            console.log("PARSE TREE DEBUG LOG\n" + debugLog.join("\n"));
             for (const subscription of subscriptions) {
                 subscription.dispose();
             }
