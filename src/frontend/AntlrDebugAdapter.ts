@@ -10,7 +10,7 @@ import {
 import { DebugProtocol } from "@vscode/debugprotocol";
 
 import {
-    Uri, window, workspace, WorkspaceFolder,
+    debug, Disposable, Uri, window, workspace, WorkspaceFolder,
 } from "vscode";
 import * as fs from "fs-extra";
 import * as path from "path";
@@ -66,6 +66,8 @@ export class AntlrDebugAdapter extends DebugSession {
     private showGraphicalParseTree = false;
     private autoRefresh = false;
     private testInput = "";
+    private sessionStartListener: Disposable | undefined;
+    private sessionStartResolve: ((started: boolean) => void) | undefined;
 
     // Some variables, which are updated between each scope/var request.
     private tokens: CommonToken[] | undefined;
@@ -79,13 +81,15 @@ export class AntlrDebugAdapter extends DebugSession {
      * @param languageService The language service used to query diagnostics.
      * @param inputProvider The provider for the test input in the debug view.
      * @param consumers A list of consumers that need a notification on certain events during debug.
+     * @param sessionId The ID of the VS Code debug session this adapter belongs to.
      */
     public constructor(
         private folder: WorkspaceFolder | undefined,
         private debugService: IDebugService,
         private languageService: IAntlrLanguageService,
         private inputProvider: DebugInputProvider,
-        private consumers: IDebuggerConsumer[]) {
+        private consumers: IDebuggerConsumer[],
+        private sessionId: string) {
         super();
 
         this.setDebuggerLinesStartAt1(true);
@@ -97,11 +101,13 @@ export class AntlrDebugAdapter extends DebugSession {
     }
 
     public override shutdown(): void {
+        this.cancelSessionStartWait();
         this.inputProvider.cancelInputRequest();
         this.releaseGrammar();
     }
 
     public override dispose(): void {
+        this.cancelSessionStartWait();
         this.inputProvider.cancelInputRequest();
         this.releaseGrammar();
         super.dispose();
@@ -109,6 +115,7 @@ export class AntlrDebugAdapter extends DebugSession {
 
     protected override disconnectRequest(response: DebugProtocol.DisconnectResponse,
         args: DebugProtocol.DisconnectArguments): void {
+        this.cancelSessionStartWait();
         this.inputProvider.cancelInputRequest();
         this.releaseGrammar();
         super.disconnectRequest(response, args);
@@ -253,8 +260,10 @@ export class AntlrDebugAdapter extends DebugSession {
             this.showTextualParseTree = args.printParseTree ?? false;
             this.showGraphicalParseTree = args.visualParseTree ?? false;
 
+            let startRuleIndex: number;
+            let testInput: string;
             try {
-                const startRuleIndex = args.startRule ? this.debugger!.ruleIndexFromName(args.startRule) : 0;
+                startRuleIndex = args.startRule ? this.debugger!.ruleIndexFromName(args.startRule) : 0;
 
                 if (startRuleIndex < 0) {
                     this.releaseGrammar();
@@ -266,8 +275,8 @@ export class AntlrDebugAdapter extends DebugSession {
                     return;
                 }
 
-                const testInput = await this.inputProvider.requestInput();
-                if (testInput === undefined) {
+                const input = await this.inputProvider.requestInput();
+                if (input === undefined) {
                     this.releaseGrammar();
                     this.sendErrorResponse(response, {
                         id: 3,
@@ -277,8 +286,7 @@ export class AntlrDebugAdapter extends DebugSession {
                     return;
                 }
 
-                this.testInput = testInput;
-                this.debugger!.start(startRuleIndex, testInput, args.noDebug ? true : false);
+                testInput = input;
             } catch (e) {
                 this.releaseGrammar();
                 const message = e instanceof Error ? e.message : String(e);
@@ -290,7 +298,26 @@ export class AntlrDebugAdapter extends DebugSession {
                 return;
             }
 
+            this.testInput = testInput;
+
+            // VS Code only reports a debug session as started to extensions after the launch response was processed.
+            // Starting the debugger earlier would emit its events (and update views like the parse tree) before the
+            // session start event fires.
+            const sessionStarted = this.waitForSessionStart();
             this.sendResponse(response);
+
+            if (!await sessionStarted || !this.debugger) {
+                return;
+            }
+
+            try {
+                this.debugger.start(startRuleIndex, testInput, args.noDebug ? true : false);
+            } catch (e) {
+                const message = e instanceof Error ? e.message : String(e);
+                this.sendEvent(new OutputEvent(`Could not launch debug session:\n\n${message}\n`));
+                this.sendEvent(new TerminatedEvent());
+                this.releaseGrammar();
+            }
         });
     }
 
@@ -725,6 +752,37 @@ export class AntlrDebugAdapter extends DebugSession {
             this.debugService.releaseGrammar(this.loadedGrammar);
             this.loadedGrammar = undefined;
         }
+    }
+
+    /**
+     * Waits until VS Code reported this debug session as started to extensions. Extension host handlers (for
+     * example the parse tree synchronization) rely on that event, so no debugger events may be emitted before it
+     * fires.
+     *
+     * @returns A promise that resolves to true when the session started, or false when the wait was cancelled.
+     */
+    private waitForSessionStart(): Promise<boolean> {
+        return new Promise<boolean>((resolve) => {
+            this.sessionStartResolve = resolve;
+            this.sessionStartListener = debug.onDidStartDebugSession((session) => {
+                if (session.id === this.sessionId) {
+                    this.finishSessionStartWait(true);
+                }
+            });
+        });
+    }
+
+    private finishSessionStartWait(started: boolean): void {
+        this.sessionStartListener?.dispose();
+        this.sessionStartListener = undefined;
+
+        const resolve = this.sessionStartResolve;
+        this.sessionStartResolve = undefined;
+        resolve?.(started);
+    }
+
+    private cancelSessionStartWait(): void {
+        this.finishSessionStartWait(false);
     }
 
     private createSource(filePath: string): Source {

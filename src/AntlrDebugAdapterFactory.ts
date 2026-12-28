@@ -28,7 +28,7 @@ export class AntlrDebugAdapterFactory implements DebugAdapterDescriptorFactory {
                 server.close();
 
                 const debugSession = new AntlrDebugAdapter(session.workspaceFolder, this.debugService,
-                    this.languageService, this.inputProvider, [this.parseTreeProvider]);
+                    this.languageService, this.inputProvider, [this.parseTreeProvider], session.id);
                 debugSession.setRunAsServer(true);
                 debugSession.start(socket, socket);
             });
