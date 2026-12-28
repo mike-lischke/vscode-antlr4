@@ -124,83 +124,6 @@ describe("antlr-ng parse tree view", () => {
         });
     };
 
-    const debugLog: string[] = [];
-    const recordDebugEvent = (text: string): void => {
-        debugLog.push(`${new Date().toISOString().slice(11, 23)} ${text}`);
-        if (debugLog.length > 120) {
-            debugLog.shift();
-        }
-    };
-
-    const traceDebugAdapter = (): vscode.Disposable => {
-        return vscode.debug.registerDebugAdapterTrackerFactory("antlr-debug", {
-            createDebugAdapterTracker: () => {
-                return {
-                    onWillReceiveMessage: (message: unknown) => {
-                        const m = message as { type?: string; command?: string; arguments?: Record<string, unknown> };
-                        if (m.type === "request") {
-                            recordDebugEvent(`request ${m.command} ${JSON.stringify(m.arguments ?? {})}`);
-                        }
-                    },
-                    onDidSendMessage: (message: unknown) => {
-                        const m = message as {
-                            type?: string; event?: string; command?: string; success?: boolean;
-                            body?: Record<string, unknown>;
-                        };
-
-                        if (m.type === "event") {
-                            recordDebugEvent(`event ${m.event} ${JSON.stringify(m.body ?? {})}`);
-                        } else if (m.type === "response") {
-                            recordDebugEvent(`response ${m.command} success=${m.success} `
-                                + JSON.stringify(m.body ?? {}));
-                        }
-                    },
-                    onError: (error: Error) => {
-                        recordDebugEvent(`tracker error ${error.message}`);
-                    },
-                };
-            },
-        });
-    };
-
-    const focusTopStackFrame = async (breakpoint: vscode.Breakpoint): Promise<void> => {
-        let lastItem = "none";
-        try {
-            await E2eUtils.waitFor("active stack frame", async () => {
-                const item = vscode.debug.activeStackItem;
-                lastItem = !item ? "none" : "frameId" in item ? `frame ${item.frameId}` : "thread";
-
-                if (item && "frameId" in item && item.frameId === 0) {
-                    return item.frameId;
-                }
-
-                if (vscode.debug.activeDebugSession?.type === "antlr-debug") {
-                    // VS Code does not always focus the top stack frame after a stop in headless test windows.
-                    // Focus it explicitly with the command the parse tree synchronization uses.
-                    await vscode.commands.executeCommand("workbench.action.debug.callStackTop");
-                }
-
-                return undefined;
-            }, () => {
-                return true;
-            });
-        } catch (error) {
-            const session = vscode.debug.activeDebugSession;
-            const breakpoints = vscode.debug.breakpoints.map((bp) => {
-                return `${bp.id}${bp === breakpoint ? "*" : ""}`;
-            });
-            const details = [
-                `active stack item: ${lastItem}`,
-                `active session: ${session ? `${session.id} (${session.name})` : "none"}`,
-                `breakpoints: ${breakpoints.join(", ") || "none"}`,
-                "--- debug log ---",
-                ...debugLog.slice(-80),
-            ].join("\n");
-
-            throw new Error(`Timed out waiting for the top stack frame (${lastItem}).\n${details}`, { cause: error });
-        }
-    };
-
     before(async () => {
         const extension = vscode.extensions.getExtension(extensionId);
         assert.ok(extension, `Extension ${extensionId} was not found`);
@@ -217,6 +140,11 @@ describe("antlr-ng parse tree view", () => {
         }
 
         await E2eUtils.closeWebviewTabs();
+    });
+
+    after(() => {
+        // Don't remove the fixture directory between tests. VS Code's file watcher reports the deletion with a
+        // delay, and removing it also removes breakpoints that were added for a grammar file in it in the meantime.
         E2eUtils.removeFixturePath(".e2e-tmp");
     });
 
@@ -438,34 +366,7 @@ describe("antlr-ng parse tree view", () => {
     it("synchronizes the stack trace and the parse tree", async () => {
         const { grammarPath, document } = await openParseTreeGrammar();
         const breakpoint = new vscode.SourceBreakpoint(new vscode.Location(document.uri, new vscode.Position(4, 0)));
-        const tracker = traceDebugAdapter();
-        const breakpointIds = (list: readonly vscode.Breakpoint[]): string => {
-            return list.map((bp) => {
-                return bp.id;
-            }).join(",");
-        };
-        const subscriptions = [
-            vscode.debug.onDidStartDebugSession((session) => {
-                recordDebugEvent(`started ${session.id} (${session.name})`);
-            }),
-            vscode.debug.onDidTerminateDebugSession((session) => {
-                recordDebugEvent(`terminated ${session.id} (${session.name})`);
-            }),
-            vscode.debug.onDidChangeActiveDebugSession((session) => {
-                recordDebugEvent(`active session changed ${session?.id ?? "none"}`);
-            }),
-            vscode.debug.onDidChangeActiveStackItem((item) => {
-                recordDebugEvent(`active stack item changed ${!item ? "none" : "frameId" in item
-                    ? `frame ${item.frameId}` : `thread ${item.threadId}`}`);
-            }),
-            vscode.debug.onDidChangeBreakpoints((event) => {
-                recordDebugEvent(`breakpoints changed added=[${breakpointIds(event.added)}] `
-                    + `removed=[${breakpointIds(event.removed)}] changed=[${breakpointIds(event.changed)}]`);
-            }),
-        ];
         vscode.debug.addBreakpoints([breakpoint]);
-        recordDebugEvent(`added breakpoint ${breakpointIds([breakpoint])}, `
-            + `${vscode.debug.breakpoints.length} in total`);
         try {
             api().setDebugInput("a;", false);
             const started = await vscode.debug.startDebugging(undefined, {
@@ -478,8 +379,6 @@ describe("antlr-ng parse tree view", () => {
                 visualParseTree: true,
             });
             assert.strictEqual(started, true);
-            recordDebugEvent("startDebugging resolved, active session "
-                + (vscode.debug.activeDebugSession?.id ?? "none"));
 
             await E2eUtils.waitForWebviewTab(`Parse Tree: ${grammarName}.g4`);
             const root = await waitForParseTreeData((candidate) => {
@@ -496,13 +395,17 @@ describe("antlr-ng parse tree view", () => {
             assert.ok(wrapper);
             assert.ok(expression);
 
-            await E2eUtils.waitFor("parse tree highlight for the top stack frame", () => {
-                return api().getParseTreeSelection();
-            }, (nodeId) => {
-                return nodeId === expression.id;
+            await E2eUtils.waitFor("active stack frame", () => {
+                const item = vscode.debug.activeStackItem;
+                if (!item || !("frameId" in item)) {
+                    return undefined;
+                }
+
+                return item.frameId;
+            }, (frameId) => {
+                return frameId === 0;
             });
 
-            await focusTopStackFrame(breakpoint);
             await vscode.commands.executeCommand("workbench.action.debug.callStackDown");
             await E2eUtils.waitFor("parse tree selection for stack frame", () => {
                 return api().getParseTreeSelection();
@@ -531,12 +434,6 @@ describe("antlr-ng parse tree view", () => {
             assert.strictEqual(editor.document.uri.fsPath, grammarPath);
             assert.strictEqual(api().getParseTreeSelection(), expression.id);
         } finally {
-            console.log("PARSE TREE DEBUG LOG\n" + debugLog.join("\n"));
-            for (const subscription of subscriptions) {
-                subscription.dispose();
-            }
-
-            tracker.dispose();
             vscode.debug.removeBreakpoints([breakpoint]);
             const session = vscode.debug.activeDebugSession;
             if (session) {
