@@ -617,6 +617,7 @@ export class ExtensionHost {
         context.subscriptions.push(debug.onDidChangeActiveStackItem((item) => {
             if (item && "frameId" in item && item.session.type === "antlr-debug") {
                 this.parseTreeProvider.highlightStackFrame(item.frameId);
+                this.parseTreeProvider.showIfHidden();
             }
         }));
 

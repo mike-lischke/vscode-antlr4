@@ -124,6 +124,33 @@ describe("antlr-ng parse tree view", () => {
         });
     };
 
+    const focusTopStackFrame = async (): Promise<void> => {
+        let lastItem = "none";
+        try {
+            await E2eUtils.waitFor("active stack frame", async () => {
+                const item = vscode.debug.activeStackItem;
+                lastItem = !item ? "none" : "frameId" in item ? `frame ${item.frameId}` : "thread";
+
+                if (item && "frameId" in item && item.frameId === 0) {
+                    return item.frameId;
+                }
+
+                if (vscode.debug.activeDebugSession?.type === "antlr-debug") {
+                    // VS Code does not always focus the top stack frame after a stop in headless test windows.
+                    // Focus it explicitly with the command the parse tree synchronization uses.
+                    await vscode.commands.executeCommand("workbench.action.debug.callStackTop");
+                }
+
+                return undefined;
+            }, () => {
+                return true;
+            });
+        } catch (error) {
+            throw new Error(`Timed out waiting for the top stack frame (active stack item: ${lastItem}).`,
+                { cause: error });
+        }
+    };
+
     before(async () => {
         const extension = vscode.extensions.getExtension(extensionId);
         assert.ok(extension, `Extension ${extensionId} was not found`);
@@ -390,17 +417,13 @@ describe("antlr-ng parse tree view", () => {
             assert.ok(wrapper);
             assert.ok(expression);
 
-            await E2eUtils.waitFor("active stack frame", () => {
-                const item = vscode.debug.activeStackItem;
-                if (!item || !("frameId" in item)) {
-                    return undefined;
-                }
-
-                return item.frameId;
-            }, (frameId) => {
-                return frameId === 0;
+            await E2eUtils.waitFor("parse tree highlight for the top stack frame", () => {
+                return api().getParseTreeSelection();
+            }, (nodeId) => {
+                return nodeId === expression.id;
             });
 
+            await focusTopStackFrame();
             await vscode.commands.executeCommand("workbench.action.debug.callStackDown");
             await E2eUtils.waitFor("parse tree selection for stack frame", () => {
                 return api().getParseTreeSelection();

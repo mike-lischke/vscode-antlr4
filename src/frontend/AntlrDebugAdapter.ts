@@ -66,6 +66,7 @@ export class AntlrDebugAdapter extends DebugSession {
     private showGraphicalParseTree = false;
     private autoRefresh = false;
     private testInput = "";
+    private parseTreeShowTimer: ReturnType<typeof setTimeout> | undefined;
 
     // Some variables, which are updated between each scope/var request.
     private tokens: CommonToken[] | undefined;
@@ -97,11 +98,13 @@ export class AntlrDebugAdapter extends DebugSession {
     }
 
     public override shutdown(): void {
+        this.clearParseTreeShowTimer();
         this.inputProvider.cancelInputRequest();
         this.releaseGrammar();
     }
 
     public override dispose(): void {
+        this.clearParseTreeShowTimer();
         this.inputProvider.cancelInputRequest();
         this.releaseGrammar();
         super.dispose();
@@ -109,6 +112,7 @@ export class AntlrDebugAdapter extends DebugSession {
 
     protected override disconnectRequest(response: DebugProtocol.DisconnectResponse,
         args: DebugProtocol.DisconnectArguments): void {
+        this.clearParseTreeShowTimer();
         this.inputProvider.cancelInputRequest();
         this.releaseGrammar();
         super.disconnectRequest(response, args);
@@ -228,6 +232,7 @@ export class AntlrDebugAdapter extends DebugSession {
         try {
             this.setup(args.grammar, args.actionFile, snapshot);
             this.parseTreeProvider?.setSessionGrammar(Uri.file(args.grammar));
+            this.parseTreeProvider?.setAutoShowOnStop(false);
             for (const consumer of this.consumers) {
                 consumer.debugger = this.debugger!;
                 consumer.refresh(Uri.file(args.grammar));
@@ -252,6 +257,7 @@ export class AntlrDebugAdapter extends DebugSession {
 
             this.showTextualParseTree = args.printParseTree ?? false;
             this.showGraphicalParseTree = args.visualParseTree ?? false;
+            this.parseTreeProvider?.setAutoShowOnStop(this.showGraphicalParseTree && !this.autoRefresh);
 
             try {
                 const startRuleIndex = args.startRule ? this.debugger!.ruleIndexFromName(args.startRule) : 0;
@@ -589,30 +595,30 @@ export class AntlrDebugAdapter extends DebugSession {
 
         this.debugger.on("stopOnStep", () => {
             this.notifyConsumers(Uri.file(grammar));
-            this.showParseTreeIfHidden(grammar);
             this.parseTreeProvider?.highlightStackFrame(0);
             this.sendEvent(new StoppedEvent("step", AntlrDebugAdapter.threadId));
+            this.scheduleParseTreeShow();
         });
 
         this.debugger.on("stopOnPause", () => {
             this.notifyConsumers(Uri.file(grammar));
-            this.showParseTreeIfHidden(grammar);
             this.parseTreeProvider?.highlightStackFrame(0);
             this.sendEvent(new StoppedEvent("pause", AntlrDebugAdapter.threadId));
+            this.scheduleParseTreeShow();
         });
 
         this.debugger.on("stopOnBreakpoint", () => {
             this.notifyConsumers(Uri.file(grammar));
-            this.showParseTreeIfHidden(grammar);
             this.parseTreeProvider?.highlightStackFrame(0);
             this.sendEvent(new StoppedEvent("breakpoint", AntlrDebugAdapter.threadId));
+            this.scheduleParseTreeShow();
         });
 
         this.debugger.on("stopOnException", () => {
             this.notifyConsumers(Uri.file(grammar));
-            this.showParseTreeIfHidden(grammar);
             this.parseTreeProvider?.highlightStackFrame(0);
             this.sendEvent(new StoppedEvent("exception", AntlrDebugAdapter.threadId));
+            this.scheduleParseTreeShow();
         });
 
         this.debugger.on("breakpointValidated", (bp: IGrammarBreakPoint) => {
@@ -639,6 +645,8 @@ export class AntlrDebugAdapter extends DebugSession {
         });
 
         this.debugger.on("end", () => {
+            this.clearParseTreeShowTimer();
+            this.parseTreeProvider?.setAutoShowOnStop(false);
             this.notifyConsumers(Uri.file(grammar));
             if (this.showTextualParseTree) {
                 let text = "";
@@ -774,17 +782,24 @@ export class AntlrDebugAdapter extends DebugSession {
         }
     }
 
-    private showParseTreeIfHidden(grammar: string): void {
-        if (!this.showGraphicalParseTree || this.autoRefresh || !this.parseTreeProvider) {
-            return;
-        }
+    /**
+     * Schedules the parse tree webview to be shown if it isn't opened by the stack frame synchronization.
+     * The webview is normally opened by the extension host when VS Code reports the active stack frame after
+     * the stop, so opening it doesn't interfere with the stack frame focus. This timer is a fallback for cases
+     * where no stack frame focus is reported.
+     */
+    private scheduleParseTreeShow(): void {
+        this.clearParseTreeShowTimer();
+        this.parseTreeShowTimer = setTimeout(() => {
+            this.parseTreeShowTimer = undefined;
+            this.parseTreeProvider?.showIfHidden();
+        }, 1000);
+    }
 
-        const grammarUri = Uri.file(grammar);
-        if (!this.parseTreeProvider.hasOpenParseTreeFor(grammarUri)) {
-            // Keep focus on the debug view, otherwise the active stack frame is lost when the parse tree opens.
-            this.parseTreeProvider.showWebview(grammarUri, {
-                title: "Parse Tree: " + path.basename(grammar),
-            }, true);
+    private clearParseTreeShowTimer(): void {
+        if (this.parseTreeShowTimer) {
+            clearTimeout(this.parseTreeShowTimer);
+            this.parseTreeShowTimer = undefined;
         }
     }
 

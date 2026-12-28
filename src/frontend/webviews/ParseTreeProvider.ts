@@ -30,6 +30,7 @@ export class ParseTreeProvider extends WebviewProvider implements IDebuggerConsu
     private selectedNodeId?: number;
     private suppressStackSync = false;
     private stackSyncSuppressionId = 0;
+    private autoShowOnStop = false;
 
     /**
      * @returns The last generated parse tree webview HTML.
@@ -82,6 +83,27 @@ export class ParseTreeProvider extends WebviewProvider implements IDebuggerConsu
      */
     public setSessionGrammar(grammarUri: Uri): void {
         this.sessionGrammarUri = grammarUri;
+    }
+
+    /**
+     * Enables or disables automatically showing the parse tree webview when a debug session stops.
+     *
+     * @param enabled Whether the parse tree should be shown when debugging stops.
+     */
+    public setAutoShowOnStop(enabled: boolean): void {
+        this.autoShowOnStop = enabled;
+    }
+
+    /** Shows the parse tree webview for the current debug session if it is enabled and not open yet. */
+    public showIfHidden(): void {
+        if (!this.autoShowOnStop || !this.sessionGrammarUri || this.hasWebview(this.sessionGrammarUri)) {
+            return;
+        }
+
+        // Don't take focus away from the debug view, otherwise the active stack frame is lost.
+        this.showWebview(this.sessionGrammarUri, {
+            title: "Parse Tree: " + basename(this.sessionGrammarUri.fsPath),
+        }, true);
     }
 
     /**
