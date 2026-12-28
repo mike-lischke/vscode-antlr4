@@ -138,9 +138,7 @@ describe("antlr-ng parse tree view", () => {
                 return {
                     onWillReceiveMessage: (message: unknown) => {
                         const m = message as { type?: string; command?: string; arguments?: Record<string, unknown> };
-                        const commands = ["launch", "setBreakpoints", "configurationDone", "threads", "stackTrace",
-                            "disconnect", "terminate", "continue", "next", "stepIn"];
-                        if (m.type === "request" && commands.includes(m.command ?? "")) {
+                        if (m.type === "request") {
                             recordDebugEvent(`request ${m.command} ${JSON.stringify(m.arguments ?? {})}`);
                         }
                     },
@@ -152,11 +150,8 @@ describe("antlr-ng parse tree view", () => {
 
                         if (m.type === "event") {
                             recordDebugEvent(`event ${m.event} ${JSON.stringify(m.body ?? {})}`);
-                        } else if (m.type === "response" && ["launch", "setBreakpoints", "configurationDone", "threads",
-                            "stackTrace", "disconnect"].includes(m.command ?? "")) {
-                            const frames = m.body?.stackFrames;
-                            const frameCount = Array.isArray(frames) ? frames.length : undefined;
-                            recordDebugEvent(`response ${m.command} success=${m.success} frames=${frameCount ?? "-"} `
+                        } else if (m.type === "response") {
+                            recordDebugEvent(`response ${m.command} success=${m.success} `
                                 + JSON.stringify(m.body ?? {}));
                         }
                     },
@@ -168,7 +163,7 @@ describe("antlr-ng parse tree view", () => {
         });
     };
 
-    const focusTopStackFrame = async (): Promise<void> => {
+    const focusTopStackFrame = async (breakpoint: vscode.Breakpoint): Promise<void> => {
         let lastItem = "none";
         try {
             await E2eUtils.waitFor("active stack frame", async () => {
@@ -191,11 +186,15 @@ describe("antlr-ng parse tree view", () => {
             });
         } catch (error) {
             const session = vscode.debug.activeDebugSession;
+            const breakpoints = vscode.debug.breakpoints.map((bp) => {
+                return `${bp.id}${bp === breakpoint ? "*" : ""}`;
+            });
             const details = [
                 `active stack item: ${lastItem}`,
                 `active session: ${session ? `${session.id} (${session.name})` : "none"}`,
+                `breakpoints: ${breakpoints.join(", ") || "none"}`,
                 "--- debug log ---",
-                ...debugLog.slice(-60),
+                ...debugLog.slice(-80),
             ].join("\n");
 
             throw new Error(`Timed out waiting for the top stack frame (${lastItem}).\n${details}`, { cause: error });
@@ -439,8 +438,12 @@ describe("antlr-ng parse tree view", () => {
     it("synchronizes the stack trace and the parse tree", async () => {
         const { grammarPath, document } = await openParseTreeGrammar();
         const breakpoint = new vscode.SourceBreakpoint(new vscode.Location(document.uri, new vscode.Position(4, 0)));
-        vscode.debug.addBreakpoints([breakpoint]);
         const tracker = traceDebugAdapter();
+        const breakpointIds = (list: readonly vscode.Breakpoint[]): string => {
+            return list.map((bp) => {
+                return bp.id;
+            }).join(",");
+        };
         const subscriptions = [
             vscode.debug.onDidStartDebugSession((session) => {
                 recordDebugEvent(`started ${session.id} (${session.name})`);
@@ -455,7 +458,14 @@ describe("antlr-ng parse tree view", () => {
                 recordDebugEvent(`active stack item changed ${!item ? "none" : "frameId" in item
                     ? `frame ${item.frameId}` : `thread ${item.threadId}`}`);
             }),
+            vscode.debug.onDidChangeBreakpoints((event) => {
+                recordDebugEvent(`breakpoints changed added=[${breakpointIds(event.added)}] `
+                    + `removed=[${breakpointIds(event.removed)}] changed=[${breakpointIds(event.changed)}]`);
+            }),
         ];
+        vscode.debug.addBreakpoints([breakpoint]);
+        recordDebugEvent(`added breakpoint ${breakpointIds([breakpoint])}, `
+            + `${vscode.debug.breakpoints.length} in total`);
         try {
             api().setDebugInput("a;", false);
             const started = await vscode.debug.startDebugging(undefined, {
@@ -492,7 +502,7 @@ describe("antlr-ng parse tree view", () => {
                 return nodeId === expression.id;
             });
 
-            await focusTopStackFrame();
+            await focusTopStackFrame(breakpoint);
             await vscode.commands.executeCommand("workbench.action.debug.callStackDown");
             await E2eUtils.waitFor("parse tree selection for stack frame", () => {
                 return api().getParseTreeSelection();
@@ -520,6 +530,7 @@ describe("antlr-ng parse tree view", () => {
             });
             assert.strictEqual(editor.document.uri.fsPath, grammarPath);
             assert.strictEqual(api().getParseTreeSelection(), expression.id);
+            console.log("PARSE TREE DEBUG LOG\n" + debugLog.join("\n"));
         } finally {
             for (const subscription of subscriptions) {
                 subscription.dispose();
