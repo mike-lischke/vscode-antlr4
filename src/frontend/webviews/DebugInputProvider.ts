@@ -12,6 +12,7 @@ import {
 import type { Event } from "vscode";
 
 import { applyHtmlTemplate } from "./HtmlTemplate.js";
+import { FrontendUtils } from "../FrontendUtils.js";
 import debugInputTemplate from "./templates/DebugInput.html?raw";
 
 interface IDebugInputMessage {
@@ -84,6 +85,9 @@ export class DebugInputProvider implements WebviewViewProvider {
             this.resolvePendingInput = resolve;
         });
 
+        // The debug views are only visible while a grammar is debugged. The input is requested while the launch is
+        // still pending, so the context must be switched on before the view can be focused.
+        await Promise.resolve(FrontendUtils.switchVsCodeContext("antlr4.isDebugging", true));
         try {
             await commands.executeCommand("antlr4.debugInput.focus");
         } catch {

@@ -694,14 +694,16 @@
                     "name": "Parsing",
                     "type": "webview",
                     "visibility": "visible",
-                    "icon": "misc/antlr-ng-logo.svg"
+                    "icon": "misc/antlr-ng-logo.svg",
+                    "when": "antlr4.isDebugging"
                 },
                 {
                     "id": "antlr4.debugInput",
                     "name": "Input",
                     "type": "webview",
                     "visibility": "visible",
-                    "icon": "misc/antlr-ng-logo.svg"
+                    "icon": "misc/antlr-ng-logo.svg",
+                    "when": "antlr4.isDebugging"
                 }
             ],
             "antlr4-generation": [

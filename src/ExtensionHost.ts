@@ -605,12 +605,14 @@ export class ExtensionHost {
                 this.activeAntlrDebugSession = true;
                 this.lastDebugConfiguration = { ...session.configuration };
                 this.lastDebugWorkspaceFolder = session.workspaceFolder;
+                void FrontendUtils.switchVsCodeContext("antlr4.isDebugging", true);
             }
         }));
         context.subscriptions.push(debug.onDidTerminateDebugSession((session) => {
             if (session.type === "antlr-debug") {
                 this.activeAntlrDebugSession = false;
                 this.parseTreeProvider.setLoading(false);
+                void FrontendUtils.switchVsCodeContext("antlr4.isDebugging", false);
             }
         }));
 

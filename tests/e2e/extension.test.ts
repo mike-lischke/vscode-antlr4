@@ -520,6 +520,13 @@ describe("antlr-ng extension integration", () => {
         assert.ok(parsingIndex >= 0);
         assert.ok(inputIndex >= 0);
         assert.ok(parsingIndex < inputIndex);
+
+        for (const viewId of ["antlr4.debugParsing", "antlr4.debugInput"]) {
+            const view: unknown = views.debug.find((candidate: unknown) => {
+                return isRecord(candidate) && candidate.id === viewId;
+            });
+            assert.ok(isRecord(view) && view.when === "antlr4.isDebugging");
+        }
     });
 
     it("Opens the parser generation view without generating immediately", async () => {
